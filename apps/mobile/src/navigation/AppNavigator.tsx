@@ -6,10 +6,12 @@ import { useAccessibility } from "../accessibility/useAccessibility";
 import { DashboardScreen } from "../screens/DashboardScreen";
 import { LoginScreen } from "../screens/LoginScreen";
 import { ProfileScreen } from "../screens/ProfileScreen";
+import { RegisterScreen } from "../screens/RegisterScreen";
 import { TasksScreen } from "../screens/TasksScreen";
 
 export type RootStackParamList = {
   Login: undefined;
+  Register: undefined;
   Dashboard: undefined;
   Tasks: undefined;
   Profile: undefined;
@@ -47,9 +49,24 @@ export function AppNavigator() {
         }}
       >
         {!isLoggedIn && (
-          <Stack.Screen name="Login" options={{ title: "Entrar" }}>
-            {() => <LoginScreen onLoggedIn={() => setIsLoggedIn(true)} />}
-          </Stack.Screen>
+          <>
+            <Stack.Screen name="Login" options={{ title: "Entrar" }}>
+              {({ navigation }) => (
+                <LoginScreen
+                  onLoggedIn={() => setIsLoggedIn(true)}
+                  onGoToRegister={() => navigation.navigate("Register")}
+                />
+              )}
+            </Stack.Screen>
+            <Stack.Screen name="Register" options={{ title: "Criar conta" }}>
+              {({ navigation }) => (
+                <RegisterScreen
+                  onRegistered={() => setIsLoggedIn(true)}
+                  onGoToLogin={() => navigation.navigate("Login")}
+                />
+              )}
+            </Stack.Screen>
+          </>
         )}
         {isLoggedIn && (
           <>

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { apiFetch } from "../../lib/api-client";
@@ -64,6 +65,9 @@ export default function LoginPage() {
           {isSubmitting ? "Entrando..." : "Entrar"}
         </button>
       </form>
+      <p style={{ marginTop: 24 }}>
+        Ainda não tem uma conta? <Link href="/register">Criar minha conta</Link>
+      </p>
     </main>
   );
 }

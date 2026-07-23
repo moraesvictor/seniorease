@@ -4,7 +4,13 @@ import { Pressable, Text, TextInput, View } from "react-native";
 import { apiFetch } from "../lib/api-client";
 import { useAccessibility } from "../accessibility/useAccessibility";
 
-export function LoginScreen({ onLoggedIn }: { onLoggedIn: () => void }) {
+export function LoginScreen({
+  onLoggedIn,
+  onGoToRegister,
+}: {
+  onLoggedIn: () => void;
+  onGoToRegister: () => void;
+}) {
   const { tokens } = useAccessibility();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -88,6 +94,12 @@ export function LoginScreen({ onLoggedIn }: { onLoggedIn: () => void }) {
       >
         <Text style={{ color: tokens.primaryText, fontSize: tokens.fontSize, fontWeight: "600" }}>
           {isSubmitting ? "Entrando..." : "Entrar"}
+        </Text>
+      </Pressable>
+
+      <Pressable accessibilityRole="button" onPress={onGoToRegister}>
+        <Text style={{ color: tokens.primary, fontSize: tokens.fontSize, textAlign: "center" }}>
+          Ainda não tem conta — criar agora
         </Text>
       </Pressable>
     </View>

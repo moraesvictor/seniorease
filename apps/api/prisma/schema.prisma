@@ -1,0 +1,73 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String   @id @default(uuid())
+  name         String
+  email        String   @unique
+  passwordHash String
+  createdAt    DateTime @default(now())
+
+  accessibilitySettings AccessibilitySettings?
+  reminderPreferences   ReminderPreferences?
+  tasks                 Task[]
+
+  @@map("users")
+}
+
+model AccessibilitySettings {
+  id                       String  @id @default(uuid())
+  userId                   String  @unique
+  user                     User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  fontScale                String  @default("medium")
+  contrastLevel            String  @default("normal")
+  spacingScale             String  @default("comfortable")
+  interfaceMode            String  @default("basic")
+  reinforcedFeedback       Boolean @default(false)
+  requireExtraConfirmation Boolean @default(true)
+  reducedMotion            Boolean @default(false)
+
+  @@map("accessibility_settings")
+}
+
+model ReminderPreferences {
+  id             String  @id @default(uuid())
+  userId         String  @unique
+  user           User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  enabled        Boolean @default(true)
+  dailySummary   Boolean @default(true)
+  beforeEachStep Boolean @default(false)
+
+  @@map("reminder_preferences")
+}
+
+model Task {
+  id          String     @id @default(uuid())
+  ownerId     String
+  owner       User       @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  title       String
+  status      String     @default("pending")
+  reminderAt  DateTime?
+  createdAt   DateTime   @default(now())
+  completedAt DateTime?
+  steps       TaskStep[]
+
+  @@map("tasks")
+}
+
+model TaskStep {
+  id          String    @id @default(uuid())
+  taskId      String
+  task        Task      @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  order       Int
+  instruction String
+  completedAt DateTime?
+
+  @@map("task_steps")
+}

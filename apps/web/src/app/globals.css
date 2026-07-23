@@ -1,0 +1,93 @@
+/*
+ * Tokens de acessibilidade. Nenhum componente deve usar font-size, padding
+ * ou gap fixos em px — sempre através destas variáveis, para que o Painel
+ * de Personalização afete o app inteiro de uma vez.
+ */
+:root {
+  --font-scale: 1.25;
+  --spacing-scale: 1;
+
+  --color-bg: #ffffff;
+  --color-text: #1a1a1a;
+  --color-primary: #0b5fff;
+  --color-primary-contrast: #ffffff;
+  --color-border: #d0d0d0;
+  --color-success-bg: #e6f4ea;
+  --color-success-text: #1e7a34;
+
+  --base-font-size: 16px;
+  --base-spacing: 8px;
+  --min-touch-target: 48px;
+
+  --transition-duration: 200ms;
+}
+
+:root[data-contrast="high"] {
+  --color-bg: #000000;
+  --color-text: #ffffff;
+  --color-primary: #ffd60a;
+  --color-primary-contrast: #000000;
+  --color-border: #ffffff;
+}
+
+:root[data-contrast="maximum"] {
+  --color-bg: #000000;
+  --color-text: #ffffff;
+  --color-primary: #ffffff;
+  --color-primary-contrast: #000000;
+  --color-border: #ffffff;
+  --base-font-size: 18px;
+}
+
+:root[data-reduced-motion="true"] {
+  --transition-duration: 0ms;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  padding: 0;
+  margin: 0;
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-size: calc(var(--base-font-size) * var(--font-scale));
+  line-height: 1.5;
+  transition:
+    background var(--transition-duration) ease-out,
+    color var(--transition-duration) ease-out;
+}
+
+button,
+a[role="button"] {
+  min-height: var(--min-touch-target);
+  min-width: var(--min-touch-target);
+  padding: calc(var(--base-spacing) * var(--spacing-scale) * 1.5) calc(var(--base-spacing) * var(--spacing-scale) * 3);
+  font-size: 1em;
+  border-radius: 8px;
+  border: 2px solid var(--color-border);
+  background: var(--color-primary);
+  color: var(--color-primary-contrast);
+  cursor: pointer;
+  transition: transform var(--transition-duration) ease-out;
+}
+
+button:focus-visible,
+a:focus-visible {
+  outline: 3px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+[data-interface-mode="basic"] [data-advanced-only="true"] {
+  display: none;
+}
+
+.feedback-banner {
+  background: var(--color-success-bg);
+  color: var(--color-success-text);
+  padding: calc(var(--base-spacing) * var(--spacing-scale) * 2);
+  border-radius: 8px;
+  font-weight: 600;
+}

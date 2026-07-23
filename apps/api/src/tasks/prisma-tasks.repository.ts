@@ -1,0 +1,77 @@
+import { Injectable } from "@nestjs/common";
+import { computeTaskStatus, type CreateTaskInput, type Task, type TasksRepository } from "@seniorease/domain";
+import { PrismaService } from "../prisma/prisma.service";
+
+@Injectable()
+export class PrismaTasksRepository implements TasksRepository {
+  constructor(private readonly prisma: PrismaService) {}
+
+  async listByOwner(ownerId: string): Promise<Task[]> {
+    const tasks = await this.prisma.task.findMany({
+      where: { ownerId },
+      include: { steps: { orderBy: { order: "asc" } } },
+    });
+    return tasks.map((task) => this.toDomain(task));
+  }
+
+  async create(input: CreateTaskInput): Promise<Task> {
+    const task = await this.prisma.task.create({
+      data: {
+        ownerId: input.ownerId,
+        title: input.title,
+        reminderAt: input.reminderAt,
+        steps: {
+          create: input.stepInstructions.map((instruction, index) => ({
+            order: index,
+            instruction,
+          })),
+        },
+      },
+      include: { steps: { orderBy: { order: "asc" } } },
+    });
+    return this.toDomain(task);
+  }
+
+  async completeStep(taskId: string, stepId: string): Promise<Task> {
+    await this.prisma.taskStep.update({
+      where: { id: stepId },
+      data: { completedAt: new Date() },
+    });
+
+    const task = await this.prisma.task.findUniqueOrThrow({
+      where: { id: taskId },
+      include: { steps: { orderBy: { order: "asc" } } },
+    });
+
+    const status = computeTaskStatus(this.toDomain(task));
+    const updated = await this.prisma.task.update({
+      where: { id: taskId },
+      data: { status, completedAt: status === "completed" ? new Date() : null },
+      include: { steps: { orderBy: { order: "asc" } } },
+    });
+
+    return this.toDomain(updated);
+  }
+
+  private toDomain(task: {
+    id: string;
+    ownerId: string;
+    title: string;
+    status: string;
+    reminderAt: Date | null;
+    createdAt: Date;
+    completedAt: Date | null;
+    steps: { id: string; order: number; instruction: string; completedAt: Date | null }[];
+  }): Task {
+    return {
+      id: task.id,
+      ownerId: task.ownerId,
+      title: task.title,
+      status: task.status as Task["status"],
+      reminderAt: task.reminderAt,
+      createdAt: task.createdAt,
+      completedAt: task.completedAt,
+      steps: task.steps,
+    };
+  }
+}

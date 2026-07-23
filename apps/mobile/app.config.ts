@@ -13,11 +13,12 @@ const config: ExpoConfig = {
     resizeMode: "contain",
     backgroundColor: "#ffffff",
   },
+  // "extra.eas.projectId" fica de fora até o time rodar `eas init`/`eas build`
+  // pela primeira vez — a própria EAS CLI grava o ID real aqui. Um valor
+  // placeholder aqui faz o Expo CLI tentar validar contra uma conta EAS de
+  // verdade e travar em ambientes não-interativos (CI, ou aqui sem TTY).
   extra: {
     apiUrl: process.env.EXPO_PUBLIC_API_URL ?? "http://localhost:3333",
-    eas: {
-      projectId: "REPLACE_WITH_EAS_PROJECT_ID",
-    },
   },
   android: {
     package: "br.com.seniorease.app",

@@ -1,5 +1,5 @@
 import { Injectable } from "@nestjs/common";
-import type { AccessibilitySettings, ProfileRepository, UserProfile } from "@seniorease/domain";
+import type { AccessibilitySettings, ProfileRepository, ReminderPreferences, UserProfile } from "@seniorease/domain";
 import { PrismaService } from "../prisma/prisma.service";
 
 type UserWithRelations = Awaited<ReturnType<PrismaProfileRepository["findRaw"]>>;
@@ -22,6 +22,17 @@ export class PrismaProfileRepository implements ProfileRepository {
     await this.prisma.accessibilitySettings.update({
       where: { userId },
       data: settings,
+    });
+
+    const user = await this.findRaw(userId);
+    if (!user) throw new Error("Usuário não encontrado após atualização.");
+    return this.toDomain(user);
+  }
+
+  async updateReminderPreferences(userId: string, preferences: ReminderPreferences): Promise<UserProfile> {
+    await this.prisma.reminderPreferences.update({
+      where: { userId },
+      data: preferences,
     });
 
     const user = await this.findRaw(userId);

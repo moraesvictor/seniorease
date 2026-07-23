@@ -1,8 +1,9 @@
 import { Body, Controller, Get, Patch, UseGuards } from "@nestjs/common";
-import { GetUserProfile, UpdateAccessibilitySettings } from "@seniorease/domain";
+import { GetUserProfile, UpdateAccessibilitySettings, UpdateReminderPreferences } from "@seniorease/domain";
 import { CurrentUser } from "../auth/current-user.decorator";
 import { JwtAuthGuard } from "../auth/jwt-auth.guard";
 import { UpdateAccessibilitySettingsDto } from "./dto/update-accessibility-settings.dto";
+import { UpdateReminderPreferencesDto } from "./dto/update-reminder-preferences.dto";
 import { PrismaProfileRepository } from "./prisma-profile.repository";
 
 @Controller("profile")
@@ -10,6 +11,7 @@ import { PrismaProfileRepository } from "./prisma-profile.repository";
 export class ProfileController {
   private readonly getUserProfile: GetUserProfile;
   private readonly updateAccessibilitySettings: UpdateAccessibilitySettings;
+  private readonly updateReminderPreferences: UpdateReminderPreferences;
 
   constructor(profileRepository: PrismaProfileRepository) {
     // Os casos de uso de packages/domain são instanciados aqui, na camada de
@@ -18,6 +20,7 @@ export class ProfileController {
     // repositório HTTP no lugar deste.
     this.getUserProfile = new GetUserProfile(profileRepository);
     this.updateAccessibilitySettings = new UpdateAccessibilitySettings(profileRepository);
+    this.updateReminderPreferences = new UpdateReminderPreferences(profileRepository);
   }
 
   @Get()
@@ -28,5 +31,10 @@ export class ProfileController {
   @Patch("settings")
   updateSettings(@CurrentUser() user: { userId: string }, @Body() dto: UpdateAccessibilitySettingsDto) {
     return this.updateAccessibilitySettings.execute(user.userId, dto);
+  }
+
+  @Patch("reminders")
+  updateReminders(@CurrentUser() user: { userId: string }, @Body() dto: UpdateReminderPreferencesDto) {
+    return this.updateReminderPreferences.execute(user.userId, dto);
   }
 }

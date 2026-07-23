@@ -1,7 +1,7 @@
 "use client";
 
 import { CONTRAST_LEVELS, FONT_SCALES, SPACING_SCALES, type AccessibilitySettings } from "@seniorease/domain";
-import { useAccessibility } from "../../accessibility/use-accessibility";
+import { useAccessibility } from "@/accessibility/use-accessibility";
 
 const FONT_SCALE_LABELS: Record<AccessibilitySettings["fontScale"], string> = {
   small: "Pequeno",

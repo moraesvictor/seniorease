@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { AccessibilityProvider } from "../../accessibility/accessibility-provider";
+import { AccessibilityProvider } from "@/accessibility/accessibility-provider";
 import DashboardPage from "./page";
 
 describe("DashboardPage", () => {

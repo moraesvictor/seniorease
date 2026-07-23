@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
-import { apiFetch } from "../../lib/api-client";
+import { apiFetch } from "@/lib/api-client";
 
 export default function LoginPage() {
   const router = useRouter();

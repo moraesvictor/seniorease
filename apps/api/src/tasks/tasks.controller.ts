@@ -1,5 +1,5 @@
-import { Body, Controller, Get, Param, Patch, Post, UseGuards } from "@nestjs/common";
-import { CompleteTaskStep, CreateTask, ListTasks } from "@seniorease/domain";
+import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, UseGuards } from "@nestjs/common";
+import { CompleteTaskStep, CreateTask, DeleteTask, ListTasks } from "@seniorease/domain";
 import { CurrentUser } from "../auth/current-user.decorator";
 import { JwtAuthGuard } from "../auth/jwt-auth.guard";
 import { CreateTaskDto } from "./dto/create-task.dto";
@@ -11,11 +11,13 @@ export class TasksController {
   private readonly listTasks: ListTasks;
   private readonly createTask: CreateTask;
   private readonly completeTaskStep: CompleteTaskStep;
+  private readonly deleteTask: DeleteTask;
 
   constructor(tasksRepository: PrismaTasksRepository) {
     this.listTasks = new ListTasks(tasksRepository);
     this.createTask = new CreateTask(tasksRepository);
     this.completeTaskStep = new CompleteTaskStep(tasksRepository);
+    this.deleteTask = new DeleteTask(tasksRepository);
   }
 
   @Get()
@@ -36,5 +38,11 @@ export class TasksController {
   @Patch(":taskId/steps/:stepId/complete")
   completeStep(@Param("taskId") taskId: string, @Param("stepId") stepId: string) {
     return this.completeTaskStep.execute(taskId, stepId);
+  }
+
+  @Delete(":taskId")
+  @HttpCode(204)
+  async remove(@Param("taskId") taskId: string) {
+    await this.deleteTask.execute(taskId);
   }
 }

@@ -3,25 +3,22 @@ import { NavigationContainer } from "@react-navigation/native";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import { useEffect, useState } from "react";
 import { useAccessibility } from "../accessibility/useAccessibility";
-import { DashboardScreen } from "../screens/DashboardScreen";
 import { LoginScreen } from "../screens/LoginScreen";
-import { ProfileScreen } from "../screens/ProfileScreen";
 import { RegisterScreen } from "../screens/RegisterScreen";
-import { TasksScreen } from "../screens/TasksScreen";
+import { MainTabs } from "./MainTabs";
 
-export type RootStackParamList = {
+export type AuthStackParamList = {
   Login: undefined;
   Register: undefined;
-  Dashboard: undefined;
-  Tasks: undefined;
-  Profile: undefined;
 };
 
-const Stack = createNativeStackNavigator<RootStackParamList>();
+const Stack = createNativeStackNavigator<AuthStackParamList>();
 
 /**
- * Navegação previsível (item obrigatório de acessibilidade): sempre a mesma
- * pilha, sempre o mesmo rótulo de "voltar", sem gestos escondidos.
+ * Navegação previsível (item obrigatório de acessibilidade): antes de
+ * logar, uma pilha simples Login/Registro; depois de logar, uma barra de
+ * abas fixa (MainTabs) — nunca uma tela autenticada "solta" sem forma de
+ * chegar às outras.
  */
 export function AppNavigator() {
   const { tokens } = useAccessibility();
@@ -37,45 +34,41 @@ export function AppNavigator() {
 
   if (isCheckingSession) return null;
 
+  if (!isLoggedIn) {
+    return (
+      <NavigationContainer>
+        <Stack.Navigator
+          screenOptions={{
+            headerStyle: { backgroundColor: tokens.background },
+            headerTintColor: tokens.text,
+            headerTitleStyle: { fontSize: tokens.fontSize },
+            headerBackTitle: "Voltar",
+          }}
+        >
+          <Stack.Screen name="Login" options={{ title: "Entrar" }}>
+            {({ navigation }) => (
+              <LoginScreen
+                onLoggedIn={() => setIsLoggedIn(true)}
+                onGoToRegister={() => navigation.navigate("Register")}
+              />
+            )}
+          </Stack.Screen>
+          <Stack.Screen name="Register" options={{ title: "Criar conta" }}>
+            {({ navigation }) => (
+              <RegisterScreen
+                onRegistered={() => setIsLoggedIn(true)}
+                onGoToLogin={() => navigation.navigate("Login")}
+              />
+            )}
+          </Stack.Screen>
+        </Stack.Navigator>
+      </NavigationContainer>
+    );
+  }
+
   return (
     <NavigationContainer>
-      <Stack.Navigator
-        initialRouteName={isLoggedIn ? "Dashboard" : "Login"}
-        screenOptions={{
-          headerStyle: { backgroundColor: tokens.background },
-          headerTintColor: tokens.text,
-          headerTitleStyle: { fontSize: tokens.fontSize },
-          headerBackTitle: "Voltar",
-        }}
-      >
-        {!isLoggedIn && (
-          <>
-            <Stack.Screen name="Login" options={{ title: "Entrar" }}>
-              {({ navigation }) => (
-                <LoginScreen
-                  onLoggedIn={() => setIsLoggedIn(true)}
-                  onGoToRegister={() => navigation.navigate("Register")}
-                />
-              )}
-            </Stack.Screen>
-            <Stack.Screen name="Register" options={{ title: "Criar conta" }}>
-              {({ navigation }) => (
-                <RegisterScreen
-                  onRegistered={() => setIsLoggedIn(true)}
-                  onGoToLogin={() => navigation.navigate("Login")}
-                />
-              )}
-            </Stack.Screen>
-          </>
-        )}
-        {isLoggedIn && (
-          <>
-            <Stack.Screen name="Dashboard" component={DashboardScreen} options={{ title: "Painel" }} />
-            <Stack.Screen name="Tasks" component={TasksScreen} options={{ title: "Atividades" }} />
-            <Stack.Screen name="Profile" component={ProfileScreen} options={{ title: "Perfil" }} />
-          </>
-        )}
-      </Stack.Navigator>
+      <MainTabs onLoggedOut={() => setIsLoggedIn(false)} />
     </NavigationContainer>
   );
 }

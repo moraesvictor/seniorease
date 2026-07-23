@@ -1,4 +1,4 @@
-import type { AccessibilitySettings, ProfileRepository, UserProfile } from "@seniorease/domain";
+import type { AccessibilitySettings, ProfileRepository, ReminderPreferences, UserProfile } from "@seniorease/domain";
 import { apiFetch } from "./api-client";
 
 /**
@@ -22,6 +22,14 @@ export class HttpProfileRepository implements ProfileRepository {
       method: "PATCH",
       token: this.token,
       body: JSON.stringify(settings),
+    });
+  }
+
+  async updateReminderPreferences(_userId: string, preferences: ReminderPreferences): Promise<UserProfile> {
+    return apiFetch<UserProfile>("/profile/reminders", {
+      method: "PATCH",
+      token: this.token,
+      body: JSON.stringify(preferences),
     });
   }
 }

@@ -53,6 +53,10 @@ export class PrismaTasksRepository implements TasksRepository {
     return this.toDomain(updated);
   }
 
+  async delete(taskId: string): Promise<void> {
+    await this.prisma.task.delete({ where: { id: taskId } });
+  }
+
   private toDomain(task: {
     id: string;
     ownerId: string;

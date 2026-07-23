@@ -1,5 +1,5 @@
 import type { AccessibilitySettings } from "../entities/accessibility-settings";
-import type { UserProfile } from "../entities/user-profile";
+import type { ReminderPreferences, UserProfile } from "../entities/user-profile";
 
 /**
  * Contrato que qualquer adaptador de persistência de perfil deve cumprir.
@@ -11,5 +11,9 @@ export interface ProfileRepository {
   updateAccessibilitySettings(
     userId: string,
     settings: AccessibilitySettings,
+  ): Promise<UserProfile>;
+  updateReminderPreferences(
+    userId: string,
+    preferences: ReminderPreferences,
   ): Promise<UserProfile>;
 }

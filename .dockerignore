@@ -1,0 +1,23 @@
+# Sem isso, os Dockerfiles copiam o node_modules local (com symlinks do pnpm)
+# por cima do node_modules instalado dentro da imagem, quebrando o build.
+node_modules
+**/node_modules
+
+.git
+.github
+
+**/dist
+**/.next
+**/.turbo
+**/.expo
+**/coverage
+**/*.tsbuildinfo
+
+.env
+.env.*
+!.env.example
+!**/.env.example
+
+VIDEO_GUIDE.md
+*.md
+!README.md

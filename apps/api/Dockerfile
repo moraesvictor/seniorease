@@ -1,6 +1,9 @@
 # syntax=docker/dockerfile:1
 
 FROM node:20-alpine AS base
+# Alpine não vem com OpenSSL — sem isso o engine do Prisma não detecta a
+# versão certa em runtime e tenta carregar um binário incompatível.
+RUN apk add --no-cache openssl
 RUN corepack enable
 WORKDIR /repo
 
@@ -23,6 +26,7 @@ RUN pnpm --filter @seniorease/api build
 
 # ---- runtime ----
 FROM node:20-alpine AS runtime
+RUN apk add --no-cache openssl
 RUN corepack enable
 WORKDIR /repo
 ENV NODE_ENV=production

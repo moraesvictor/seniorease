@@ -1,6 +1,12 @@
 {
   "extends": "../config/tsconfig.base.json",
   "compilerOptions": {
+    // CommonJS aqui (mesmo com "module": "ESNext" na base para web/mobile):
+    // a API consome este pacote via `require()` puro em runtime Node, que
+    // resolve extensões automaticamente — ESM exigiria ".js" em todo import
+    // relativo do código-fonte, o que o tsc não reescreve sozinho.
+    "module": "CommonJS",
+    "moduleResolution": "Node",
     "outDir": "dist",
     "rootDir": "src"
   },

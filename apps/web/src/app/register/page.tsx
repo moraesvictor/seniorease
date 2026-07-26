@@ -3,6 +3,9 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
+import { Button } from "@/components/ui/Button";
+import { Input } from "@/components/ui/Input";
+import { PageContainer } from "@/components/ui/PageContainer";
 import { apiFetch } from "@/lib/api-client";
 
 export default function RegisterPage() {
@@ -38,56 +41,32 @@ export default function RegisterPage() {
   }
 
   return (
-    <main style={{ padding: "calc(var(--base-spacing) * var(--spacing-scale) * 3)", maxWidth: 480, margin: "0 auto" }}>
+    <PageContainer maxWidth={480}>
       <h1>Criar minha conta</h1>
       <p>Leva menos de um minuto. Você poderá ajustar fonte, contraste e mais depois.</p>
       <form onSubmit={handleSubmit} style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-        <label htmlFor="name">
-          Nome completo
-          <input
-            id="name"
-            type="text"
-            required
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-            style={{ display: "block", width: "100%", minHeight: 48, fontSize: "1em" }}
-          />
-        </label>
-        <label htmlFor="email">
-          Email
-          <input
-            id="email"
-            type="email"
-            required
-            value={email}
-            onChange={(event) => setEmail(event.target.value)}
-            style={{ display: "block", width: "100%", minHeight: 48, fontSize: "1em" }}
-          />
-        </label>
-        <label htmlFor="password">
-          Senha (mínimo 8 caracteres)
-          <input
-            id="password"
-            type="password"
-            required
-            minLength={8}
-            value={password}
-            onChange={(event) => setPassword(event.target.value)}
-            style={{ display: "block", width: "100%", minHeight: 48, fontSize: "1em" }}
-          />
-        </label>
+        <Input label="Nome completo" type="text" required value={name} onChange={(event) => setName(event.target.value)} />
+        <Input label="Email" type="email" required value={email} onChange={(event) => setEmail(event.target.value)} />
+        <Input
+          label="Senha (mínimo 8 caracteres)"
+          type="password"
+          required
+          minLength={8}
+          value={password}
+          onChange={(event) => setPassword(event.target.value)}
+        />
         {error && (
-          <p role="alert" style={{ color: "#b00020" }}>
+          <p role="alert" style={{ color: "var(--color-danger)" }}>
             {error}
           </p>
         )}
-        <button type="submit" disabled={isSubmitting}>
+        <Button type="submit" disabled={isSubmitting}>
           {isSubmitting ? "Criando conta..." : "Criar conta"}
-        </button>
+        </Button>
       </form>
       <p style={{ marginTop: 24 }}>
         Já tem uma conta? <Link href="/login">Entrar</Link>
       </p>
-    </main>
+    </PageContainer>
   );
 }

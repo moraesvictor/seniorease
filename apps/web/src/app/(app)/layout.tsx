@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, type ReactNode } from "react";
+import { Button } from "@/components/ui/Button";
 
 const NAV_ITEMS = [
   { href: "/dashboard", label: "Painel" },
@@ -47,15 +48,15 @@ export default function AppLayout({ children }: { children: ReactNode }) {
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
           {NAV_ITEMS.map((item) => (
             <Link key={item.href} href={item.href}>
-              <button type="button" aria-current={pathname === item.href ? "page" : undefined}>
+              <Button variant="secondary" aria-current={pathname === item.href ? "page" : undefined}>
                 {item.label}
-              </button>
+              </Button>
             </Link>
           ))}
         </div>
-        <button type="button" onClick={handleLogout}>
+        <Button variant="secondary" onClick={handleLogout}>
           Sair
-        </button>
+        </Button>
       </nav>
       <div style={{ flex: 1 }}>{children}</div>
     </div>

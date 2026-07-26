@@ -1,8 +1,10 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useState } from "react";
-import { Pressable, Text, TextInput, View } from "react-native";
+import { Text, View } from "react-native";
 import { useAccessibility } from "../accessibility/useAccessibility";
 import { apiFetch } from "../lib/api-client";
+import { Button } from "../components/ui/Button";
+import { Input } from "../components/ui/Input";
 
 export function RegisterScreen({ onRegistered, onGoToLogin }: { onRegistered: () => void; onGoToLogin: () => void }) {
   const { tokens } = useAccessibility();
@@ -35,16 +37,6 @@ export function RegisterScreen({ onRegistered, onGoToLogin }: { onRegistered: ()
     }
   }
 
-  const inputStyle = {
-    minHeight: tokens.minTouchTarget,
-    borderWidth: 2,
-    borderColor: tokens.border,
-    borderRadius: 8,
-    paddingHorizontal: tokens.spacing * 2,
-    fontSize: tokens.fontSize,
-    color: tokens.text,
-  };
-
   return (
     <View style={{ flex: 1, backgroundColor: tokens.background, padding: tokens.spacing * 3, gap: tokens.spacing * 2 }}>
       <Text style={{ fontSize: tokens.fontSize * 1.5, fontWeight: "700", color: tokens.text }}>
@@ -54,59 +46,19 @@ export function RegisterScreen({ onRegistered, onGoToLogin }: { onRegistered: ()
         Leva menos de um minuto. Você poderá ajustar fonte, contraste e mais depois.
       </Text>
 
-      <TextInput
-        accessibilityLabel="Nome completo"
-        placeholder="Nome completo"
-        value={name}
-        onChangeText={setName}
-        style={inputStyle}
-      />
-      <TextInput
-        accessibilityLabel="Email"
-        placeholder="Email"
-        autoCapitalize="none"
-        keyboardType="email-address"
-        value={email}
-        onChangeText={setEmail}
-        style={inputStyle}
-      />
-      <TextInput
-        accessibilityLabel="Senha"
-        placeholder="Senha (mínimo 8 caracteres)"
-        secureTextEntry
-        value={password}
-        onChangeText={setPassword}
-        style={inputStyle}
-      />
+      <Input label="Nome completo" value={name} onChangeText={setName} />
+      <Input label="Email" autoCapitalize="none" keyboardType="email-address" value={email} onChangeText={setEmail} />
+      <Input label="Senha (mínimo 8 caracteres)" secureTextEntry value={password} onChangeText={setPassword} />
 
-      {error && (
-        <Text accessibilityRole="alert" style={{ color: "#b00020", fontSize: tokens.fontSize }}>
-          {error}
-        </Text>
-      )}
+      {error && <Text accessibilityRole="alert" style={{ color: tokens.danger, fontSize: tokens.fontSize }}>{error}</Text>}
 
-      <Pressable
-        accessibilityRole="button"
-        onPress={handleSubmit}
-        disabled={isSubmitting}
-        style={{
-          minHeight: tokens.minTouchTarget,
-          backgroundColor: tokens.primary,
-          borderRadius: 8,
-          justifyContent: "center",
-          alignItems: "center",
-        }}
-      >
-        <Text style={{ color: tokens.primaryText, fontSize: tokens.fontSize, fontWeight: "600" }}>
-          {isSubmitting ? "Criando conta..." : "Criar conta"}
-        </Text>
-      </Pressable>
+      <Button onPress={handleSubmit} disabled={isSubmitting}>
+        {isSubmitting ? "Criando conta..." : "Criar conta"}
+      </Button>
 
-      <Pressable accessibilityRole="button" onPress={onGoToLogin}>
-        <Text style={{ color: tokens.primary, fontSize: tokens.fontSize, textAlign: "center" }}>
-          Já tenho uma conta — entrar
-        </Text>
-      </Pressable>
+      <Button variant="secondary" onPress={onGoToLogin}>
+        Já tenho uma conta — entrar
+      </Button>
     </View>
   );
 }

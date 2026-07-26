@@ -16,11 +16,35 @@ export const SPACING_SCALE_MULTIPLIER: Record<AccessibilitySettings["spacingScal
 
 export const CONTRAST_PALETTE: Record<
   AccessibilitySettings["contrastLevel"],
-  { background: string; text: string; primary: string; primaryText: string; border: string }
+  { background: string; text: string; primary: string; primaryText: string; border: string; danger: string; dangerText: string }
 > = {
-  normal: { background: "#ffffff", text: "#1a1a1a", primary: "#0b5fff", primaryText: "#ffffff", border: "#d0d0d0" },
-  high: { background: "#000000", text: "#ffffff", primary: "#ffd60a", primaryText: "#000000", border: "#ffffff" },
-  maximum: { background: "#000000", text: "#ffffff", primary: "#ffffff", primaryText: "#000000", border: "#ffffff" },
+  normal: {
+    background: "#ffffff",
+    text: "#1a1a1a",
+    primary: "#0b5fff",
+    primaryText: "#ffffff",
+    border: "#d0d0d0",
+    danger: "#b00020",
+    dangerText: "#ffffff",
+  },
+  high: {
+    background: "#000000",
+    text: "#ffffff",
+    primary: "#ffd60a",
+    primaryText: "#000000",
+    border: "#ffffff",
+    danger: "#b00020",
+    dangerText: "#ffffff",
+  },
+  maximum: {
+    background: "#000000",
+    text: "#ffffff",
+    primary: "#ffffff",
+    primaryText: "#000000",
+    border: "#ffffff",
+    danger: "#b00020",
+    dangerText: "#ffffff",
+  },
 };
 
 export const BASE_FONT_SIZE = 16;

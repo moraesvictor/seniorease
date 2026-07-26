@@ -84,3 +84,31 @@ Cada ADR corresponde a uma decisão discutida e fechada em conjunto durante o pl
 - Fly.io / Railway no lugar do Render — considerados, mas Render foi escolhido por não exigir cartão de crédito no free tier e ter integração simples com deploy a partir de imagem em registry.
 
 **Consequências:** exige secrets no GitHub Actions (`RENDER_DEPLOY_HOOK_WEB`, `RENDER_DEPLOY_HOOK_API`, `EXPO_TOKEN`) — ver `docs/CI_CD.md`; o vídeo de demonstração mostra tanto o pipeline rodando quanto o resultado (URL viva + instalação real do app via QR code, capturada com `scrcpy` + OBS).
+
+---
+
+## ADR 0007 — Camada de componentes de UI (`components/ui`) por plataforma, sem `react-native-web`
+
+**Contexto:** o briefing lista "Componentização" explicitamente em "Arquitetura", e trata "Botões e áreas clicáveis ampliadas" como requisito obrigatório de acessibilidade. Uma auditoria do código encontrado no meio do desenvolvimento mostrou que nenhuma das duas plataformas tinha componentes de botão/input/card — cada tela reimplementava esses elementos com estilos inline duplicados, o que já tinha causado inconsistências reais: inputs sem cor ligada aos tokens de contraste (ficavam com a cor nativa do sistema mesmo em modo alto contraste) e links de ação no mobile ("Remover" etapa) sem a área mínima de toque exigida.
+
+**Decisão:** criar `apps/web/src/components/ui/{Button,Input,Card,PageContainer}.tsx` e `apps/mobile/src/components/ui/{Button,Input,Card}.tsx` — dois conjuntos de componentes, um por plataforma, mas com a mesma API de props (`variant`, `pressed`, `label`/`error`) e a mesma linguagem visual, cada um lendo dos tokens de acessibilidade já existentes na sua plataforma (`--color-*`/`--min-touch-target` no CSS da Web, `useAccessibility().tokens` no Mobile).
+
+**Alternativas consideradas:**
+- Um design system único compartilhado via `react-native-web` — daria componentes literalmente idênticos entre Web e Mobile, mas adicionaria uma dependência de build cruzado nova (e o próprio Next.js precisaria de configuração extra para consumi-la) num momento avançado do hackathon, com risco de regressão maior que o benefício.
+- Continuar sem componentização e só corrigir os bugs pontuais (input sem cor, link sem touch target) — resolveria os sintomas encontrados, mas não a causa (duplicação), deixando a próxima tela nova livre para reintroduzir os mesmos problemas.
+
+**Consequências:** toda tela de ambas as plataformas passa a consumir esses componentes em vez de `<button>`/`<input>`/`<div style={...}>` cru; qualquer ajuste futuro de acessibilidade (ex: aumentar ainda mais a área de toque) passa a ser feito em um único lugar por plataforma.
+
+---
+
+## ADR 0008 — Lógica de dados extraída para `modules/{dashboard,tasks,profile}` na Web
+
+**Contexto:** os três `page.tsx` da Web (Painel, Atividades, Perfil) misturavam três responsabilidades no mesmo arquivo: chamada HTTP/repositório, estado de formulário e regras de negócio (ex: quando pedir confirmação extra antes de excluir), e a árvore JSX em si. Isso ia contra o item "Componentização" do briefing e, na prática, tornava cada `page.tsx` grande demais para ler de cima a baixo — o problema só ficaria pior à medida que novas telas fossem adicionadas.
+
+**Decisão:** criar `apps/web/src/modules/{dashboard,tasks,profile}/`, cada um com hooks que concentram toda a lógica da sua tela (`use-dashboard`, `use-tasks` + `use-task-form`, `use-profile`). Cada `page.tsx` correspondente passa a ser só composição: chama o(s) hook(s) do seu módulo e renderiza o retorno com os componentes de `components/ui`. `use-tasks` (dados: listar/criar/concluir/excluir) e `use-task-form` (estado do formulário "Nova atividade") ficam separados porque são responsabilidades diferentes — o formulário não precisa saber como a tarefa é persistida, só recebe um `onCreate` para chamar.
+
+**Alternativas consideradas:**
+- Um hook único por tela cobrindo dado + formulário (ex: um `useTasks` gigante) — mais simples de achar, mas mistura de novo duas responsabilidades que mudam por razões diferentes.
+- Mover para `modules` também `login`/`register` — fora do escopo desta decisão, que segue a mesma divisão de três módulos já usada no restante da documentação (Painel, Atividades, Perfil); pode ser revisitado se essas telas ganharem lógica própria.
+
+**Consequências:** os adaptadores HTTP específicos de tela (ex: `HttpTasksRepository`) migraram para dentro do módulo correspondente (`modules/tasks/http-tasks-repository.ts`); o que é infraestrutura cross-módulo (`HttpProfileRepository`, usado também pelo `AccessibilityProvider` global) continua em `lib/`. Os testes existentes (`dashboard-page.test.tsx`) continuam válidos sem alteração, pois verificam o DOM renderizado, não a implementação interna.

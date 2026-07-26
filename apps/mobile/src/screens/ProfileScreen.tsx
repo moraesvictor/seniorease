@@ -2,9 +2,10 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import Constants from "expo-constants";
 import { GetUserProfile, UpdateReminderPreferences, type UserProfile } from "@seniorease/domain";
 import { useEffect, useState } from "react";
-import { Pressable, ScrollView, Text } from "react-native";
+import { ScrollView, Text } from "react-native";
 import { useAccessibility } from "../accessibility/useAccessibility";
 import { FeedbackBanner } from "../components/FeedbackBanner";
+import { Button } from "../components/ui/Button";
 import { HttpProfileRepository } from "../lib/http-profile-repository";
 
 export function ProfileScreen() {
@@ -34,15 +35,6 @@ export function ProfileScreen() {
       setIsSaving(false);
     }
   }
-
-  const toggleStyle = {
-    minHeight: tokens.minTouchTarget,
-    borderWidth: 2,
-    borderColor: tokens.border,
-    borderRadius: 8,
-    justifyContent: "center" as const,
-    paddingHorizontal: 16,
-  };
 
   return (
     <ScrollView
@@ -82,21 +74,27 @@ export function ProfileScreen() {
               <Text style={{ fontSize: tokens.fontSize * 1.15, fontWeight: "600", color: tokens.text, marginTop: tokens.spacing }}>
                 Lembretes e notificações
               </Text>
-              <Pressable accessibilityRole="button" disabled={isSaving} onPress={() => toggleReminder("enabled")} style={toggleStyle}>
-                <Text style={{ color: tokens.text, fontSize: tokens.fontSize }}>
-                  Lembretes: {profile.reminderPreferences.enabled ? "ativados" : "desativados"}
-                </Text>
-              </Pressable>
-              <Pressable accessibilityRole="button" disabled={isSaving} onPress={() => toggleReminder("dailySummary")} style={toggleStyle}>
-                <Text style={{ color: tokens.text, fontSize: tokens.fontSize }}>
-                  Resumo diário: {profile.reminderPreferences.dailySummary ? "ativado" : "desativado"}
-                </Text>
-              </Pressable>
-              <Pressable accessibilityRole="button" disabled={isSaving} onPress={() => toggleReminder("beforeEachStep")} style={toggleStyle}>
-                <Text style={{ color: tokens.text, fontSize: tokens.fontSize }}>
-                  Avisar antes de cada etapa: {profile.reminderPreferences.beforeEachStep ? "ativado" : "desativado"}
-                </Text>
-              </Pressable>
+              <Button
+                pressed={profile.reminderPreferences.enabled}
+                disabled={isSaving}
+                onPress={() => toggleReminder("enabled")}
+              >
+                Lembretes: {profile.reminderPreferences.enabled ? "ativados" : "desativados"}
+              </Button>
+              <Button
+                pressed={profile.reminderPreferences.dailySummary}
+                disabled={isSaving}
+                onPress={() => toggleReminder("dailySummary")}
+              >
+                Resumo diário: {profile.reminderPreferences.dailySummary ? "ativado" : "desativado"}
+              </Button>
+              <Button
+                pressed={profile.reminderPreferences.beforeEachStep}
+                disabled={isSaving}
+                onPress={() => toggleReminder("beforeEachStep")}
+              >
+                Avisar antes de cada etapa: {profile.reminderPreferences.beforeEachStep ? "ativado" : "desativado"}
+              </Button>
             </>
           )}
         </>

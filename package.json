@@ -13,7 +13,8 @@
     "test": "turbo run test",
     "typecheck": "turbo run typecheck",
     "format": "prettier --write \"**/*.{ts,tsx,md,json}\"",
-    "prepare": "node -e \"try{require('husky')}catch(e){}\""
+    "prepare": "node -e \"try{require('husky')}catch(e){}\"",
+    "eas-build-post-install": "pnpm --filter @seniorease/domain build"
   },
   "devDependencies": {
     "prettier": "^3.3.3",

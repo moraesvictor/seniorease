@@ -10,7 +10,8 @@
     "build": "expo export --platform ios --platform android",
     "lint": "eslint src App.tsx --ext .ts,.tsx",
     "typecheck": "tsc --noEmit",
-    "test": "jest"
+    "test": "jest",
+    "eas-build-post-install": "pnpm --filter @seniorease/domain build"
   },
   "dependencies": {
     "@react-native-async-storage/async-storage": "2.2.0",

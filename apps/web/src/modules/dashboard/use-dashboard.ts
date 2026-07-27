@@ -72,5 +72,20 @@ export function useDashboard() {
     onToggle: () => updateSettings({ requireExtraConfirmation: !settings.requireExtraConfirmation }),
   };
 
-  return { isSaving, fontOptions, contrastOptions, spacingOptions, interfaceMode, reinforcedFeedback, requireExtraConfirmation };
+  const reducedMotion = {
+    active: settings.reducedMotion,
+    label: `Reduzir animações: ${settings.reducedMotion ? "ativado" : "desativado"}`,
+    onToggle: () => updateSettings({ reducedMotion: !settings.reducedMotion }),
+  };
+
+  return {
+    isSaving,
+    fontOptions,
+    contrastOptions,
+    spacingOptions,
+    interfaceMode,
+    reinforcedFeedback,
+    requireExtraConfirmation,
+    reducedMotion,
+  };
 }

@@ -163,7 +163,13 @@ export function TasksScreen() {
           <Text style={{ fontSize: tokens.fontSize * 1.5, fontWeight: "700", color: tokens.text }}>Minhas Atividades</Text>
 
           {feedback && (
-            <FeedbackBanner message={feedback} reinforced={settings.reinforcedFeedback} tokens={tokens} onDismiss={() => setFeedback(null)} />
+            <FeedbackBanner
+              message={feedback}
+              reinforced={settings.reinforcedFeedback}
+              reducedMotion={settings.reducedMotion}
+              tokens={tokens}
+              onDismiss={() => setFeedback(null)}
+            />
           )}
 
           <Card>

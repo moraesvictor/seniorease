@@ -5,8 +5,16 @@ import { PageContainer } from "@/components/ui/PageContainer";
 import { useDashboard } from "@/modules/dashboard/use-dashboard";
 
 export default function DashboardPage() {
-  const { isSaving, fontOptions, contrastOptions, spacingOptions, interfaceMode, reinforcedFeedback, requireExtraConfirmation } =
-    useDashboard();
+  const {
+    isSaving,
+    fontOptions,
+    contrastOptions,
+    spacingOptions,
+    interfaceMode,
+    reinforcedFeedback,
+    requireExtraConfirmation,
+    reducedMotion,
+  } = useDashboard();
 
   return (
     <PageContainer>
@@ -60,6 +68,9 @@ export default function DashboardPage() {
         </Button>
         <Button pressed={requireExtraConfirmation.active} onClick={requireExtraConfirmation.onToggle}>
           {requireExtraConfirmation.label}
+        </Button>
+        <Button pressed={reducedMotion.active} onClick={reducedMotion.onToggle}>
+          {reducedMotion.label}
         </Button>
       </section>
 

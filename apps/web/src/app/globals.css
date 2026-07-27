@@ -138,10 +138,22 @@ a:focus-visible {
   display: none;
 }
 
+@keyframes se-fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
 .feedback-banner {
   background: var(--color-success-bg);
   color: var(--color-success-text);
   padding: calc(var(--base-spacing) * var(--spacing-scale) * 2);
   border-radius: 8px;
   font-weight: 600;
+  animation: se-fade-in var(--transition-duration) ease-out;
 }

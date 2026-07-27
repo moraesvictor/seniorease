@@ -71,10 +71,28 @@ export function DashboardScreen() {
       </Section>
 
       <Button
+        pressed={settings.interfaceMode === "advanced"}
+        onPress={() => updateSettings({ interfaceMode: settings.interfaceMode === "basic" ? "advanced" : "basic" })}
+      >
+        {settings.interfaceMode === "basic" ? "Modo básico (ativado)" : "Modo avançado (ativado)"}
+      </Button>
+
+      <Button
         pressed={settings.reinforcedFeedback}
         onPress={() => updateSettings({ reinforcedFeedback: !settings.reinforcedFeedback })}
       >
         Feedback visual reforçado: {settings.reinforcedFeedback ? "ativado" : "desativado"}
+      </Button>
+
+      <Button
+        pressed={settings.requireExtraConfirmation}
+        onPress={() => updateSettings({ requireExtraConfirmation: !settings.requireExtraConfirmation })}
+      >
+        Confirmação extra antes de ações críticas: {settings.requireExtraConfirmation ? "ativada" : "desativada"}
+      </Button>
+
+      <Button pressed={settings.reducedMotion} onPress={() => updateSettings({ reducedMotion: !settings.reducedMotion })}>
+        Reduzir animações: {settings.reducedMotion ? "ativado" : "desativado"}
       </Button>
 
       {isSaving && (

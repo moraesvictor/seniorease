@@ -47,6 +47,7 @@ export function ProfileScreen() {
         <FeedbackBanner
           message={feedback}
           reinforced={settings.reinforcedFeedback}
+          reducedMotion={settings.reducedMotion}
           tokens={tokens}
           onDismiss={() => setFeedback(null)}
         />

@@ -37,7 +37,7 @@ Este documento mapeia cada exigência **obrigatória** do briefing para uma deci
 ## 7. Animações suaves e controláveis
 
 - Todas as transições usam easing suave (`ease-out`, 200–300ms), nunca abruptas.
-- Um toggle em `AccessibilitySettings` (`reducedMotion`) desliga completamente animações não essenciais, respeitando também a preferência de sistema `prefers-reduced-motion` (Web) e `AccessibilityInfo.isReduceMotionEnabled()` (Mobile) como valor inicial padrão.
+- Um toggle no Painel de Personalização (`AccessibilitySettings.reducedMotion`, presente nas duas plataformas) controla isso: na Web zera `--transition-duration` (usado pela transição de fundo/cor e pelo fade-in do `feedback-banner`); no Mobile, o fade-in do `FeedbackBanner` (`Animated.timing`) cai de 250ms para 0ms.
 
 ## 8. Onde isso é testado
 

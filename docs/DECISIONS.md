@@ -112,3 +112,21 @@ Cada ADR corresponde a uma decisão discutida e fechada em conjunto durante o pl
 - Mover para `modules` também `login`/`register` — fora do escopo desta decisão, que segue a mesma divisão de três módulos já usada no restante da documentação (Painel, Atividades, Perfil); pode ser revisitado se essas telas ganharem lógica própria.
 
 **Consequências:** os adaptadores HTTP específicos de tela (ex: `HttpTasksRepository`) migraram para dentro do módulo correspondente (`modules/tasks/http-tasks-repository.ts`); o que é infraestrutura cross-módulo (`HttpProfileRepository`, usado também pelo `AccessibilityProvider` global) continua em `lib/`. Os testes existentes (`dashboard-page.test.tsx`) continuam válidos sem alteração, pois verificam o DOM renderizado, não a implementação interna.
+
+---
+
+## ADR 0009 — Painel de Personalização completo no Mobile + animação controlável de verdade
+
+**Contexto:** uma auditoria linha a linha do briefing contra o código encontrou dois itens **obrigatórios** implementados só parcialmente:
+1. O `DashboardScreen` do Mobile só expunha 4 dos 6 controles pedidos no item 1 do briefing — faltavam "Simplificação da interface (modo básico/avançado)" e "Confirmação adicional antes de ações críticas". Os dois campos (`interfaceMode`, `requireExtraConfirmation`) já existiam no domínio e já eram *lidos* por outras telas do Mobile (`TasksScreen` decide se mostra `Alert.alert` de confirmação com base em `requireExtraConfirmation`; `ProfileScreen` só mostra "Lembretes e notificações" se `interfaceMode === "advanced"`), mas o usuário do app Mobile nunca tinha como *alterar* esses dois valores — ficavam travados nos padrões (`basic` / `true`), o que também deixava a seção de lembretes do Perfil Mobile inacessível na prática.
+2. "Animações suaves e controláveis" (acessibilidade obrigatória): o campo `reducedMotion` existia no domínio/API desde o início, e a Web já tinha o mecanismo de CSS (`--transition-duration` zerado via `data-reduced-motion`), mas nenhuma tela de nenhuma plataforma tinha um controle para o usuário efetivamente ligar/desligar isso — e não havia nenhuma animação de fato na Web usando essa variável, nem no Mobile.
+
+**Decisão:**
+- Adicionadas as duas seções que faltavam em `apps/mobile/src/screens/DashboardScreen.tsx` (`Button` de Modo de navegação e de Confirmação extra), espelhando exatamente os labels já usados na Web.
+- Adicionado o controle "Reduzir animações" no Painel de ambas as plataformas (`use-dashboard.ts` na Web, `DashboardScreen.tsx` no Mobile).
+- Para o controle ter efeito real (não só salvar uma preferência inerte): `.feedback-banner` na Web ganhou uma animação `@keyframes se-fade-in` cuja duração é `var(--transition-duration)` (já zerada quando `reducedMotion` está ativo); o `FeedbackBanner` do Mobile passou a usar `Animated.Value` com fade-in de 250ms, caindo para 0ms quando `settings.reducedMotion` é `true`.
+
+**Alternativas consideradas:**
+- Adicionar o toggle de `reducedMotion` sem nenhuma animação real para controlar — rejeitado por criar uma configuração decorativa, sem efeito observável, o que não cumpre de fato "animações... controláveis".
+
+**Consequências:** o Painel de Personalização agora tem paridade completa de funcionalidade entre Web e Mobile (as 6 opções do item 1 do briefing nas duas plataformas); a seção de lembretes do Perfil Mobile volta a ser alcançável assim que o usuário liga o modo avançado. `FeedbackBanner` (Mobile) e chamadas em `TasksScreen`/`ProfileScreen` precisaram passar a receber `reducedMotion` como prop.

@@ -1,8 +1,9 @@
 import { CONTRAST_LEVELS, FONT_SCALES, SPACING_SCALES, type AccessibilitySettings } from "@seniorease/domain";
 import type { ReactNode } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { useAccessibility } from "../accessibility/useAccessibility";
 import type { computeTokens } from "../accessibility/tokens";
+import { Button } from "../components/ui/Button";
 
 type Tokens = ReturnType<typeof computeTokens>;
 
@@ -39,46 +40,42 @@ export function DashboardScreen() {
 
       <Section title="Tamanho da fonte" tokens={tokens}>
         {FONT_SCALES.map((scale) => (
-          <OptionButton
-            key={scale}
-            label={FONT_SCALE_LABELS[scale]}
-            selected={settings.fontScale === scale}
-            tokens={tokens}
-            onPress={() => updateSettings({ fontScale: scale })}
-          />
+          <Button key={scale} pressed={settings.fontScale === scale} onPress={() => updateSettings({ fontScale: scale })}>
+            {FONT_SCALE_LABELS[scale]}
+          </Button>
         ))}
       </Section>
 
       <Section title="Nível de contraste" tokens={tokens}>
         {CONTRAST_LEVELS.map((level) => (
-          <OptionButton
+          <Button
             key={level}
-            label={CONTRAST_LABELS[level]}
-            selected={settings.contrastLevel === level}
-            tokens={tokens}
+            pressed={settings.contrastLevel === level}
             onPress={() => updateSettings({ contrastLevel: level })}
-          />
+          >
+            {CONTRAST_LABELS[level]}
+          </Button>
         ))}
       </Section>
 
       <Section title="Espaçamento entre elementos" tokens={tokens}>
         {SPACING_SCALES.map((scale) => (
-          <OptionButton
+          <Button
             key={scale}
-            label={SPACING_LABELS[scale]}
-            selected={settings.spacingScale === scale}
-            tokens={tokens}
+            pressed={settings.spacingScale === scale}
             onPress={() => updateSettings({ spacingScale: scale })}
-          />
+          >
+            {SPACING_LABELS[scale]}
+          </Button>
         ))}
       </Section>
 
-      <OptionButton
-        label={`Feedback visual reforçado: ${settings.reinforcedFeedback ? "ativado" : "desativado"}`}
-        selected={settings.reinforcedFeedback}
-        tokens={tokens}
+      <Button
+        pressed={settings.reinforcedFeedback}
         onPress={() => updateSettings({ reinforcedFeedback: !settings.reinforcedFeedback })}
-      />
+      >
+        Feedback visual reforçado: {settings.reinforcedFeedback ? "ativado" : "desativado"}
+      </Button>
 
       {isSaving && (
         <View style={[styles.banner, { backgroundColor: "#e6f4ea" }]}>
@@ -103,40 +100,6 @@ function Section({
       <Text style={{ fontSize: tokens.fontSize * 1.15, fontWeight: "600", color: tokens.text }}>{title}</Text>
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: tokens.spacing }}>{children}</View>
     </View>
-  );
-}
-
-function OptionButton({
-  label,
-  selected,
-  tokens,
-  onPress,
-}: {
-  label: string;
-  selected: boolean;
-  tokens: Tokens;
-  onPress: () => void;
-}) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityState={{ selected }}
-      onPress={onPress}
-      style={{
-        minHeight: tokens.minTouchTarget,
-        minWidth: tokens.minTouchTarget,
-        paddingHorizontal: tokens.spacing * 2,
-        paddingVertical: tokens.spacing,
-        borderRadius: 8,
-        borderWidth: 2,
-        borderColor: tokens.border,
-        backgroundColor: selected ? tokens.primary : "transparent",
-        justifyContent: "center",
-        alignItems: "center",
-      }}
-    >
-      <Text style={{ fontSize: tokens.fontSize, color: selected ? tokens.primaryText : tokens.text }}>{label}</Text>
-    </Pressable>
   );
 }
 

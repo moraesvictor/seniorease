@@ -14,6 +14,8 @@
   --color-border: #d0d0d0;
   --color-success-bg: #e6f4ea;
   --color-success-text: #1e7a34;
+  --color-danger: #b00020;
+  --color-danger-contrast: #ffffff;
 
   --base-font-size: 16px;
   --base-spacing: 8px;
@@ -78,6 +80,58 @@ button:focus-visible,
 a:focus-visible {
   outline: 3px solid var(--color-primary);
   outline-offset: 2px;
+}
+
+/*
+ * Botões de seleção (Painel de Personalização) usam aria-pressed para leitor
+ * de tela — este seletor garante que a opção ativa também seja visualmente
+ * óbvia para quem enxerga, e não só semanticamente marcada.
+ */
+.se-button[aria-pressed="true"],
+.se-button[aria-current="page"] {
+  background: var(--color-text);
+  color: var(--color-bg);
+  border-color: var(--color-text);
+}
+
+.se-button-secondary {
+  background: var(--color-bg);
+  color: var(--color-text);
+  border-color: var(--color-border);
+}
+
+.se-button-danger {
+  background: var(--color-danger);
+  color: var(--color-danger-contrast);
+  border-color: var(--color-danger);
+}
+
+.se-input {
+  display: block;
+  width: 100%;
+  min-height: var(--min-touch-target);
+  font-size: 1em;
+  padding: 0 calc(var(--base-spacing) * var(--spacing-scale));
+  border-radius: 8px;
+  border: 2px solid var(--color-border);
+  background: var(--color-bg);
+  color: var(--color-text);
+}
+
+.se-input:focus-visible {
+  outline: 3px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+.se-card {
+  border: 2px solid var(--color-border);
+  border-radius: 8px;
+  padding: calc(var(--base-spacing) * var(--spacing-scale) * 2);
+}
+
+.se-page {
+  padding: calc(var(--base-spacing) * var(--spacing-scale) * 3);
+  margin: 0 auto;
 }
 
 [data-interface-mode="basic"] [data-advanced-only="true"] {

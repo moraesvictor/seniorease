@@ -1,0 +1,90 @@
+"use client";
+
+import { CompleteTaskStep, CreateTask, DeleteTask, ListTasks, nextPendingStep, type Task } from "@seniorease/domain";
+import { useEffect, useState } from "react";
+import { useAccessibility } from "@/accessibility/use-accessibility";
+import { HttpTasksRepository } from "./http-tasks-repository";
+
+export interface CreateTaskFields {
+  title: string;
+  stepInstructions: string[];
+  reminderAt: Date | null;
+}
+
+/** Lógica de dados do Organizador de Atividades: lista, cria, conclui etapas e exclui, com a confirmação extra do Painel de Personalização já aplicada. */
+export function useTasks() {
+  const { settings } = useAccessibility();
+  const [repository, setRepository] = useState<HttpTasksRepository | null>(null);
+  const [tasks, setTasks] = useState<Task[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [feedback, setFeedback] = useState<string | null>(null);
+  const [taskPendingDeletion, setTaskPendingDeletion] = useState<Task | null>(null);
+
+  useEffect(() => {
+    const token = window.localStorage.getItem("seniorease:token");
+    if (!token) {
+      setIsLoading(false);
+      return;
+    }
+    const repo = new HttpTasksRepository(token);
+    setRepository(repo);
+    new ListTasks(repo)
+      .execute("me")
+      .then(setTasks)
+      .finally(() => setIsLoading(false));
+  }, []);
+
+  async function createTask(fields: CreateTaskFields) {
+    if (!repository) throw new Error("Sessão não iniciada.");
+    const task = await new CreateTask(repository).execute({ ownerId: "me", ...fields });
+    setTasks((current) => [task, ...current]);
+    setFeedback("Atividade criada com sucesso!");
+    return task;
+  }
+
+  async function completeStep(task: Task) {
+    if (!repository) return;
+    const step = nextPendingStep(task);
+    if (!step) return;
+
+    const updated = await new CompleteTaskStep(repository).execute(task.id, step.id);
+    setTasks((current) => current.map((t) => (t.id === updated.id ? updated : t)));
+    setFeedback(updated.status === "completed" ? `Tarefa "${updated.title}" concluída! Parabéns.` : "Passo concluído!");
+  }
+
+  function requestDelete(task: Task) {
+    if (settings.requireExtraConfirmation) {
+      setTaskPendingDeletion(task);
+    } else {
+      void confirmDelete(task);
+    }
+  }
+
+  async function confirmDelete(task: Task) {
+    if (!repository) return;
+    await new DeleteTask(repository).execute(task.id);
+    setTasks((current) => current.filter((t) => t.id !== task.id));
+    setTaskPendingDeletion(null);
+    setFeedback(`Atividade "${task.title}" excluída.`);
+  }
+
+  const activeTasks = tasks.filter((t) => t.status !== "completed");
+  const completedTasks = tasks
+    .filter((t) => t.status === "completed")
+    .sort((a, b) => (b.completedAt?.getTime() ?? 0) - (a.completedAt?.getTime() ?? 0));
+
+  return {
+    isLoading,
+    activeTasks,
+    completedTasks,
+    feedback,
+    dismissFeedback: () => setFeedback(null),
+    reinforcedFeedback: settings.reinforcedFeedback,
+    taskPendingDeletion,
+    requestDelete,
+    cancelDelete: () => setTaskPendingDeletion(null),
+    confirmDelete,
+    completeStep,
+    createTask,
+  };
+}

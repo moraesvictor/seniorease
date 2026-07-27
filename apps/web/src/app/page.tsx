@@ -1,18 +1,20 @@
 import Link from "next/link";
+import { Button } from "@/components/ui/Button";
+import { PageContainer } from "@/components/ui/PageContainer";
 
 export default function HomePage() {
   return (
-    <main style={{ padding: "calc(var(--base-spacing) * var(--spacing-scale) * 3)", maxWidth: 720, margin: "0 auto" }}>
+    <PageContainer>
       <h1>SeniorEase</h1>
       <p>Sua experiência digital, do seu jeito.</p>
       <div style={{ display: "flex", gap: 16, flexWrap: "wrap" }}>
         <Link href="/login">
-          <button type="button">Entrar</button>
+          <Button>Entrar</Button>
         </Link>
         <Link href="/register">
-          <button type="button">Criar minha conta</button>
+          <Button variant="secondary">Criar minha conta</Button>
         </Link>
       </div>
-    </main>
+    </PageContainer>
   );
 }

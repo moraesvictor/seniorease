@@ -10,9 +10,12 @@ import {
   type TasksRepository,
 } from "@seniorease/domain";
 import { useEffect, useState } from "react";
-import { Alert, FlatList, Pressable, Text, TextInput, View } from "react-native";
+import { Alert, FlatList, Text, View } from "react-native";
 import { useAccessibility } from "../accessibility/useAccessibility";
 import { FeedbackBanner } from "../components/FeedbackBanner";
+import { Button } from "../components/ui/Button";
+import { Card } from "../components/ui/Card";
+import { Input } from "../components/ui/Input";
 import { apiFetch } from "../lib/api-client";
 
 /** Formato como a API serializa datas em JSON — sempre string, nunca Date. */
@@ -149,16 +152,6 @@ export function TasksScreen() {
     .filter((t) => t.status === "completed")
     .sort((a, b) => (b.completedAt?.getTime() ?? 0) - (a.completedAt?.getTime() ?? 0));
 
-  const inputStyle = {
-    minHeight: tokens.minTouchTarget,
-    borderWidth: 2,
-    borderColor: tokens.border,
-    borderRadius: 8,
-    paddingHorizontal: tokens.spacing * 2,
-    fontSize: tokens.fontSize,
-    color: tokens.text,
-  };
-
   return (
     <FlatList
       style={{ backgroundColor: tokens.background }}
@@ -173,56 +166,42 @@ export function TasksScreen() {
             <FeedbackBanner message={feedback} reinforced={settings.reinforcedFeedback} tokens={tokens} onDismiss={() => setFeedback(null)} />
           )}
 
-          <View style={{ borderWidth: 2, borderColor: tokens.border, borderRadius: 8, padding: tokens.spacing * 2, gap: tokens.spacing }}>
+          <Card>
             <Text style={{ fontSize: tokens.fontSize * 1.15, fontWeight: "600", color: tokens.text }}>Nova atividade</Text>
-            <TextInput
-              accessibilityLabel="Título da atividade"
-              placeholder="Título"
-              value={title}
-              onChangeText={setTitle}
-              style={inputStyle}
-            />
+            <Input label="Título da atividade" value={title} onChangeText={setTitle} />
             {stepInputs.map((step, index) => (
-              <View key={index} style={{ flexDirection: "row", gap: 8 }}>
-                <TextInput
-                  accessibilityLabel={`Etapa ${index + 1}`}
-                  placeholder={`Etapa ${index + 1}`}
-                  value={step}
-                  onChangeText={(value) => setStepInputs((current) => current.map((s, i) => (i === index ? value : s)))}
-                  style={[inputStyle, { flex: 1 }]}
-                />
+              <View key={index} style={{ flexDirection: "row", gap: 8, alignItems: "flex-end" }}>
+                <View style={{ flex: 1 }}>
+                  <Input
+                    label={`Etapa ${index + 1}`}
+                    value={step}
+                    onChangeText={(value) => setStepInputs((current) => current.map((s, i) => (i === index ? value : s)))}
+                  />
+                </View>
                 {stepInputs.length > 1 && (
-                  <Pressable
-                    accessibilityRole="button"
+                  <Button
+                    variant="secondary"
                     onPress={() => setStepInputs((current) => current.filter((_, i) => i !== index))}
-                    style={{ justifyContent: "center", paddingHorizontal: 8 }}
                   >
-                    <Text style={{ color: tokens.primary, fontSize: tokens.fontSize }}>Remover</Text>
-                  </Pressable>
+                    Remover
+                  </Button>
                 )}
               </View>
             ))}
-            <Pressable accessibilityRole="button" onPress={() => setStepInputs((current) => [...current, ""])}>
-              <Text style={{ color: tokens.primary, fontSize: tokens.fontSize }}>+ Adicionar etapa</Text>
-            </Pressable>
+            <Button variant="secondary" onPress={() => setStepInputs((current) => [...current, ""])}>
+              + Adicionar etapa
+            </Button>
 
             {formError && (
-              <Text accessibilityRole="alert" style={{ color: "#b00020", fontSize: tokens.fontSize }}>
+              <Text accessibilityRole="alert" style={{ color: tokens.danger, fontSize: tokens.fontSize }}>
                 {formError}
               </Text>
             )}
 
-            <Pressable
-              accessibilityRole="button"
-              onPress={handleCreate}
-              disabled={isCreating}
-              style={{ minHeight: tokens.minTouchTarget, backgroundColor: tokens.primary, borderRadius: 8, justifyContent: "center", alignItems: "center" }}
-            >
-              <Text style={{ color: tokens.primaryText, fontSize: tokens.fontSize, fontWeight: "600" }}>
-                {isCreating ? "Criando..." : "Criar atividade"}
-              </Text>
-            </Pressable>
-          </View>
+            <Button onPress={handleCreate} disabled={isCreating}>
+              {isCreating ? "Criando..." : "Criar atividade"}
+            </Button>
+          </Card>
 
           <Text style={{ fontSize: tokens.fontSize * 1.15, fontWeight: "600", color: tokens.text }}>Em andamento</Text>
           {isLoading && <Text style={{ color: tokens.text, fontSize: tokens.fontSize }}>Carregando...</Text>}
@@ -235,29 +214,21 @@ export function TasksScreen() {
         const next = nextPendingStep(task);
         const doneCount = task.steps.filter((s) => s.completedAt !== null).length;
         return (
-          <View style={{ borderWidth: 2, borderColor: tokens.border, borderRadius: 8, padding: tokens.spacing * 2, gap: 4, marginBottom: tokens.spacing * 2 }}>
+          <Card style={{ gap: 4, marginBottom: tokens.spacing * 2 }}>
             <Text style={{ fontSize: tokens.fontSize * 1.1, fontWeight: "600", color: tokens.text }}>{task.title}</Text>
             <Text style={{ fontSize: tokens.fontSize, color: tokens.text }}>
               Passo {Math.min(doneCount + 1, task.steps.length)} de {task.steps.length}
             </Text>
             {next && <Text style={{ fontSize: tokens.fontSize, color: tokens.text }}>Próximo passo: {next.instruction}</Text>}
             <View style={{ flexDirection: "row", gap: 8, marginTop: 8 }}>
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => handleCompleteStep(task)}
-                style={{ minHeight: tokens.minTouchTarget, flex: 1, backgroundColor: tokens.primary, borderRadius: 8, justifyContent: "center", alignItems: "center" }}
-              >
-                <Text style={{ color: tokens.primaryText, fontSize: tokens.fontSize, fontWeight: "600" }}>Concluir etapa</Text>
-              </Pressable>
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => requestDelete(task)}
-                style={{ minHeight: tokens.minTouchTarget, justifyContent: "center", paddingHorizontal: 16, borderWidth: 2, borderColor: tokens.border, borderRadius: 8 }}
-              >
-                <Text style={{ color: tokens.text, fontSize: tokens.fontSize }}>Excluir</Text>
-              </Pressable>
+              <Button onPress={() => handleCompleteStep(task)} style={{ flex: 1 }}>
+                Concluir etapa
+              </Button>
+              <Button variant="danger" onPress={() => requestDelete(task)}>
+                Excluir
+              </Button>
             </View>
-          </View>
+          </Card>
         );
       }}
       ListFooterComponent={

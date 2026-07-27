@@ -1,8 +1,10 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useState } from "react";
-import { Pressable, Text, TextInput, View } from "react-native";
+import { Text, View } from "react-native";
 import { apiFetch } from "../lib/api-client";
 import { useAccessibility } from "../accessibility/useAccessibility";
+import { Button } from "../components/ui/Button";
+import { Input } from "../components/ui/Input";
 
 export function LoginScreen({
   onLoggedIn,
@@ -40,68 +42,24 @@ export function LoginScreen({
         Entrar no SeniorEase
       </Text>
 
-      <TextInput
-        accessibilityLabel="Email"
-        placeholder="Email"
+      <Input
+        label="Email"
         autoCapitalize="none"
         keyboardType="email-address"
         value={email}
         onChangeText={setEmail}
-        style={{
-          minHeight: tokens.minTouchTarget,
-          borderWidth: 2,
-          borderColor: tokens.border,
-          borderRadius: 8,
-          paddingHorizontal: tokens.spacing * 2,
-          fontSize: tokens.fontSize,
-          color: tokens.text,
-        }}
       />
-      <TextInput
-        accessibilityLabel="Senha"
-        placeholder="Senha"
-        secureTextEntry
-        value={password}
-        onChangeText={setPassword}
-        style={{
-          minHeight: tokens.minTouchTarget,
-          borderWidth: 2,
-          borderColor: tokens.border,
-          borderRadius: 8,
-          paddingHorizontal: tokens.spacing * 2,
-          fontSize: tokens.fontSize,
-          color: tokens.text,
-        }}
-      />
+      <Input label="Senha" secureTextEntry value={password} onChangeText={setPassword} />
 
-      {error && (
-        <Text accessibilityRole="alert" style={{ color: "#b00020", fontSize: tokens.fontSize }}>
-          {error}
-        </Text>
-      )}
+      {error && <Text accessibilityRole="alert" style={{ color: tokens.danger, fontSize: tokens.fontSize }}>{error}</Text>}
 
-      <Pressable
-        accessibilityRole="button"
-        onPress={handleSubmit}
-        disabled={isSubmitting}
-        style={{
-          minHeight: tokens.minTouchTarget,
-          backgroundColor: tokens.primary,
-          borderRadius: 8,
-          justifyContent: "center",
-          alignItems: "center",
-        }}
-      >
-        <Text style={{ color: tokens.primaryText, fontSize: tokens.fontSize, fontWeight: "600" }}>
-          {isSubmitting ? "Entrando..." : "Entrar"}
-        </Text>
-      </Pressable>
+      <Button onPress={handleSubmit} disabled={isSubmitting}>
+        {isSubmitting ? "Entrando..." : "Entrar"}
+      </Button>
 
-      <Pressable accessibilityRole="button" onPress={onGoToRegister}>
-        <Text style={{ color: tokens.primary, fontSize: tokens.fontSize, textAlign: "center" }}>
-          Ainda não tem conta — criar agora
-        </Text>
-      </Pressable>
+      <Button variant="secondary" onPress={onGoToRegister}>
+        Ainda não tem conta — criar agora
+      </Button>
     </View>
   );
 }

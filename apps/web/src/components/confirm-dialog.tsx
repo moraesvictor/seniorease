@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { Button } from "./ui/Button";
 
 /**
  * Modal de confirmação acessível para ações críticas — nunca o
@@ -83,12 +84,12 @@ export function ConfirmDialog({
           {description}
         </p>
         <div style={{ display: "flex", gap: 12, justifyContent: "flex-end", flexWrap: "wrap" }}>
-          <button type="button" onClick={onCancel}>
+          <Button variant="secondary" onClick={onCancel}>
             {cancelLabel}
-          </button>
-          <button type="button" ref={confirmButtonRef} onClick={onConfirm}>
+          </Button>
+          <Button variant="danger" ref={confirmButtonRef} onClick={onConfirm}>
             {confirmLabel}
-          </button>
+          </Button>
         </div>
       </div>
     </div>

@@ -35,12 +35,8 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Setup do Expo/EAS CLI
-        uses: expo/expo-github-action@v8
-        with:
-          eas-version: latest
-          token: ${{ secrets.EXPO_TOKEN }}
-
       - name: Build Android (perfil "preview") via EAS
         working-directory: apps/mobile
-        run: eas build --platform android --profile ${{ inputs.profile || 'preview' }} --non-interactive --no-wait=false
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: pnpm exec eas build --platform android --profile ${{ inputs.profile || 'preview' }} --non-interactive

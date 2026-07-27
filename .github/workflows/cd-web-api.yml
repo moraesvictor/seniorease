@@ -22,6 +22,8 @@ jobs:
   # Só entrega em produção o que já passou no CI — mesmo commit, garantia de que build/testes rodaram.
   wait-for-ci:
     runs-on: ubuntu-latest
+    permissions:
+      checks: read
     steps:
       - name: Aguardar workflow de CI
         uses: lewagon/wait-on-check-action@v1.3.4

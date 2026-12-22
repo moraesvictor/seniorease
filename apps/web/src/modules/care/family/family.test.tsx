@@ -1,0 +1,707 @@
+import {
+  DEFAULT_ACCESSIBILITY_SETTINGS,
+  type CareDay,
+  type CareEvent,
+  type CareMember,
+  type CareOverview,
+  type Dose,
+  type Medication,
+  type PairedDevice,
+} from "@seniorease/domain";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import type { ReactNode } from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { AccessibilityContext } from "@/accessibility/accessibility-provider";
+import ActivitiesPage from "@/app/(app)/family/activities/page";
+import DevicePage from "@/app/(app)/family/device/page";
+import HistoryPage from "@/app/(app)/family/history/page";
+import JoinPage from "@/app/(app)/family/join/page";
+import MedicationsPage from "@/app/(app)/family/medications/page";
+import NetworkPage from "@/app/(app)/family/network/page";
+import NewPersonPage from "@/app/(app)/family/new-person/page";
+import FamilyPage from "@/app/(app)/family/page";
+import { ApiError } from "@/lib/api-client";
+import { careClient } from "../care-client";
+import { FamilyProvider } from "./family-context";
+import { FamilyShell } from "./family-shell";
+
+const navigation = vi.hoisted(() => ({ pathname: "/family", replace: vi.fn(), push: vi.fn() }));
+const requests = vi.hoisted(() => ({ confirm: vi.fn(), undo: vi.fn(), claim: vi.fn() }));
+
+vi.mock("next/navigation", () => ({
+  usePathname: () => navigation.pathname,
+  useRouter: () => navigation,
+}));
+
+vi.mock("../care-client", () => ({
+  careClient: {
+    overview: vi.fn(),
+    createPerson: vi.fn(),
+    createPairingCode: vi.fn(),
+    devices: vi.fn(),
+    removeDevice: vi.fn(),
+    createInvite: vi.fn(),
+    previewInvite: vi.fn(),
+    acceptInvite: vi.fn(),
+    network: vi.fn(),
+    reorderNetwork: vi.fn(),
+    updateMember: vi.fn(),
+    removeMember: vi.fn(),
+    medications: vi.fn(),
+    createMedication: vi.fn(),
+    updateMedication: vi.fn(),
+    removeMedication: vi.fn(),
+    day: vi.fn(),
+    history: vi.fn(),
+    confirmDose: requests.confirm,
+    undoDose: requests.undo,
+    claimDose: requests.claim,
+    tasks: vi.fn(),
+    createTask: vi.fn(),
+    removeTask: vi.fn(),
+  },
+}));
+
+const client = vi.mocked(careClient);
+
+const lucia = { personId: "lucia", name: "Lúcia", relationship: "filha", role: "responsible" as const };
+const jorge = { personId: "jorge", name: "Jorge", relationship: "sobrinha", role: "supporter" as const };
+const overview: CareOverview = {
+  personId: "ana",
+  name: "Ana",
+  access: "account",
+  managed: false,
+  network: [],
+  caringFor: [lucia, jorge],
+};
+const caringForNobody = { ...overview, caringFor: [] };
+
+const dose = (changes: Partial<Dose> = {}): Dose => ({
+  medicationId: "pressao",
+  scheduledFor: "2026-12-22T11:00:00.000Z",
+  name: "Remédio da pressão",
+  instructions: "1 comprimido",
+  time: "08:00",
+  status: "unconfirmed",
+  confirmedBy: null,
+  claimedBy: null,
+  snooze: null,
+  ...changes,
+});
+
+const day = (date: string, doses: Dose[]): CareDay => ({ personId: "lucia", date, timeZone: "America/Sao_Paulo", doses });
+const byPaulo = { userId: "paulo", name: "Paulo", at: "2026-12-22T11:20:00.000Z" };
+const byAna = { userId: "ana", name: "Ana", at: "2026-12-22T11:25:00.000Z" };
+
+const event = (id: string, changes: Partial<CareEvent> = {}): CareEvent => ({
+  id,
+  type: "dose_confirmed",
+  at: "2026-12-22T11:20:00.000Z",
+  actorName: "Ana",
+  actorIsPerson: false,
+  subject: "Remédio da pressão",
+  scheduledFor: "2026-12-22T11:00:00.000Z",
+  ...changes,
+});
+
+const ana: CareMember = {
+  id: "m1",
+  userId: "ana",
+  name: "Ana",
+  relationship: "filha",
+  role: "responsible",
+  position: 0,
+  delayMinutes: 15,
+};
+const paulo: CareMember = {
+  id: "m2",
+  userId: "paulo",
+  name: "Paulo",
+  relationship: "filho",
+  role: "supporter",
+  position: 1,
+  delayMinutes: 30,
+};
+
+const pressao: Medication = {
+  id: "pressao",
+  personId: "lucia",
+  name: "Remédio da pressão",
+  instructions: "1 comprimido",
+  times: ["20:00", "08:00"],
+  weekdays: [0, 1, 2, 3, 4, 5, 6],
+};
+
+const phone: PairedDevice = {
+  id: "d1",
+  label: "Celular Android",
+  pairedAt: "2026-12-20T12:00:00.000Z",
+  lastSeenAt: null,
+};
+
+const code = { code: "K7MP4XQ9", expiresAt: "2026-12-24T12:00:00.000Z" };
+
+function renderPage(page: ReactNode, pathname = "/family") {
+  navigation.pathname = pathname;
+  const accessibility = {
+    settings: DEFAULT_ACCESSIBILITY_SETTINGS,
+    updateSettings: vi.fn(),
+    syncFromAccount: vi.fn(),
+    isSaving: false,
+  };
+  return render(
+    <AccessibilityContext.Provider value={accessibility}>
+      <FamilyProvider>
+        <FamilyShell>{page}</FamilyShell>
+      </FamilyProvider>
+    </AccessibilityContext.Provider>,
+  );
+}
+
+const click = (name: string | RegExp) => fireEvent.click(screen.getByRole("button", { name }));
+const type = (label: string | RegExp, value: string) =>
+  fireEvent.change(screen.getByLabelText(label), { target: { value } });
+const confirmDialog = (name: string) =>
+  fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name }));
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  window.localStorage.setItem("seniorease:token", "token");
+  client.overview.mockResolvedValue(overview);
+  client.day.mockImplementation(async (_personId, date) => day(date ?? "2026-12-22", date ? [] : [dose()]));
+  client.medications.mockResolvedValue([pressao]);
+  client.network.mockResolvedValue([ana, paulo]);
+  client.tasks.mockResolvedValue([]);
+  client.devices.mockResolvedValue([]);
+});
+
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+  window.localStorage.clear();
+});
+
+describe("Hoje da família", () => {
+  const unconfirmed = () => screen.findByRole("heading", { name: "8h, Remédio da pressão: não confirmado" });
+
+  it("mostra a dose não confirmada, confirma no lugar da pessoa e desfaz", async () => {
+    requests.confirm.mockResolvedValue(day("2026-12-22", [dose({ status: "confirmed", confirmedBy: byAna })]));
+    renderPage(<FamilyPage />);
+
+    expect(await unconfirmed()).toBeInTheDocument();
+    expect(client.day).toHaveBeenCalledWith("lucia", "2026-12-21");
+    expect(screen.queryByText(/ligar para|não tomou/i)).not.toBeInTheDocument();
+
+    click(/^Já tomou/);
+
+    expect(await screen.findByText("Confirmado por você, 8h25")).toBeInTheDocument();
+    expect(requests.confirm).toHaveBeenCalledWith("lucia", {
+      medicationId: "pressao",
+      scheduledFor: "2026-12-22T11:00:00.000Z",
+    });
+    expect(screen.getByText("Nenhum remédio esperando confirmação agora.")).toBeInTheDocument();
+
+    requests.undo.mockResolvedValue(day("2026-12-22", [dose()]));
+    click(/^Desfazer/);
+    expect(await unconfirmed()).toBeInTheDocument();
+  });
+
+  it("avisa quando outra pessoa já tinha confirmado", async () => {
+    requests.confirm.mockResolvedValue(day("2026-12-22", [dose({ status: "confirmed", confirmedBy: byPaulo })]));
+    renderPage(<FamilyPage />);
+    await unconfirmed();
+    click(/^Já tomou/);
+    expect(await screen.findByText("Já estava confirmado por Paulo, 8h20.")).toBeInTheDocument();
+  });
+
+  it("apoio só desfaz a própria confirmação", async () => {
+    window.localStorage.setItem("seniorease:family-person", "jorge");
+    client.day.mockImplementation(async (_personId, date) =>
+      day(date ?? "2026-12-22", [dose({ status: "confirmed", confirmedBy: date ? byAna : byPaulo })]),
+    );
+    renderPage(<FamilyPage />);
+    expect(await screen.findByText("Confirmado por Paulo, 8h20")).toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: /^Desfazer/ })).toHaveLength(1);
+  });
+
+  it("assumir a dose mostra quem vai ver e continua não confirmado", async () => {
+    requests.claim.mockResolvedValue(day("2026-12-22", [dose({ claimedBy: byAna })]));
+    renderPage(<FamilyPage />);
+    await unconfirmed();
+    click(/^Vou ver isso/);
+    expect(await screen.findByText("Quem vai ver isso: você, 8h25")).toBeInTheDocument();
+    expect(await unconfirmed()).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Vou ver isso/ })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Já tomou/ })).toBeInTheDocument();
+  });
+
+  it("destaca primeiro quem pediu mais tempo, com hora e quantidade, sem tratar como confirmação", async () => {
+    const snoozed = dose({
+      medicationId: "colesterol",
+      name: "Colesterol",
+      time: "08:10",
+      scheduledFor: "2026-12-22T11:10:00.000Z",
+      status: "now",
+      snooze: { count: 2, lastAt: "2026-12-22T11:15:00.000Z", until: "2026-12-22T11:25:00.000Z" },
+    });
+    client.day.mockImplementation(async (_personId, date) =>
+      day(date ?? "2026-12-22", date ? [] : [dose({ snooze: { ...snoozed.snooze!, count: 1 } }), snoozed, dose({ medicationId: "x", name: "Vitamina", time: "07:00" })]),
+    );
+    renderPage(<FamilyPage />);
+    const attention = within((await screen.findByRole("heading", { name: "Precisa de atenção" })).closest("section")!);
+    expect(attention.getAllByRole("heading", { level: 3 }).map((heading) => heading.textContent)).toEqual([
+      "8h, Remédio da pressão: não confirmado",
+      "8h10, Colesterol: está na hora",
+      "7h, Vitamina: não confirmado",
+    ]);
+    expect(attention.getByText("Pediu para lembrar daqui a pouco às 8h15")).toBeInTheDocument();
+    expect(attention.getByText("Pediu para lembrar daqui a pouco às 8h15. Pediu 2 vezes")).toBeInTheDocument();
+    expect(attention.getAllByRole("button", { name: /^Já tomou/ })).toHaveLength(3);
+  });
+
+  it("mantém a dose e explica quando a confirmação falha", async () => {
+    requests.confirm.mockRejectedValue(new TypeError("fetch"));
+    renderPage(<FamilyPage />);
+    await unconfirmed();
+    click(/^Já tomou/);
+    expect(await screen.findByRole("alert")).toHaveTextContent("Não foi possível conectar");
+    expect(await unconfirmed()).toBeInTheDocument();
+  });
+
+  it("atualiza ao voltar para a aba e a cada 60 segundos, só enquanto visível", async () => {
+    vi.useFakeTimers();
+    renderPage(<FamilyPage />);
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    expect(client.day).toHaveBeenCalledTimes(2);
+
+    fireEvent(window, new Event("focus"));
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    expect(client.day).toHaveBeenCalledTimes(4);
+
+    await act(() => vi.advanceTimersByTimeAsync(60_000));
+    expect(client.day).toHaveBeenCalledTimes(6);
+
+    const visibility = vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
+    await act(() => vi.advanceTimersByTimeAsync(120_000));
+    expect(client.day).toHaveBeenCalledTimes(6);
+    visibility.mockRestore();
+  });
+
+  it("não deixa uma atualização antiga apagar uma confirmação nova", async () => {
+    renderPage(<FamilyPage />);
+    await unconfirmed();
+
+    let answer: (value: CareDay) => void = () => undefined;
+    client.day.mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)));
+    fireEvent(window, new Event("focus"));
+    requests.confirm.mockResolvedValue(day("2026-12-22", [dose({ status: "confirmed", confirmedBy: byAna })]));
+    click(/^Já tomou/);
+    await screen.findByText("Confirmado por você, 8h25");
+    await act(async () => answer(day("2026-12-22", [dose()])));
+    expect(screen.getByText("Confirmado por você, 8h25")).toBeInTheDocument();
+  });
+
+  it("troca de pessoa e lembra da escolha", async () => {
+    const view = renderPage(<FamilyPage />);
+    await screen.findByRole("heading", { level: 1, name: "Lúcia" });
+    click("Jorge");
+    expect(await screen.findByRole("heading", { level: 1, name: "Jorge" })).toBeInTheDocument();
+    await waitFor(() => expect(client.day).toHaveBeenCalledWith("jorge"));
+
+    view.unmount();
+    renderPage(<MedicationsPage />, "/family/medications");
+    expect(await screen.findByRole("heading", { level: 1, name: "Remédios de Jorge" })).toBeInTheDocument();
+  });
+
+  it("oferece as duas formas de começar quando não cuida de ninguém", async () => {
+    client.overview.mockResolvedValue(caringForNobody);
+    renderPage(<FamilyPage />);
+    expect(await screen.findByRole("link", { name: "Cadastrar uma pessoa" })).toHaveAttribute("href", "/family/new-person");
+    expect(screen.getByRole("link", { name: "Entrar com um código" })).toHaveAttribute("href", "/family/join");
+    expect(client.day).not.toHaveBeenCalled();
+  });
+
+  it("leva ao começo quem não cuida de ninguém, e o celular da pessoa ao dia dela", async () => {
+    client.overview.mockResolvedValue(caringForNobody);
+    const view = renderPage(<MedicationsPage />, "/family/medications");
+    await waitFor(() => expect(navigation.replace).toHaveBeenCalledWith("/family"));
+    view.unmount();
+    client.overview.mockResolvedValue({ ...caringForNobody, access: "device" });
+    renderPage(<FamilyPage />);
+    await waitFor(() => expect(navigation.replace).toHaveBeenCalledWith("/today"));
+    expect(client.medications).not.toHaveBeenCalled();
+  });
+
+  it("mostra erro com nova tentativa quando não carrega", async () => {
+    client.overview.mockRejectedValueOnce(new ApiError(500, "Internal Server Error"));
+    renderPage(<FamilyPage />);
+    expect(await screen.findByRole("alert")).toHaveTextContent("O SeniorEase está com um problema agora");
+    click("Tentar de novo");
+    expect(await screen.findByRole("heading", { level: 1, name: "Lúcia" })).toBeInTheDocument();
+  });
+});
+
+describe("Remédios da família", () => {
+  const instructions = "Quanto tomar, como está na receita";
+
+  it("confere antes de salvar, com vários horários e dias escolhidos", async () => {
+    client.createMedication.mockImplementation(async (personId, input) => ({ ...input, id: "novo", personId }));
+    renderPage(<MedicationsPage />, "/family/medications");
+    fireEvent.click(await screen.findByRole("button", { name: "Adicionar remédio" }));
+
+    click("Conferir e salvar");
+    expect(screen.getByRole("alert")).toHaveTextContent("Escreva o nome do remédio.");
+
+    type("Nome", " Colesterol ");
+    type(instructions, "1 comprimido, com água");
+    type("Horário 1", "20:30");
+    click("Adicionar horário");
+    type("Horário 2", "08:00");
+    click("Escolher dias");
+    click("Conferir e salvar");
+    expect(screen.getByRole("alert")).toHaveTextContent("Escolha pelo menos um dia da semana.");
+    click("Quarta");
+    click("Segunda");
+    click("Conferir e salvar");
+
+    expect(screen.getByRole("heading", { name: "Confira antes de salvar" })).toHaveFocus();
+    expect(screen.getByText("8h e 20h30")).toBeInTheDocument();
+    expect(screen.getByText("Segunda e quarta")).toBeInTheDocument();
+    expect(screen.getByText(/Começa no próximo horário/)).toBeInTheDocument();
+    expect(client.createMedication).not.toHaveBeenCalled();
+
+    click("Voltar e corrigir");
+    expect(screen.getByLabelText("Horário 2")).toHaveValue("08:00");
+    click("Conferir e salvar");
+    click("Salvar remédio");
+    expect(await screen.findByRole("heading", { name: "Colesterol" })).toBeInTheDocument();
+    expect(client.createMedication).toHaveBeenCalledWith("lucia", {
+      name: "Colesterol",
+      instructions: "1 comprimido, com água",
+      times: ["08:00", "20:30"],
+      weekdays: [1, 3],
+    });
+  });
+
+  it("muda um remédio existente", async () => {
+    client.updateMedication.mockImplementation(async (personId, id, input) => ({ ...input, id, personId }));
+    renderPage(<MedicationsPage />, "/family/medications");
+    fireEvent.click(await screen.findByRole("button", { name: "Mudar Remédio da pressão" }));
+    type(instructions, "2 comprimidos");
+    click("Conferir e salvar");
+    click("Salvar remédio");
+    expect(await screen.findByRole("heading", { name: "Remédios de Lúcia" })).toBeInTheDocument();
+    expect(screen.getByText("2 comprimidos")).toBeInTheDocument();
+    expect(screen.getAllByRole("listitem")).toHaveLength(1);
+    expect(client.updateMedication).toHaveBeenCalledWith(
+      "lucia",
+      "pressao",
+      expect.objectContaining({ times: ["08:00", "20:00"] }),
+    );
+  });
+
+  it("só remove depois de confirmar e diz que o histórico fica", async () => {
+    renderPage(<MedicationsPage />, "/family/medications");
+    fireEvent.click(await screen.findByRole("button", { name: "Remover Remédio da pressão" }));
+    expect(within(screen.getByRole("alertdialog")).getByText(/continua no histórico/)).toBeInTheDocument();
+    expect(client.removeMedication).not.toHaveBeenCalled();
+    confirmDialog("Remover");
+    expect(await screen.findByText("Nenhum remédio cadastrado.")).toBeInTheDocument();
+    expect(client.removeMedication).toHaveBeenCalledWith("lucia", "pressao");
+  });
+
+  it("quem é apoio só vê a lista", async () => {
+    window.localStorage.setItem("seniorease:family-person", "jorge");
+    renderPage(<MedicationsPage />, "/family/medications");
+    expect(await screen.findByRole("heading", { name: "Remédio da pressão" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Adicionar|Mudar|Remover/ })).not.toBeInTheDocument();
+  });
+});
+
+describe("Atividades da família", () => {
+  it("cria e exclui uma atividade", async () => {
+    client.createTask.mockImplementation(async (ownerId, input) => ({
+      id: "t1",
+      ownerId,
+      title: input.title,
+      steps: input.stepInstructions.map((instruction, order) => ({
+        id: String(order),
+        order,
+        instruction,
+        completedAt: null,
+      })),
+      status: "pending",
+      reminderAt: null,
+      createdAt: new Date(),
+      completedAt: null,
+    }));
+    renderPage(<ActivitiesPage />, "/family/activities");
+    await screen.findByText("Nenhuma atividade cadastrada.");
+    type("Título", "Regar as plantas");
+    type("Passo 1", "Encher o regador");
+    click("Criar atividade");
+    expect(await screen.findByRole("heading", { name: "Regar as plantas" })).toBeInTheDocument();
+    expect(client.createTask).toHaveBeenCalledWith("lucia", {
+      title: "Regar as plantas",
+      stepInstructions: ["Encher o regador"],
+    });
+
+    click("Excluir Regar as plantas");
+    confirmDialog("Excluir");
+    expect(await screen.findByText("Nenhuma atividade cadastrada.")).toBeInTheDocument();
+  });
+});
+
+describe("Rede de apoio da família", () => {
+  it("muda a ordem com botões e diz que avisos ainda não são enviados", async () => {
+    client.reorderNetwork.mockResolvedValue([
+      { ...paulo, position: 0 },
+      { ...ana, position: 1 },
+    ]);
+    renderPage(<NetworkPage />, "/family/network");
+    fireEvent.click(await screen.findByRole("button", { name: "Subir Paulo" }));
+    expect(await screen.findByText("Paulo agora está na posição 1.")).toBeInTheDocument();
+    expect(client.reorderNetwork).toHaveBeenCalledWith("lucia", ["m2", "m1"]);
+    expect(screen.getAllByRole("listitem")[0]).toHaveTextContent("Paulo");
+    expect(screen.getByText(/ainda não envia avisos/)).toBeInTheDocument();
+
+    click("Subir Paulo");
+    expect(client.reorderNetwork).toHaveBeenCalledTimes(1);
+  });
+
+  it("muda espera e papel, recusando espera vazia", async () => {
+    client.updateMember.mockResolvedValue([ana, { ...paulo, delayMinutes: 45, role: "responsible" }]);
+    renderPage(<NetworkPage />, "/family/network");
+    fireEvent.click(await screen.findByRole("button", { name: "Mudar Paulo" }));
+    const form = within(screen.getByLabelText("Espera em minutos").closest("form")!);
+    type("Espera em minutos", "");
+    fireEvent.click(form.getByRole("button", { name: "Salvar" }));
+    expect(form.getByRole("alert")).toBeInTheDocument();
+    type("Espera em minutos", "45");
+    fireEvent.click(form.getByRole("button", { name: "Responsável" }));
+    fireEvent.click(form.getByRole("button", { name: "Salvar" }));
+    expect(await screen.findByText("Espera: 45 minutos")).toBeInTheDocument();
+    expect(client.updateMember).toHaveBeenCalledWith("lucia", "m2", { delayMinutes: 45, role: "responsible" });
+  });
+
+  it("convida alguém para a rede e copia o código", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    client.createInvite.mockResolvedValue(code);
+    renderPage(<NetworkPage />, "/family/network");
+    await screen.findByRole("heading", { name: "Convidar alguém" });
+    type(/Essa pessoa é o quê de Lúcia/, "vizinha");
+    click("Criar código");
+    expect(await screen.findByText("K7MP")).toBeInTheDocument();
+    expect(screen.getByText(/Vale por 48 horas/)).toBeInTheDocument();
+    expect(client.createInvite).toHaveBeenCalledWith({
+      personId: "lucia",
+      role: "supporter",
+      relationship: "vizinha",
+    });
+    click("Copiar código");
+    expect(await screen.findByText("Código copiado.")).toBeInTheDocument();
+    expect(writeText).toHaveBeenCalledWith("K7MP4XQ9");
+  });
+
+  it("quem é apoio só pode sair", async () => {
+    window.localStorage.setItem("seniorease:family-person", "jorge");
+    renderPage(<NetworkPage />, "/family/network");
+    await screen.findByRole("heading", { name: "Ana, filha (você)" });
+    expect(screen.queryByRole("button", { name: /Subir|Descer|Mudar|Remover|Criar/ })).not.toBeInTheDocument();
+    client.overview.mockResolvedValue({ ...overview, caringFor: [lucia] });
+    click("Sair da rede");
+    confirmDialog("Sair");
+    expect(await screen.findByRole("heading", { level: 1, name: "Rede de apoio de Lúcia" })).toBeInTheDocument();
+    expect(client.removeMember).toHaveBeenCalledWith("jorge", "m1");
+  });
+
+  it("explica quando o último responsável tenta sair", async () => {
+    client.removeMember.mockRejectedValue(new ApiError(409, "Escolha outra pessoa responsável antes de sair."));
+    renderPage(<NetworkPage />, "/family/network");
+    fireEvent.click(await screen.findByRole("button", { name: "Sair da rede" }));
+    confirmDialog("Sair");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Escolha outra pessoa responsável antes de sair.");
+    expect(screen.getByRole("heading", { name: "Ana, filha (você)" })).toBeInTheDocument();
+  });
+});
+
+describe("Cadastro da pessoa e do celular", () => {
+  it("exige o consentimento, cadastra e reconhece o celular ligado", async () => {
+    vi.useFakeTimers();
+    client.overview.mockResolvedValue(caringForNobody);
+    client.createPerson.mockResolvedValue(lucia);
+    client.createPairingCode.mockResolvedValue(code);
+    renderPage(<NewPersonPage />, "/family/new-person");
+    await act(() => vi.advanceTimersByTimeAsync(0));
+
+    type("Nome da pessoa", " Lúcia ");
+    type(/Você é o quê dela/, "filha");
+    click("Cadastrar e ligar o celular");
+    expect(screen.getByRole("alert")).toHaveTextContent("marque que ela sabe e concorda");
+    expect(client.createPerson).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("checkbox"));
+    click("Cadastrar e ligar o celular");
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    expect(client.createPerson).toHaveBeenCalledWith({ name: "Lúcia", relationship: "filha", consentConfirmed: true });
+    expect(screen.getByText("K7MP")).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "QR code que leva ao código K7MP4XQ9" })).toBeInTheDocument();
+    expect(screen.getByText(/Vale por 15 minutos/)).toBeInTheDocument();
+    expect(screen.getByText('Toque em "Idoso".')).toBeInTheDocument();
+
+    client.devices.mockResolvedValue([phone]);
+    await act(() => vi.advanceTimersByTimeAsync(10_000));
+    expect(screen.getByRole("heading", { name: "Celular ligado" })).toHaveFocus();
+    expect(screen.queryByText("K7MP")).not.toBeInTheDocument();
+  });
+
+  it("não cadastra de novo quando só o código falha", async () => {
+    client.overview.mockResolvedValue(caringForNobody);
+    client.createPerson.mockResolvedValue(lucia);
+    client.createPairingCode.mockRejectedValueOnce(new TypeError("fetch")).mockResolvedValue(code);
+    renderPage(<NewPersonPage />, "/family/new-person");
+    await screen.findByRole("heading", { name: "Cadastrar uma pessoa" });
+    type("Nome da pessoa", "Lúcia");
+    type(/Você é o quê dela/, "filha");
+    fireEvent.click(screen.getByRole("checkbox"));
+    click("Cadastrar e ligar o celular");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Não foi possível conectar");
+    click("Criar código");
+    expect(await screen.findByText("K7MP")).toBeInTheDocument();
+    expect(client.createPerson).toHaveBeenCalledTimes(1);
+  });
+
+  it("esconde o código vencido e cria outro", async () => {
+    vi.useFakeTimers();
+    client.createPairingCode.mockResolvedValue(code);
+    renderPage(<DevicePage />, "/family/device");
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    click("Criar código");
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    expect(screen.getByText("K7MP")).toBeInTheDocument();
+    await act(() => vi.advanceTimersByTimeAsync(15 * 60_000));
+    expect(screen.queryByText("K7MP")).not.toBeInTheDocument();
+    expect(screen.getByText(/O código venceu/)).toBeInTheDocument();
+    click("Criar um código novo");
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    expect(screen.getByText("K7MP")).toBeInTheDocument();
+  });
+
+  it("lista os celulares e remove só depois de confirmar", async () => {
+    client.devices.mockResolvedValue([phone]);
+    renderPage(<DevicePage />, "/family/device");
+    fireEvent.click(await screen.findByRole("button", { name: "Remover Celular Android" }));
+    expect(screen.getByText("Ainda não foi usado")).toBeInTheDocument();
+    expect(client.removeDevice).not.toHaveBeenCalled();
+    confirmDialog("Remover");
+    expect(await screen.findByText("Nenhum celular ligado ainda.")).toBeInTheDocument();
+    expect(client.removeDevice).toHaveBeenCalledWith("lucia", "d1");
+  });
+
+  it("apoio não mexe nos celulares", async () => {
+    window.localStorage.setItem("seniorease:family-person", "jorge");
+    renderPage(<DevicePage />, "/family/device");
+    expect(await screen.findByText(/Só quem é responsável/)).toBeInTheDocument();
+    expect(client.devices).not.toHaveBeenCalled();
+  });
+});
+
+describe("Entrar em uma rede", () => {
+  it("mostra o convite antes e só entra depois de aceitar", async () => {
+    client.overview.mockResolvedValue(caringForNobody);
+    client.previewInvite.mockResolvedValue({
+      inviterName: "Ana",
+      personName: "Lúcia",
+      role: "supporter",
+      relationship: "vizinha",
+    });
+    client.acceptInvite.mockResolvedValue({ ...overview, caringFor: [lucia] });
+    renderPage(<JoinPage />, "/family/join");
+    fireEvent.click(await screen.findByRole("button", { name: "Ver convite" }));
+    expect(screen.getByRole("alert")).toHaveTextContent("8 letras e números");
+
+    type("Código do convite", "k7mp-4xq9");
+    click("Ver convite");
+    expect(await screen.findByRole("heading", { name: "Ajudar Lúcia?" })).toHaveFocus();
+    expect(client.previewInvite).toHaveBeenCalledWith("K7MP4XQ9");
+    expect(client.acceptInvite).not.toHaveBeenCalled();
+
+    click("Aceitar convite");
+    await waitFor(() => expect(navigation.push).toHaveBeenCalledWith("/family"));
+    expect(client.acceptInvite).toHaveBeenCalledWith("K7MP4XQ9");
+    expect(window.localStorage.getItem("seniorease:family-person")).toBe("lucia");
+  });
+});
+
+describe("Histórico da família", () => {
+  const snoozed = event("e2", {
+    type: "dose_snoozed",
+    at: "2026-12-22T11:05:00.000Z",
+    actorName: "Lúcia",
+    actorIsPerson: true,
+  });
+  const created = event("e3", {
+    type: "medication_created",
+    at: "2026-12-21T13:00:00.000Z",
+    scheduledFor: null,
+  });
+  const joined = event("e4", {
+    type: "member_joined",
+    at: "2026-12-20T13:00:00.000Z",
+    actorName: "Paulo",
+    subject: "Paulo",
+    scheduledFor: null,
+  });
+
+  it("agrupa por dia em frases simples e filtra", async () => {
+    client.history.mockResolvedValue({ events: [event("e1"), snoozed, created, joined], nextCursor: null });
+    renderPage(<HistoryPage />, "/family/history");
+    expect(await screen.findByText("Ana confirmou Remédio da pressão (8h) no lugar de Lúcia")).toBeInTheDocument();
+    expect(screen.getByText("Lúcia pediu para lembrar daqui a pouco: Remédio da pressão (8h)")).toBeInTheDocument();
+    const main = within(screen.getByRole("main"));
+    expect(main.getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent)).toEqual([
+      "Hoje, 22 de dezembro",
+      "Ontem, 21 de dezembro",
+      "Domingo, 20 de dezembro",
+    ]);
+
+    click("Mudanças");
+    expect(screen.getAllByRole("listitem").map((item) => item.textContent)).toEqual([
+      "10hAna cadastrou um remédio: Remédio da pressão",
+      "10hPaulo entrou na rede de apoio",
+    ]);
+    click("Remédios");
+    expect(screen.getAllByRole("listitem")).toHaveLength(3);
+  });
+
+  it("carrega mais sem repetir e leva o foco ao primeiro novo", async () => {
+    client.history
+      .mockResolvedValueOnce({ events: [event("e1"), snoozed], nextCursor: "c1" })
+      .mockRejectedValueOnce(new TypeError("fetch"))
+      .mockResolvedValueOnce({ events: [snoozed, created], nextCursor: null });
+    renderPage(<HistoryPage />, "/family/history");
+    fireEvent.click(await screen.findByRole("button", { name: "Ver mais" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Não foi possível conectar");
+    click("Ver mais");
+    const added = await screen.findByText("Ana cadastrou um remédio: Remédio da pressão");
+    expect(added.closest("li")).toHaveFocus();
+    expect(client.history).toHaveBeenLastCalledWith("lucia", "c1");
+    expect(screen.getAllByRole("listitem")).toHaveLength(3);
+    expect(screen.queryByRole("button", { name: "Ver mais" })).not.toBeInTheDocument();
+  });
+
+  it("conta a mudança de ordem sem repetir palavras", async () => {
+    const reordered = event("e5", { type: "network_updated", subject: "Ordem da rede de apoio", scheduledFor: null });
+    client.history.mockResolvedValue({ events: [reordered], nextCursor: null });
+    renderPage(<HistoryPage />, "/family/history");
+    expect(await screen.findByText("Ana mudou a ordem da rede de apoio")).toBeInTheDocument();
+  });
+
+  it("explica o histórico vazio", async () => {
+    client.history.mockResolvedValue({ events: [], nextCursor: null });
+    renderPage(<HistoryPage />, "/family/history");
+    expect(await screen.findByText(/Nada no histórico ainda/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Ver mais" })).not.toBeInTheDocument();
+  });
+});

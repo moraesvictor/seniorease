@@ -30,7 +30,7 @@ class InMemoryTasksRepository implements TasksRepository {
     return task;
   }
 
-  async completeStep(taskId: string, stepId: string) {
+  async completeStep(_ownerId: string, taskId: string, stepId: string) {
     const task = this.tasks.find((t) => t.id === taskId);
     if (!task) throw new Error("not found");
     const step = task.steps.find((s) => s.id === stepId);

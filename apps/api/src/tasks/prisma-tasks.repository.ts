@@ -1,4 +1,4 @@
-import { Injectable } from "@nestjs/common";
+import { Injectable, NotFoundException } from "@nestjs/common";
 import { computeTaskStatus, type CreateTaskInput, type Task, type TasksRepository } from "@seniorease/domain";
 import { PrismaService } from "../prisma/prisma.service";
 
@@ -32,7 +32,13 @@ export class PrismaTasksRepository implements TasksRepository {
     return this.toDomain(task);
   }
 
-  async completeStep(taskId: string, stepId: string): Promise<Task> {
+  async completeStep(ownerId: string, taskId: string, stepId: string): Promise<Task> {
+    const owned = await this.prisma.task.findFirst({
+      where: { id: taskId, ownerId, steps: { some: { id: stepId } } },
+      select: { id: true },
+    });
+    if (!owned) throw new NotFoundException("Tarefa não encontrada.");
+
     await this.prisma.taskStep.update({
       where: { id: stepId },
       data: { completedAt: new Date() },
@@ -53,8 +59,9 @@ export class PrismaTasksRepository implements TasksRepository {
     return this.toDomain(updated);
   }
 
-  async delete(taskId: string): Promise<void> {
-    await this.prisma.task.delete({ where: { id: taskId } });
+  async delete(ownerId: string, taskId: string): Promise<void> {
+    const { count } = await this.prisma.task.deleteMany({ where: { id: taskId, ownerId } });
+    if (count === 0) throw new NotFoundException("Tarefa não encontrada.");
   }
 
   private toDomain(task: {

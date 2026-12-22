@@ -47,7 +47,7 @@ export function useTasks() {
     const step = nextPendingStep(task);
     if (!step) return;
 
-    const updated = await new CompleteTaskStep(repository).execute(task.id, step.id);
+    const updated = await new CompleteTaskStep(repository).execute("me", task.id, step.id);
     setTasks((current) => current.map((t) => (t.id === updated.id ? updated : t)));
     setFeedback(updated.status === "completed" ? `Tarefa "${updated.title}" concluída! Parabéns.` : "Passo concluído!");
   }
@@ -62,7 +62,7 @@ export function useTasks() {
 
   async function confirmDelete(task: Task) {
     if (!repository) return;
-    await new DeleteTask(repository).execute(task.id);
+    await new DeleteTask(repository).execute("me", task.id);
     setTasks((current) => current.filter((t) => t.id !== task.id));
     setTaskPendingDeletion(null);
     setFeedback(`Atividade "${task.title}" excluída.`);

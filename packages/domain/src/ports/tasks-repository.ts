@@ -14,6 +14,6 @@ export interface CreateTaskInput {
 export interface TasksRepository {
   listByOwner(ownerId: string): Promise<Task[]>;
   create(input: CreateTaskInput): Promise<Task>;
-  completeStep(taskId: string, stepId: string): Promise<Task>;
-  delete(taskId: string): Promise<void>;
+  completeStep(ownerId: string, taskId: string, stepId: string): Promise<Task>;
+  delete(ownerId: string, taskId: string): Promise<void>;
 }

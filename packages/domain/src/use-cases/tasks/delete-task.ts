@@ -8,7 +8,7 @@ import type { TasksRepository } from "../../ports/tasks-repository";
 export class DeleteTask {
   constructor(private readonly tasksRepository: TasksRepository) {}
 
-  async execute(taskId: string): Promise<void> {
-    await this.tasksRepository.delete(taskId);
+  async execute(ownerId: string, taskId: string): Promise<void> {
+    await this.tasksRepository.delete(ownerId, taskId);
   }
 }

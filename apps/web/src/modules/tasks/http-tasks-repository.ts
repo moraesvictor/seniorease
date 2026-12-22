@@ -33,12 +33,12 @@ export class HttpTasksRepository implements TasksRepository {
     return parseTask(raw);
   }
 
-  async completeStep(taskId: string, stepId: string) {
+  async completeStep(_ownerId: string, taskId: string, stepId: string) {
     const raw = await apiFetch<WireTask>(`/tasks/${taskId}/steps/${stepId}/complete`, { method: "PATCH", token: this.token });
     return parseTask(raw);
   }
 
-  async delete(taskId: string) {
+  async delete(_ownerId: string, taskId: string) {
     await apiFetch<void>(`/tasks/${taskId}`, { method: "DELETE", token: this.token });
   }
 }

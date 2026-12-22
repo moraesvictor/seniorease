@@ -16,3 +16,6 @@ export * from "./use-cases/tasks/create-task";
 export * from "./use-cases/tasks/complete-task";
 export * from "./use-cases/tasks/delete-task";
 export * from "./use-cases/tasks/list-tasks";
+
+export * from "./care/care-permissions";
+export * from "./care/dose-schedule";

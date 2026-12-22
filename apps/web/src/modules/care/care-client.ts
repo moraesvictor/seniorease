@@ -1,5 +1,6 @@
 import type {
   CareDay,
+  CareHistoryPage,
   CaredPerson,
   CareOverview,
   CareRole,
@@ -57,6 +58,9 @@ export const careClient = {
     request<CareDay>(`${person(personId)}/doses/confirm`, "POST", dose),
   undoDose: (personId: string, dose: DoseKey) => request<CareDay>(`${person(personId)}/doses/undo`, "POST", dose),
   claimDose: (personId: string, dose: DoseKey) => request<CareDay>(`${person(personId)}/doses/claim`, "POST", dose),
+  snoozeDose: (personId: string, dose: DoseKey) => request<CareDay>(`${person(personId)}/doses/snooze`, "POST", dose),
+  history: (personId: string, cursor?: string) =>
+    request<CareHistoryPage>(`${person(personId)}/history${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ""}`),
   tasks: (personId: string) => request<Task[]>(`${person(personId)}/tasks`),
   createTask: (personId: string, input: { title: string; stepInstructions: string[]; reminderAt?: string }) =>
     request<Task>(`${person(personId)}/tasks`, "POST", input),

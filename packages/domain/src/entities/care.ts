@@ -84,6 +84,12 @@ export interface DoseActor {
   at: string;
 }
 
+export interface DoseSnooze {
+  count: number;
+  lastAt: string;
+  until: string;
+}
+
 export interface DoseKey {
   medicationId: string;
   scheduledFor: string;
@@ -96,6 +102,7 @@ export interface Dose extends DoseKey {
   status: DoseStatus;
   confirmedBy: DoseActor | null;
   claimedBy: DoseActor | null;
+  snooze: DoseSnooze | null;
 }
 
 export interface CareDay {
@@ -103,4 +110,38 @@ export interface CareDay {
   date: string;
   timeZone: string;
   doses: Dose[];
+}
+
+export const CARE_EVENT_TYPES = [
+  "dose_confirmed",
+  "dose_undone",
+  "dose_snoozed",
+  "dose_claimed",
+  "task_step_completed",
+  "task_created",
+  "task_removed",
+  "medication_created",
+  "medication_updated",
+  "medication_removed",
+  "device_paired",
+  "device_removed",
+  "member_joined",
+  "member_removed",
+  "network_updated",
+] as const;
+export type CareEventType = (typeof CARE_EVENT_TYPES)[number];
+
+export interface CareEvent {
+  id: string;
+  type: CareEventType;
+  at: string;
+  actorName: string;
+  actorIsPerson: boolean;
+  subject: string;
+  scheduledFor: string | null;
+}
+
+export interface CareHistoryPage {
+  events: CareEvent[];
+  nextCursor: string | null;
 }

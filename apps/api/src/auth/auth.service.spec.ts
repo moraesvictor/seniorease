@@ -4,15 +4,21 @@ import { Test } from "@nestjs/testing";
 import * as bcrypt from "bcryptjs";
 import { PrismaService } from "../prisma/prisma.service";
 import { AuthService } from "./auth.service";
+import { GoogleIdentityService } from "./google-identity.service";
 
 describe("AuthService", () => {
   let authService: AuthService;
-  let prisma: { user: { findUnique: jest.Mock; create: jest.Mock } };
+  let prisma: { user: { findUnique: jest.Mock; findFirst: jest.Mock; create: jest.Mock } };
+  let google: { identify: jest.Mock };
 
   beforeEach(async () => {
+    google = {
+      identify: jest.fn().mockResolvedValue({ sub: "google-1", email: "maria@example.com", name: "Maria" }),
+    };
     prisma = {
       user: {
         findUnique: jest.fn(),
+        findFirst: jest.fn(),
         create: jest.fn(),
       },
     };
@@ -21,6 +27,7 @@ describe("AuthService", () => {
       providers: [
         AuthService,
         { provide: PrismaService, useValue: prisma },
+        { provide: GoogleIdentityService, useValue: google },
         { provide: JwtService, useValue: { sign: () => "signed-token" } },
       ],
     }).compile();
@@ -58,7 +65,51 @@ describe("AuthService", () => {
     });
   });
 
+  describe("loginWithGoogle", () => {
+    it("entra na conta já ligada ao Google", async () => {
+      prisma.user.findUnique.mockResolvedValue({ id: "user-1", email: "maria@example.com" });
+
+      await expect(authService.loginWithGoogle("code")).resolves.toEqual({ accessToken: "signed-token" });
+      expect(prisma.user.findUnique).toHaveBeenCalledWith({ where: { googleSub: "google-1" } });
+      expect(prisma.user.create).not.toHaveBeenCalled();
+    });
+
+    it("cria a conta sem senha no primeiro acesso", async () => {
+      prisma.user.findUnique.mockResolvedValue(null);
+      prisma.user.findFirst.mockResolvedValue(null);
+      prisma.user.create.mockResolvedValue({ id: "user-1", email: "maria@example.com" });
+
+      await expect(authService.loginWithGoogle("code")).resolves.toEqual({ accessToken: "signed-token" });
+      const { data } = prisma.user.create.mock.calls[0][0];
+      expect(data).toMatchObject({ googleSub: "google-1", email: "maria@example.com", name: "Maria" });
+      expect(data).not.toHaveProperty("passwordHash");
+    });
+
+    it("não liga sozinho a uma conta que já usa senha", async () => {
+      prisma.user.findUnique.mockResolvedValue(null);
+      prisma.user.findFirst.mockResolvedValue({ id: "user-1", email: "maria@example.com" });
+
+      await expect(authService.loginWithGoogle("code")).rejects.toBeInstanceOf(ConflictException);
+      expect(prisma.user.create).not.toHaveBeenCalled();
+    });
+
+    it("não cria conta quando o Google não confirma a pessoa", async () => {
+      google.identify.mockRejectedValue(new UnauthorizedException());
+
+      await expect(authService.loginWithGoogle("code")).rejects.toBeInstanceOf(UnauthorizedException);
+      expect(prisma.user.create).not.toHaveBeenCalled();
+    });
+  });
+
   describe("login", () => {
+    it("rejeita senha em conta criada pelo Google", async () => {
+      prisma.user.findUnique.mockResolvedValue({ id: "user-1", email: "maria@example.com", passwordHash: null });
+
+      await expect(authService.login({ email: "maria@example.com", password: "x" })).rejects.toBeInstanceOf(
+        UnauthorizedException,
+      );
+    });
+
     it("rejeita quando o usuário não existe", async () => {
       prisma.user.findUnique.mockResolvedValue(null);
 

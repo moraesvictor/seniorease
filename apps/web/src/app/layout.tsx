@@ -13,7 +13,7 @@ const atkinson = localFont({
 
 export const metadata: Metadata = {
   title: "SeniorEase",
-  description: "Plataforma de acessibilidade digital para idosos",
+  description: "Remédios e tarefas do dia organizados em telas simples para pessoas idosas",
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {

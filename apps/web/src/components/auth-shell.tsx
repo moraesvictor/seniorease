@@ -12,7 +12,7 @@ export function AuthShell({ children }: { children: ReactNode }) {
           <path d="M0 250c130-50 230-30 330 5s190 20 270-25v90H0z" fill="#8fc1b1" />
         </svg>
         <Brand />
-        <p>Sua experiência digital, do seu jeito.</p>
+        <p>Seus remédios e tarefas do dia, bem organizados.</p>
       </header>
       <PageContainer maxWidth={560}>{children}</PageContainer>
     </div>

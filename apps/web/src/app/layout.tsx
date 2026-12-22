@@ -3,6 +3,7 @@ import localFont from "next/font/local";
 import type { ReactNode } from "react";
 import { AccessibilityProvider } from "../accessibility/accessibility-provider";
 import "./globals.css";
+import "./person.css";
 
 const atkinson = localFont({
   src: "./fonts/atkinson-hyperlegible-next-latin-wght-normal.woff2",

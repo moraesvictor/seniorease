@@ -1,56 +1,130 @@
 "use client";
 
-import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, type ReactNode } from "react";
+import { BackToStart } from "@/components/back-to-start";
 import { Brand } from "@/components/ui/Brand";
 import { Button } from "@/components/ui/Button";
 import { ButtonLink } from "@/components/ui/ButtonLink";
-import { ListIcon, SlidersIcon, UserIcon } from "@/components/ui/icons";
+import { SlidersIcon, UserIcon } from "@/components/ui/icons";
+import { HeartIcon } from "@/components/ui/nav-icons";
+import { PageContainer } from "@/components/ui/PageContainer";
+import { CareProvider, useCare } from "@/modules/care/care-provider";
+import { endSession } from "@/modules/care/session";
 
 const NAV_ITEMS = [
-  { href: "/dashboard", label: "Painel", Icon: SlidersIcon },
-  { href: "/tasks", label: "Atividades", Icon: ListIcon },
+  { href: "/family", label: "Família", Icon: HeartIcon },
+  { href: "/dashboard", label: "Ajustes", Icon: SlidersIcon },
   { href: "/profile", label: "Perfil", Icon: UserIcon },
 ];
 
-/**
- * Navegação previsível (requisito obrigatório): a mesma barra, nos mesmos 4
- * destinos no máximo, em toda tela autenticada — nunca uma tela "solta"
- * sem forma de chegar às outras.
- */
-export default function AppLayout({ children }: { children: ReactNode }) {
+const DEVICE_PATHS = ["/today", "/dashboard"];
+
+function AccountHeader() {
   const pathname = usePathname();
   const router = useRouter();
 
-  useEffect(() => {
-    if (!window.localStorage.getItem("seniorease:token")) {
-      router.replace("/login");
-    }
-  }, [router]);
-
   function handleLogout() {
-    window.localStorage.removeItem("seniorease:token");
+    endSession();
     router.replace("/login");
   }
 
+  function currentState(href: string) {
+    if (pathname === href) return "page";
+    return pathname.startsWith(`${href}/`) ? "true" : undefined;
+  }
+
+  return (
+    <header className="se-topbar">
+      <Brand />
+      <nav aria-label="Navegação principal" className="se-nav">
+        {NAV_ITEMS.map(({ href, label, Icon }) => (
+          <ButtonLink key={href} href={href} variant="secondary" aria-current={currentState(href)}>
+            <Icon />
+            {label}
+          </ButtonLink>
+        ))}
+        <Button variant="secondary" className="se-nav-exit" onClick={handleLogout}>
+          Sair
+        </Button>
+      </nav>
+    </header>
+  );
+}
+
+function DeviceHeader({ name }: { name: string | undefined }) {
+  const isSettings = usePathname() === "/dashboard";
+  return (
+    <header className="se-topbar pe-device-bar">
+      <Brand />
+      <ButtonLink href={isSettings ? "/today" : "/dashboard"} variant="secondary">
+        {isSettings ? "Voltar para Hoje" : "Ajustes"}
+      </ButtonLink>
+      {name && <span className="pe-device-name">{name}</span>}
+    </header>
+  );
+}
+
+function UnlinkedDevice() {
   return (
     <div className="se-shell">
       <header className="se-topbar">
         <Brand />
-        <nav aria-label="Navegação principal" className="se-nav">
-          {NAV_ITEMS.map(({ href, label, Icon }) => (
-            <ButtonLink key={href} href={href} variant="secondary" aria-current={pathname === href ? "page" : undefined}>
-              <Icon />
-              {label}
-            </ButtonLink>
-          ))}
-          <Button variant="secondary" className="se-nav-exit" onClick={handleLogout}>
-            Sair
-          </Button>
-        </nav>
       </header>
-      {children}
+      <PageContainer maxWidth={640}>
+        <h1>Este celular precisa ser conectado de novo</h1>
+        <p>Está tudo bem. Peça ajuda para quem cuida da sua rotina.</p>
+        <p>Essa pessoa cria um código no celular dela, e o código é digitado aqui.</p>
+        <div className="pe-wide">
+          <ButtonLink href="/pair">Digitar o código</ButtonLink>
+        </div>
+        <BackToStart />
+      </PageContainer>
     </div>
+  );
+}
+
+function AppFrame({ children }: { children: ReactNode }) {
+  const pathname = usePathname();
+  const router = useRouter();
+  const { access, overview, error, isUnlinked } = useCare();
+  const isDevice = access === "device";
+  let redirect: string | null = null;
+  if (isDevice && !DEVICE_PATHS.includes(pathname)) redirect = "/today";
+  if (access === "account" && pathname === "/today") redirect = "/family";
+
+  useEffect(() => {
+    if (redirect) router.replace(redirect);
+  }, [redirect, router]);
+
+  if (isUnlinked) return <UnlinkedDevice />;
+
+  return (
+    <div className="se-shell">
+      {isDevice ? (
+        <DeviceHeader name={overview?.name} />
+      ) : access === "account" || error ? (
+        <AccountHeader />
+      ) : (
+        <header className="se-topbar">
+          <Brand />
+        </header>
+      )}
+      {redirect ? (
+        <PageContainer>
+          <p role="status">Carregando...</p>
+        </PageContainer>
+      ) : (
+        children
+      )}
+    </div>
+  );
+}
+
+export default function AppLayout({ children }: { children: ReactNode }) {
+  return (
+    <CareProvider>
+      <AppFrame>{children}</AppFrame>
+    </CareProvider>
   );
 }

@@ -8,6 +8,8 @@ import { Card } from "@/components/ui/Card";
 import { CheckCircleIcon, PlusIcon, TrashIcon } from "@/components/ui/icons";
 import { Input } from "@/components/ui/Input";
 import { PageContainer } from "@/components/ui/PageContainer";
+import { useCare } from "@/modules/care/care-provider";
+import { caretakerSentence } from "@/modules/care/care-text";
 import { useTaskForm } from "@/modules/tasks/use-task-form";
 import { useTasks } from "@/modules/tasks/use-tasks";
 
@@ -18,6 +20,10 @@ function formatDate(date: Date) {
 export default function TasksPage() {
   const {
     isLoading,
+    loadError,
+    reload,
+    actionError,
+    completingTaskId,
     activeTasks,
     completedTasks,
     feedback,
@@ -32,7 +38,10 @@ export default function TasksPage() {
   } = useTasks();
   const form = useTaskForm(createTask);
 
-  if (isLoading) {
+  const { overview, error: careError, refresh } = useCare();
+  const canChange = overview !== null && !overview.managed;
+
+  if (isLoading || (!overview && !careError)) {
     return (
       <PageContainer>
         <p role="status">Carregando suas atividades...</p>
@@ -46,62 +55,99 @@ export default function TasksPage() {
 
       {feedback && <FeedbackBanner message={feedback} reinforced={reinforcedFeedback} onDismiss={dismissFeedback} />}
 
-      <Card as="section" className="se-section" aria-labelledby="new-task-heading">
-        <h2 id="new-task-heading">Nova atividade</h2>
-        <form onSubmit={form.handleSubmit} className="se-form">
-          <Input label="Título" type="text" value={form.title} onChange={(event) => form.setTitle(event.target.value)} />
+      {overview?.managed && (
+        <p className="se-lead">
+          {caretakerSentence(overview.network, "das suas atividades")} Você vê e conclui as etapas.
+        </p>
+      )}
 
-          <fieldset className="se-fieldset">
-            <legend className="se-legend">Etapas guiadas</legend>
-            <div className="se-stack">
-              {form.stepInputs.map((step, index) => (
-                <div key={index} className="se-step-row">
-                  <Input
-                    label={`Etapa ${index + 1}`}
-                    type="text"
-                    value={step}
-                    onChange={(event) => form.updateStep(index, event.target.value)}
-                  />
-                  {form.stepInputs.length > 1 && (
-                    <Button variant="secondary" onClick={() => form.removeStep(index)}>
-                      Remover
-                    </Button>
-                  )}
-                </div>
-              ))}
-              <div className="se-actions">
-                <Button variant="secondary" onClick={form.addStep}>
-                  <PlusIcon />
-                  Adicionar etapa
-                </Button>
-              </div>
-            </div>
-          </fieldset>
-
-          <div data-advanced-only="true">
-            <Input
-              label="Lembrete (opcional)"
-              type="datetime-local"
-              value={form.reminderAt}
-              onChange={(event) => form.setReminderAt(event.target.value)}
-            />
+      {(loadError || !overview) && (
+        <div className="se-section">
+          <p role="alert" className="se-alert">
+            {loadError
+              ? "Não foi possível carregar suas atividades."
+              : "Não foi possível carregar tudo. Por enquanto, você só pode concluir etapas."}
+          </p>
+          <div className="se-actions">
+            <Button
+              variant="secondary"
+              onClick={() => {
+                reload();
+                void refresh();
+              }}
+            >
+              Tentar de novo
+            </Button>
           </div>
+        </div>
+      )}
 
-          {form.formError && (
-            <p role="alert" className="se-alert">
-              {form.formError}
-            </p>
-          )}
+      {actionError && (
+        <p role="alert" className="se-alert">
+          {actionError}
+        </p>
+      )}
 
-          <Button type="submit" disabled={form.isCreating}>
-            {form.isCreating ? "Criando..." : "Criar atividade"}
-          </Button>
-        </form>
-      </Card>
+      {canChange && (
+        <Card as="section" className="se-section" aria-labelledby="new-task-heading">
+          <h2 id="new-task-heading">Nova atividade</h2>
+          <form onSubmit={form.handleSubmit} className="se-form">
+            <Input label="Título" type="text" value={form.title} onChange={(event) => form.setTitle(event.target.value)} />
+
+            <fieldset className="se-fieldset">
+              <legend className="se-legend">Etapas guiadas</legend>
+              <div className="se-stack">
+                {form.stepInputs.map((step, index) => (
+                  <div key={index} className="se-step-row">
+                    <Input
+                      label={`Etapa ${index + 1}`}
+                      type="text"
+                      value={step}
+                      onChange={(event) => form.updateStep(index, event.target.value)}
+                    />
+                    {form.stepInputs.length > 1 && (
+                      <Button variant="secondary" onClick={() => form.removeStep(index)}>
+                        Remover
+                      </Button>
+                    )}
+                  </div>
+                ))}
+                <div className="se-actions">
+                  <Button variant="secondary" onClick={form.addStep}>
+                    <PlusIcon />
+                    Adicionar etapa
+                  </Button>
+                </div>
+              </div>
+            </fieldset>
+
+            <div data-advanced-only="true">
+              <Input
+                label="Lembrete (opcional)"
+                type="datetime-local"
+                value={form.reminderAt}
+                onChange={(event) => form.setReminderAt(event.target.value)}
+              />
+            </div>
+
+            {form.formError && (
+              <p role="alert" className="se-alert">
+                {form.formError}
+              </p>
+            )}
+
+            <Button type="submit" disabled={form.isCreating}>
+              {form.isCreating ? "Criando..." : "Criar atividade"}
+            </Button>
+          </form>
+        </Card>
+      )}
 
       <section className="se-section" aria-labelledby="active-tasks-heading">
         <h2 id="active-tasks-heading">Em andamento</h2>
-        {activeTasks.length === 0 && <p>Nenhuma atividade em andamento. Crie uma acima.</p>}
+        {activeTasks.length === 0 && !loadError && (
+          <p>Nenhuma atividade em andamento.{canChange && " Crie uma acima."}</p>
+        )}
         <ul className="se-list">
           {activeTasks.map((task) => {
             const step = nextPendingStep(task);
@@ -122,11 +168,15 @@ export default function TasksPage() {
                 {step && <p className="se-next-step">Próximo passo: {step.instruction}</p>}
                 {task.reminderAt && <p>Lembrete: {formatDate(task.reminderAt)}</p>}
                 <div className="se-actions">
-                  <Button onClick={() => completeStep(task)}>Concluir esta etapa</Button>
-                  <Button variant="danger-quiet" onClick={() => requestDelete(task)}>
-                    <TrashIcon />
-                    Excluir
+                  <Button disabled={completingTaskId !== null} onClick={() => completeStep(task)}>
+                    Concluir esta etapa
                   </Button>
+                  {canChange && (
+                    <Button variant="danger-quiet" onClick={() => requestDelete(task)}>
+                      <TrashIcon />
+                      Excluir
+                    </Button>
+                  )}
                 </div>
               </Card>
             );
@@ -136,7 +186,7 @@ export default function TasksPage() {
 
       <section className="se-section" aria-labelledby="history-heading">
         <h2 id="history-heading">Histórico de atividades concluídas</h2>
-        {completedTasks.length === 0 && <p>Você ainda não concluiu nenhuma atividade.</p>}
+        {completedTasks.length === 0 && !loadError && <p>Você ainda não concluiu nenhuma atividade.</p>}
         {completedTasks.length > 0 && (
           <Card>
             <ul className="se-list">

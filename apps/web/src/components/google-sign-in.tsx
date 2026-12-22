@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useAccessibility } from "@/accessibility/use-accessibility";
 import { ApiError, apiFetch } from "@/lib/api-client";
+import { startSession } from "@/modules/care/session";
 
 interface CodeResponse {
   code?: string;
@@ -100,9 +101,9 @@ export function GoogleSignIn() {
         method: "POST",
         body: JSON.stringify({ code: response.code }),
       });
-      window.localStorage.setItem("seniorease:token", accessToken);
+      startSession(accessToken, "account");
       await syncFromAccount();
-      router.push("/dashboard");
+      router.push("/family");
     } catch (failure) {
       setError(failure instanceof ApiError && failure.status === 409 ? failure.message : GENERIC_ERROR);
       setIsWaiting(false);

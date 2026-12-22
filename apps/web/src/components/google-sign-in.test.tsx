@@ -54,11 +54,11 @@ describe("GoogleSignIn", () => {
     expect(container.innerHTML).toBe("");
   });
 
-  it("entra e abre o painel", async () => {
+  it("entra e abre a família", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({ accessToken: "abc" }))));
     const google = await openGoogle();
     google.callback({ code: "code", state: google.state });
-    await waitFor(() => expect(push).toHaveBeenCalledWith("/dashboard"));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/family"));
     expect(window.localStorage.getItem("seniorease:token")).toBe("abc");
   });
 

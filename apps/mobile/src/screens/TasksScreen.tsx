@@ -49,12 +49,12 @@ class HttpTasksRepository implements TasksRepository {
     return parseTask(raw);
   }
 
-  async completeStep(taskId: string, stepId: string) {
+  async completeStep(_ownerId: string, taskId: string, stepId: string) {
     const raw = await apiFetch<WireTask>(`/tasks/${taskId}/steps/${stepId}/complete`, { method: "PATCH", token: this.token });
     return parseTask(raw);
   }
 
-  async delete(taskId: string) {
+  async delete(_ownerId: string, taskId: string) {
     await apiFetch<void>(`/tasks/${taskId}`, { method: "DELETE", token: this.token });
   }
 }
@@ -124,7 +124,7 @@ export function TasksScreen() {
     const step = nextPendingStep(task);
     if (!step) return;
 
-    const updated = await new CompleteTaskStep(repository).execute(task.id, step.id);
+    const updated = await new CompleteTaskStep(repository).execute("me", task.id, step.id);
     setTasks((current) => current.map((t) => (t.id === updated.id ? updated : t)));
     setFeedback(updated.status === "completed" ? `Tarefa "${updated.title}" concluída! Parabéns.` : "Passo concluído!");
   }
@@ -142,7 +142,7 @@ export function TasksScreen() {
 
   async function confirmDelete(task: Task) {
     if (!repository) return;
-    await new DeleteTask(repository).execute(task.id);
+    await new DeleteTask(repository).execute("me", task.id);
     setTasks((current) => current.filter((t) => t.id !== task.id));
     setFeedback(`Atividade "${task.title}" excluída.`);
   }

@@ -10,8 +10,8 @@ import type { TasksRepository } from "../../ports/tasks-repository";
 export class CompleteTaskStep {
   constructor(private readonly tasksRepository: TasksRepository) {}
 
-  async execute(taskId: string, stepId: string): Promise<Task> {
-    const task = await this.tasksRepository.completeStep(taskId, stepId);
+  async execute(ownerId: string, taskId: string, stepId: string): Promise<Task> {
+    const task = await this.tasksRepository.completeStep(ownerId, taskId, stepId);
     return { ...task, status: computeTaskStatus(task) };
   }
 }

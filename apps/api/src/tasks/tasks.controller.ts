@@ -36,13 +36,17 @@ export class TasksController {
   }
 
   @Patch(":taskId/steps/:stepId/complete")
-  completeStep(@Param("taskId") taskId: string, @Param("stepId") stepId: string) {
-    return this.completeTaskStep.execute(taskId, stepId);
+  completeStep(
+    @CurrentUser() user: { userId: string },
+    @Param("taskId") taskId: string,
+    @Param("stepId") stepId: string,
+  ) {
+    return this.completeTaskStep.execute(user.userId, taskId, stepId);
   }
 
   @Delete(":taskId")
   @HttpCode(204)
-  async remove(@Param("taskId") taskId: string) {
-    await this.deleteTask.execute(taskId);
+  async remove(@CurrentUser() user: { userId: string }, @Param("taskId") taskId: string) {
+    await this.deleteTask.execute(user.userId, taskId);
   }
 }

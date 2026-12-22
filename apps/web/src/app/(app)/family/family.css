@@ -78,12 +78,15 @@
 .fam-attention-title,
 .fam-status {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-start;
   gap: 0.4em;
 }
 
 .fam-attention-title > span,
-.fam-status > span {
+.fam-status > span,
+.fam-snooze > span {
+  flex: 1 1 6.2em;
   min-width: 0;
 }
 
@@ -135,11 +138,20 @@
   padding-block: calc(var(--space-1) * 1.5);
 }
 
-.fam-dose:first-child {
+.fam-event {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-2);
+  padding-block: calc(var(--space-1) * 1.25);
+}
+
+.fam-dose:first-child,
+.fam-event:first-child {
   padding-top: 0;
 }
 
-.fam-dose:last-child {
+.fam-dose:last-child,
+.fam-event:last-child {
   padding-bottom: 0;
 }
 
@@ -190,7 +202,7 @@
   padding: var(--space-2) 4px;
   border: 2px dashed var(--color-border-strong);
   border-radius: var(--radius);
-  font-size: min(2.4rem, 13vw);
+  font-size: min(2.4rem, 17vw);
   font-weight: 700;
   letter-spacing: 0.08em;
   line-height: 1.2;
@@ -199,14 +211,19 @@
   user-select: all;
 }
 
+.fam-roles .se-button {
+  flex-wrap: wrap;
+}
+
 .fam-member {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-start;
   gap: calc(var(--space-1) * 1.5);
 }
 
 .fam-member-text {
-  flex: 1;
+  flex: 1 1 7em;
   min-width: 0;
 }
 
@@ -291,6 +308,7 @@
 
 .fam-snooze {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-start;
   gap: 0.4em;
   padding: var(--space-1) calc(var(--space-1) * 1.5);
@@ -306,16 +324,8 @@
   color: var(--fam-attention-text);
 }
 
-.fam-snooze span,
 .fam-event p {
   min-width: 0;
-}
-
-.fam-event {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 var(--space-2);
-  padding-block: calc(var(--space-1) * 1.25);
 }
 
 .fam-event + .fam-event {

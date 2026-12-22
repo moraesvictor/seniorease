@@ -59,7 +59,7 @@ export function RoleField({ value, onChange }: { value: CareRole; onChange: (rol
   return (
     <fieldset className="se-fieldset">
       <legend className="se-legend">O que essa pessoa pode fazer</legend>
-      <div className="se-options">
+      <div className="se-options fam-roles">
         {ROLES.map((option) => (
           <Button key={option.value} pressed={value === option.value} onClick={() => onChange(option.value)}>
             {option.label}

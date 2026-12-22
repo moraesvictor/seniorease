@@ -60,24 +60,25 @@ export function describeEvent(event: CareEvent, personName: string, timeZone: st
     case "task_step_completed":
       return `${actorName} concluiu um passo de ${subject}`;
     case "task_created":
-      return `${actorName} criou a atividade ${subject}`;
+      return `${actorName} criou uma atividade: ${subject}`;
     case "task_removed":
-      return `${actorName} excluiu a atividade ${subject}`;
+      return `${actorName} excluiu uma atividade: ${subject}`;
     case "medication_created":
-      return `${actorName} cadastrou o remédio ${subject}`;
+      return `${actorName} cadastrou um remédio: ${subject}`;
     case "medication_updated":
-      return `${actorName} mudou o remédio ${subject}`;
+      return `${actorName} mudou um remédio: ${subject}`;
     case "medication_removed":
-      return `${actorName} removeu o remédio ${subject}`;
+      return `${actorName} removeu um remédio: ${subject}`;
     case "device_paired":
       return `Celular ligado: ${subject}`;
     case "device_removed":
-      return `${actorName} removeu o celular ${subject}`;
+      return `${actorName} removeu um celular: ${subject}`;
     case "member_joined":
       return `${subject} entrou na rede de apoio`;
     case "member_removed":
       return actorName === subject ? `${subject} saiu da rede de apoio` : `${actorName} tirou ${subject} da rede de apoio`;
     case "network_updated":
+      if (subject === "Ordem da rede de apoio") return `${actorName} mudou a ordem da rede de apoio`;
       return `${actorName} mudou a rede de apoio${subject && subject !== actorName ? `: ${subject}` : ""}`;
     default:
       return `${actorName} fez uma mudança${subject ? `: ${subject}` : ""}`;

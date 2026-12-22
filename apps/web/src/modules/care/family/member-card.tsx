@@ -61,12 +61,10 @@ export function MemberCard({ member, number, total, isMe, canEdit, onMove, onSav
         </span>
         <div className="fam-member-text">
           <h2>
-            {member.name}
+            {member.name}, {member.relationship}
             {isMe && " (você)"}
           </h2>
-          <p>
-            {member.relationship}. {roleLabel(member.role)}
-          </p>
+          <p>{roleLabel(member.role)}</p>
           <p className="se-muted">Espera: {minutesText(member.delayMinutes)}</p>
         </div>
       </div>

@@ -35,7 +35,7 @@ export default function NewPersonPage() {
     event.preventDefault();
     if (isSaving || !overview) return;
     if (!name.trim()) return setError("Escreva o nome da pessoa.");
-    if (!relationship.trim()) return setError("Escreva o que você é dessa pessoa.");
+    if (!relationship.trim()) return setError("Escreva o que você é dela, como filha ou vizinha.");
     if (!hasConsent) return setError("Converse com a pessoa e marque que ela sabe e concorda.");
 
     setError(null);
@@ -95,7 +95,7 @@ export default function NewPersonPage() {
       <form onSubmit={handleSubmit} className="se-form" noValidate>
         <Input label="Nome da pessoa" type="text" autoComplete="off" value={name} onChange={(event) => setName(event.target.value)} />
         <Input
-          label="O que você é dessa pessoa? Por exemplo: filha, neto, vizinha"
+          label="Você é o quê dela? Por exemplo: filha, neto, vizinha"
           type="text"
           autoComplete="off"
           value={relationship}

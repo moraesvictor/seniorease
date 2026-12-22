@@ -131,7 +131,7 @@ export default function FamilyMedicationsPage() {
       {toRemove && (
         <ConfirmAction
           title="Remover remédio"
-          description={`Remover ${toRemove.name} da lista de ${person.name}? O que já foi confirmado continua no histórico.`}
+          description={`Remover ${toRemove.name} da lista de ${person.name}? As doses de hoje sem confirmação saem da tela. O que já foi confirmado continua no histórico.`}
           confirmLabel="Remover"
           onConfirm={() => void remove(toRemove)}
           onCancel={cancelRemoval}

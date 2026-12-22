@@ -74,7 +74,7 @@ export default function FamilyJoinPage() {
         <Card>
           <dl className="fam-review">
             <div>
-              <dt>Você entra como</dt>
+              <dt>Você é o quê de {preview.personName}</dt>
               <dd>{preview.relationship}</dd>
             </div>
             <div>

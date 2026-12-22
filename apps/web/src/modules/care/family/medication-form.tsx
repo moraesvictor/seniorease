@@ -87,7 +87,11 @@ export function MedicationForm({ personName, medication, onSave, onCancel }: Med
             </div>
           </dl>
         </Card>
-        {medication && <p>O que já foi confirmado continua no histórico.</p>}
+        <p>
+          {medication
+            ? "A mudança vale a partir de agora. O que já foi confirmado continua no histórico."
+            : "Começa no próximo horário. Horários de hoje que já passaram não aparecem."}
+        </p>
         {error && <ErrorNote>{error}</ErrorNote>}
         <div className="se-actions">
           <Button aria-disabled={isSaving} onClick={() => void save(review)}>

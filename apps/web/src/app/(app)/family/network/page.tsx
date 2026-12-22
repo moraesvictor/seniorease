@@ -59,7 +59,7 @@ function InviteMember() {
       <h2 id="invite-heading">Convidar alguém</h2>
       <form onSubmit={handleSubmit} className="se-form" noValidate>
         <Input
-          label={`O que essa pessoa é de ${person.name}? Por exemplo: filho, vizinha`}
+          label={`Essa pessoa é o quê de ${person.name}? Por exemplo: filho, vizinha`}
           type="text"
           autoComplete="off"
           value={relationship}

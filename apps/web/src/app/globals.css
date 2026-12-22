@@ -758,6 +758,7 @@ button:focus-visible,
   }
 
   .se-auth-scene {
+    overflow: visible;
     position: absolute;
     right: 0;
     bottom: 0;

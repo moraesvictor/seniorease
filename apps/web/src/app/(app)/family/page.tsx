@@ -22,7 +22,7 @@ function SetupChoices() {
     <ul className="se-list">
       <Card as="li" className="se-section">
         <h3>Cadastrar uma pessoa</h3>
-        <p>Você cadastra quem vai receber ajuda e liga o celular dela. Ela não precisa de conta nem de senha.</p>
+        <p>Você cadastra quem vai receber ajuda e conecta o celular dela. Ela não precisa de conta nem de senha.</p>
         <div className="se-actions">
           <ButtonLink href="/family/new-person">Cadastrar uma pessoa</ButtonLink>
         </div>

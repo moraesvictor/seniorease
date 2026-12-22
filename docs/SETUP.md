@@ -67,7 +67,7 @@ pnpm --filter @seniorease/domain test   # só os casos de uso de domínio
 
 Ver o passo a passo completo de infraestrutura em [`CI_CD.md`](./CI_CD.md). Resumo da primeira configuração:
 
-1. Criar conta no [Render](https://render.com) e aplicar o Blueprint (`render.yaml`) — cria `seniorease-api`, `seniorease-web` e `seniorease-db` automaticamente.
+1. Criar conta no [Render](https://render.com) e aplicar o Blueprint (`render.yaml`) — cria `seniorease-api` e `seniorease-web`. Criar um banco Postgres (por exemplo, no [Neon](https://neon.tech)) e informar o endereço em `DATABASE_URL`.
 2. Copiar as URLs dos *Deploy Hooks* de `seniorease-api` e `seniorease-web` (Settings → Deploy Hook) e salvar como secrets `RENDER_DEPLOY_HOOK_API` / `RENDER_DEPLOY_HOOK_WEB` no GitHub.
 3. Criar uma conta em [expo.dev](https://expo.dev), gerar um token de acesso (`eas login` + `eas whoami` / Access Tokens no dashboard) e salvar como secret `EXPO_TOKEN` no GitHub.
 4. Dar push em `main` — os workflows de CD cuidam do resto.

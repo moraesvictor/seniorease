@@ -66,7 +66,7 @@ O `docker-compose.yml` completo (web + api + postgres, todos containerizados) se
 
 `render.yaml` na raiz descreve os serviços como *Blueprint*:
 - `seniorease-api` — Web Service a partir de imagem Docker (GHCR), variáveis `DATABASE_URL`, `JWT_SECRET` como secrets do Render.
-- `seniorease-web` — Web Service a partir de imagem Docker (GHCR), variável `NEXT_PUBLIC_API_URL` apontando para a URL pública da API.
-- `seniorease-db` — PostgreSQL gerenciado (free tier).
+- `seniorease-web` — Web Service a partir de imagem Docker (GHCR), com `NEXT_PUBLIC_API_URL` definida no build da imagem (variável do GitHub Actions; sem ela, vale `https://seniorease-api.onrender.com`).
+- Banco: Postgres fora do Blueprint. O endereço vai em `DATABASE_URL`, direto no painel do Render. As migrações rodam sempre que a API inicia.
 
 Ver instruções de primeira configuração em `docs/SETUP.md#deploy`.

@@ -70,7 +70,7 @@ jobs:
           file: apps/web/Dockerfile
           push: true
           build-args: |
-            NEXT_PUBLIC_API_URL=${{ vars.NEXT_PUBLIC_API_URL }}
+            NEXT_PUBLIC_API_URL=${{ vars.NEXT_PUBLIC_API_URL || 'https://seniorease-api.onrender.com' }}
           tags: |
             ${{ env.REGISTRY }}/${{ github.repository_owner }}/seniorease-web:latest
             ${{ env.REGISTRY }}/${{ github.repository_owner }}/seniorease-web:sha-${{ github.sha }}

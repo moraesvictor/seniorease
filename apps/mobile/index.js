@@ -1,6 +1,8 @@
 import { registerRootComponent } from "expo";
-import App from "./App";
 
-// registerRootComponent calls AppRegistry.registerComponent('main', () => App)
-// and sets up the environment either for Expo Go or a native build.
-registerRootComponent(App);
+const root =
+  process.env.EXPO_PUBLIC_ALARM_LAB === "1"
+    ? require("./src/alarm-lab/AlarmLab").AlarmLab
+    : require("./App").default;
+
+registerRootComponent(root);

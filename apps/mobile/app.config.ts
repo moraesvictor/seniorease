@@ -1,7 +1,9 @@
 import type { ExpoConfig } from "expo/config";
 
+const alarmLab = process.env.EXPO_PUBLIC_ALARM_LAB === "1";
+
 const config: ExpoConfig = {
-  name: "SeniorEase",
+  name: alarmLab ? "Teste do alarme" : "SeniorEase",
   slug: "seniorease",
   owner: "moraesvictor",
   scheme: "seniorease",
@@ -21,7 +23,7 @@ const config: ExpoConfig = {
     },
   },
   android: {
-    package: "br.com.seniorease.app",
+    package: alarmLab ? "br.com.seniorease.alarmlab" : "br.com.seniorease.app",
     adaptiveIcon: {
       foregroundImage: "./assets/adaptive-icon.png",
       backgroundColor: "#ffffff",

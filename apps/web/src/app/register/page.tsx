@@ -4,11 +4,13 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { useAccessibility } from "@/accessibility/use-accessibility";
+import { BackToStart } from "@/components/back-to-start";
 import { AuthShell } from "@/components/auth-shell";
 import { GoogleSignIn } from "@/components/google-sign-in";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { apiFetch } from "@/lib/api-client";
+import { startSession } from "@/modules/care/session";
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -34,9 +36,9 @@ export default function RegisterPage() {
         method: "POST",
         body: JSON.stringify({ name, email, password }),
       });
-      window.localStorage.setItem("seniorease:token", accessToken);
+      startSession(accessToken, "account");
       await updateSettings({}).catch(() => undefined);
-      router.push("/dashboard");
+      router.push("/family");
     } catch {
       setError("Não foi possível criar sua conta. Verifique os dados e tente novamente.");
     } finally {
@@ -46,6 +48,7 @@ export default function RegisterPage() {
 
   return (
     <AuthShell>
+      <BackToStart />
       <h1>Criar minha conta</h1>
       <p className="se-lead">Leva menos de um minuto. Você poderá ajustar fonte, contraste e mais depois.</p>
       <form onSubmit={handleSubmit} className="se-form">

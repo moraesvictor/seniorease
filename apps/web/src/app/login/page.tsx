@@ -4,11 +4,13 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { useAccessibility } from "@/accessibility/use-accessibility";
+import { BackToStart } from "@/components/back-to-start";
 import { AuthShell } from "@/components/auth-shell";
 import { GoogleSignIn } from "@/components/google-sign-in";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { apiFetch } from "@/lib/api-client";
+import { startSession } from "@/modules/care/session";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -27,9 +29,9 @@ export default function LoginPage() {
         method: "POST",
         body: JSON.stringify({ email, password }),
       });
-      window.localStorage.setItem("seniorease:token", accessToken);
+      startSession(accessToken, "account");
       await syncFromAccount();
-      router.push("/dashboard");
+      router.push("/family");
     } catch {
       setError("Não foi possível entrar. Verifique seu email e senha e tente novamente.");
     } finally {
@@ -39,6 +41,7 @@ export default function LoginPage() {
 
   return (
     <AuthShell>
+      <BackToStart />
       <h1>Entrar no SeniorEase</h1>
       <form onSubmit={handleSubmit} className="se-form">
         <Input label="Email" type="email" required value={email} onChange={(event) => setEmail(event.target.value)} />

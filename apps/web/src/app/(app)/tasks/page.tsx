@@ -5,10 +5,15 @@ import { ConfirmDialog } from "@/components/confirm-dialog";
 import { FeedbackBanner } from "@/components/feedback-banner";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
+import { CheckCircleIcon, PlusIcon, TrashIcon } from "@/components/ui/icons";
 import { Input } from "@/components/ui/Input";
 import { PageContainer } from "@/components/ui/PageContainer";
 import { useTaskForm } from "@/modules/tasks/use-task-form";
 import { useTasks } from "@/modules/tasks/use-tasks";
+
+function formatDate(date: Date) {
+  return date.toLocaleString("pt-BR", { dateStyle: "long", timeStyle: "short" });
+}
 
 export default function TasksPage() {
   const {
@@ -27,7 +32,13 @@ export default function TasksPage() {
   } = useTasks();
   const form = useTaskForm(createTask);
 
-  if (isLoading) return <p style={{ padding: 24 }}>Carregando suas atividades...</p>;
+  if (isLoading) {
+    return (
+      <PageContainer>
+        <p role="status">Carregando suas atividades...</p>
+      </PageContainer>
+    );
+  }
 
   return (
     <PageContainer>
@@ -35,33 +46,36 @@ export default function TasksPage() {
 
       {feedback && <FeedbackBanner message={feedback} reinforced={reinforcedFeedback} onDismiss={dismissFeedback} />}
 
-      <Card as="section" aria-labelledby="new-task-heading" style={{ margin: "24px 0" }}>
+      <Card as="section" className="se-section" aria-labelledby="new-task-heading">
         <h2 id="new-task-heading">Nova atividade</h2>
-        <form onSubmit={form.handleSubmit} style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+        <form onSubmit={form.handleSubmit} className="se-form">
           <Input label="Título" type="text" value={form.title} onChange={(event) => form.setTitle(event.target.value)} />
 
-          <fieldset style={{ border: "none", padding: 0, margin: 0 }}>
-            <legend>Etapas guiadas</legend>
-            {form.stepInputs.map((step, index) => (
-              <div key={index} style={{ display: "flex", gap: 8, marginBottom: 8, alignItems: "flex-end" }}>
-                <div style={{ flex: 1 }}>
+          <fieldset className="se-fieldset">
+            <legend className="se-legend">Etapas guiadas</legend>
+            <div className="se-stack">
+              {form.stepInputs.map((step, index) => (
+                <div key={index} className="se-step-row">
                   <Input
                     label={`Etapa ${index + 1}`}
                     type="text"
                     value={step}
                     onChange={(event) => form.updateStep(index, event.target.value)}
                   />
+                  {form.stepInputs.length > 1 && (
+                    <Button variant="secondary" onClick={() => form.removeStep(index)}>
+                      Remover
+                    </Button>
+                  )}
                 </div>
-                {form.stepInputs.length > 1 && (
-                  <Button variant="secondary" onClick={() => form.removeStep(index)}>
-                    Remover
-                  </Button>
-                )}
+              ))}
+              <div className="se-actions">
+                <Button variant="secondary" onClick={form.addStep}>
+                  <PlusIcon />
+                  Adicionar etapa
+                </Button>
               </div>
-            ))}
-            <Button variant="secondary" onClick={form.addStep}>
-              Adicionar etapa
-            </Button>
+            </div>
           </fieldset>
 
           <div data-advanced-only="true">
@@ -74,7 +88,7 @@ export default function TasksPage() {
           </div>
 
           {form.formError && (
-            <p role="alert" style={{ color: "var(--color-danger)" }}>
+            <p role="alert" className="se-alert">
               {form.formError}
             </p>
           )}
@@ -85,24 +99,32 @@ export default function TasksPage() {
         </form>
       </Card>
 
-      <section aria-labelledby="active-tasks-heading">
+      <section className="se-section" aria-labelledby="active-tasks-heading">
         <h2 id="active-tasks-heading">Em andamento</h2>
         {activeTasks.length === 0 && <p>Nenhuma atividade em andamento. Crie uma acima.</p>}
-        <ul style={{ listStyle: "none", padding: 0, display: "flex", flexDirection: "column", gap: 16 }}>
+        <ul className="se-list">
           {activeTasks.map((task) => {
             const step = nextPendingStep(task);
             const doneCount = task.steps.filter((s) => s.completedAt !== null).length;
             return (
-              <Card as="li" key={task.id}>
+              <Card as="li" key={task.id} className="se-section">
                 <h3>{task.title}</h3>
-                <p>
-                  Passo {Math.min(doneCount + 1, task.steps.length)} de {task.steps.length}
-                </p>
-                {step && <p>Próximo passo: {step.instruction}</p>}
-                {task.reminderAt && <p>Lembrete: {task.reminderAt.toLocaleString("pt-BR")}</p>}
-                <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                <div>
+                  <p className="se-muted">
+                    Passo {Math.min(doneCount + 1, task.steps.length)} de {task.steps.length}
+                  </p>
+                  <div className="se-progress" aria-hidden="true">
+                    {task.steps.map((s, index) => (
+                      <span key={s.id} data-done={index < doneCount} />
+                    ))}
+                  </div>
+                </div>
+                {step && <p className="se-next-step">Próximo passo: {step.instruction}</p>}
+                {task.reminderAt && <p>Lembrete: {formatDate(task.reminderAt)}</p>}
+                <div className="se-actions">
                   <Button onClick={() => completeStep(task)}>Concluir esta etapa</Button>
-                  <Button variant="danger" onClick={() => requestDelete(task)}>
+                  <Button variant="danger-quiet" onClick={() => requestDelete(task)}>
+                    <TrashIcon />
                     Excluir
                   </Button>
                 </div>
@@ -112,16 +134,24 @@ export default function TasksPage() {
         </ul>
       </section>
 
-      <section aria-labelledby="history-heading" style={{ marginTop: 32 }}>
+      <section className="se-section" aria-labelledby="history-heading">
         <h2 id="history-heading">Histórico de atividades concluídas</h2>
         {completedTasks.length === 0 && <p>Você ainda não concluiu nenhuma atividade.</p>}
-        <ul style={{ listStyle: "none", padding: 0, display: "flex", flexDirection: "column", gap: 8 }}>
-          {completedTasks.map((task) => (
-            <li key={task.id} style={{ padding: 12, borderBottom: "1px solid var(--color-border)" }}>
-              {task.title} — concluída em {task.completedAt?.toLocaleString("pt-BR")}
-            </li>
-          ))}
-        </ul>
+        {completedTasks.length > 0 && (
+          <Card>
+            <ul className="se-list">
+              {completedTasks.map((task) => (
+                <li key={task.id} className="se-history-item">
+                  <CheckCircleIcon />
+                  <div>
+                    <strong>{task.title}</strong>
+                    {task.completedAt && <p className="se-muted">Concluída em {formatDate(task.completedAt)}</p>}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </Card>
+        )}
       </section>
 
       <ConfirmDialog

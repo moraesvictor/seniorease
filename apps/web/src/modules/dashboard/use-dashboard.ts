@@ -1,26 +1,8 @@
 "use client";
 
-import { CONTRAST_LEVELS, FONT_SCALES, SPACING_SCALES, type AccessibilitySettings } from "@seniorease/domain";
+import { CONTRAST_LEVELS, FONT_SCALES, INTERFACE_MODES, SPACING_SCALES } from "@seniorease/domain";
+import { CONTRAST_LABELS, FONT_SCALE_LABELS, INTERFACE_MODE_LABELS, SPACING_LABELS } from "@/accessibility/labels";
 import { useAccessibility } from "@/accessibility/use-accessibility";
-
-const FONT_SCALE_LABELS: Record<AccessibilitySettings["fontScale"], string> = {
-  small: "Pequeno",
-  medium: "Médio",
-  large: "Grande",
-  "extra-large": "Muito grande",
-};
-
-const CONTRAST_LABELS: Record<AccessibilitySettings["contrastLevel"], string> = {
-  normal: "Normal",
-  high: "Alto",
-  maximum: "Máximo",
-};
-
-const SPACING_LABELS: Record<AccessibilitySettings["spacingScale"], string> = {
-  comfortable: "Confortável",
-  relaxed: "Relaxado",
-  spacious: "Espaçoso",
-};
 
 export interface DashboardOption {
   key: string;
@@ -54,25 +36,29 @@ export function useDashboard() {
     onSelect: () => updateSettings({ spacingScale: scale }),
   }));
 
-  const interfaceMode = {
-    isAdvanced: settings.interfaceMode === "advanced",
-    label: settings.interfaceMode === "basic" ? "Modo básico (ativado)" : "Modo avançado (ativado)",
-    onToggle: () => updateSettings({ interfaceMode: settings.interfaceMode === "basic" ? "advanced" : "basic" }),
-  };
+  const interfaceModeOptions: DashboardOption[] = INTERFACE_MODES.map((mode) => ({
+    key: mode,
+    label: INTERFACE_MODE_LABELS[mode],
+    selected: settings.interfaceMode === mode,
+    onSelect: () => updateSettings({ interfaceMode: mode }),
+  }));
 
   const reinforcedFeedback = {
+    key: "reinforcedFeedback",
     active: settings.reinforcedFeedback,
     label: `Feedback visual reforçado: ${settings.reinforcedFeedback ? "ativado" : "desativado"}`,
     onToggle: () => updateSettings({ reinforcedFeedback: !settings.reinforcedFeedback }),
   };
 
   const requireExtraConfirmation = {
+    key: "requireExtraConfirmation",
     active: settings.requireExtraConfirmation,
     label: `Confirmação extra antes de ações críticas: ${settings.requireExtraConfirmation ? "ativada" : "desativada"}`,
     onToggle: () => updateSettings({ requireExtraConfirmation: !settings.requireExtraConfirmation }),
   };
 
   const reducedMotion = {
+    key: "reducedMotion",
     active: settings.reducedMotion,
     label: `Reduzir animações: ${settings.reducedMotion ? "ativado" : "desativado"}`,
     onToggle: () => updateSettings({ reducedMotion: !settings.reducedMotion }),
@@ -83,7 +69,7 @@ export function useDashboard() {
     fontOptions,
     contrastOptions,
     spacingOptions,
-    interfaceMode,
+    interfaceModeOptions,
     reinforcedFeedback,
     requireExtraConfirmation,
     reducedMotion,

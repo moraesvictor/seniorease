@@ -5,7 +5,7 @@ export interface PageContainerProps extends ComponentPropsWithoutRef<"main"> {
 }
 
 /** Container de página padrão — largura máxima e espaçamento consistentes entre todas as telas. */
-export function PageContainer({ maxWidth = 720, style, children, ...rest }: PageContainerProps) {
+export function PageContainer({ maxWidth = 800, style, children, ...rest }: PageContainerProps) {
   return (
     <main className="se-page" style={{ maxWidth, ...style }} {...rest}>
       {children}

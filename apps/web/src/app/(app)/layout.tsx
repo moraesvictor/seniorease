@@ -3,12 +3,15 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, type ReactNode } from "react";
+import { Brand } from "@/components/ui/Brand";
 import { Button } from "@/components/ui/Button";
+import { ButtonLink } from "@/components/ui/ButtonLink";
+import { ListIcon, SlidersIcon, UserIcon } from "@/components/ui/icons";
 
 const NAV_ITEMS = [
-  { href: "/dashboard", label: "Painel" },
-  { href: "/tasks", label: "Atividades" },
-  { href: "/profile", label: "Perfil" },
+  { href: "/dashboard", label: "Painel", Icon: SlidersIcon },
+  { href: "/tasks", label: "Atividades", Icon: ListIcon },
+  { href: "/profile", label: "Perfil", Icon: UserIcon },
 ];
 
 /**
@@ -32,33 +35,22 @@ export default function AppLayout({ children }: { children: ReactNode }) {
   }
 
   return (
-    <div style={{ minHeight: "100vh", display: "flex", flexDirection: "column" }}>
-      <nav
-        aria-label="Navegação principal"
-        style={{
-          display: "flex",
-          gap: 8,
-          flexWrap: "wrap",
-          alignItems: "center",
-          justifyContent: "space-between",
-          padding: "calc(var(--base-spacing) * var(--spacing-scale) * 1.5) calc(var(--base-spacing) * var(--spacing-scale) * 2)",
-          borderBottom: "2px solid var(--color-border)",
-        }}
-      >
-        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-          {NAV_ITEMS.map((item) => (
-            <Link key={item.href} href={item.href}>
-              <Button variant="secondary" aria-current={pathname === item.href ? "page" : undefined}>
-                {item.label}
-              </Button>
-            </Link>
+    <div className="se-shell">
+      <header className="se-topbar">
+        <Brand />
+        <nav aria-label="Navegação principal" className="se-nav">
+          {NAV_ITEMS.map(({ href, label, Icon }) => (
+            <ButtonLink key={href} href={href} variant="secondary" aria-current={pathname === href ? "page" : undefined}>
+              <Icon />
+              {label}
+            </ButtonLink>
           ))}
-        </div>
-        <Button variant="secondary" onClick={handleLogout}>
-          Sair
-        </Button>
-      </nav>
-      <div style={{ flex: 1 }}>{children}</div>
+          <Button variant="secondary" className="se-nav-exit" onClick={handleLogout}>
+            Sair
+          </Button>
+        </nav>
+      </header>
+      {children}
     </div>
   );
 }

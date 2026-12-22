@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { CheckCircleIcon } from "./ui/icons";
 
 /**
  * Aviso de conclusão com feedback positivo (requisito obrigatório). Quando
@@ -23,11 +24,8 @@ export function FeedbackBanner({
   }, [message, reinforced, onDismiss]);
 
   return (
-    <p
-      className="feedback-banner"
-      role="status"
-      style={reinforced ? { fontSize: "1.15em", fontWeight: 700, borderLeft: "6px solid var(--color-success-text)" } : undefined}
-    >
+    <p className={`feedback-banner${reinforced ? " feedback-banner-reinforced" : ""}`} role="status">
+      <CheckCircleIcon />
       {message}
     </p>
   );

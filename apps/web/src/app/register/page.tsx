@@ -4,9 +4,9 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { useAccessibility } from "@/accessibility/use-accessibility";
+import { AuthShell } from "@/components/auth-shell";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
-import { PageContainer } from "@/components/ui/PageContainer";
 import { apiFetch } from "@/lib/api-client";
 
 export default function RegisterPage() {
@@ -44,10 +44,10 @@ export default function RegisterPage() {
   }
 
   return (
-    <PageContainer maxWidth={480}>
+    <AuthShell>
       <h1>Criar minha conta</h1>
-      <p>Leva menos de um minuto. Você poderá ajustar fonte, contraste e mais depois.</p>
-      <form onSubmit={handleSubmit} style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+      <p className="se-lead">Leva menos de um minuto. Você poderá ajustar fonte, contraste e mais depois.</p>
+      <form onSubmit={handleSubmit} className="se-form">
         <Input label="Nome completo" type="text" required value={name} onChange={(event) => setName(event.target.value)} />
         <Input label="Email" type="email" required value={email} onChange={(event) => setEmail(event.target.value)} />
         <Input
@@ -59,7 +59,7 @@ export default function RegisterPage() {
           onChange={(event) => setPassword(event.target.value)}
         />
         {error && (
-          <p role="alert" style={{ color: "var(--color-danger)" }}>
+          <p role="alert" className="se-alert">
             {error}
           </p>
         )}
@@ -67,9 +67,9 @@ export default function RegisterPage() {
           {isSubmitting ? "Criando conta..." : "Criar conta"}
         </Button>
       </form>
-      <p style={{ marginTop: 24 }}>
+      <p className="se-auth-switch">
         Já tem uma conta? <Link href="/login">Entrar</Link>
       </p>
-    </PageContainer>
+    </AuthShell>
   );
 }

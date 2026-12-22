@@ -4,9 +4,9 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { useAccessibility } from "@/accessibility/use-accessibility";
+import { AuthShell } from "@/components/auth-shell";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
-import { PageContainer } from "@/components/ui/PageContainer";
 import { apiFetch } from "@/lib/api-client";
 
 export default function LoginPage() {
@@ -37,9 +37,9 @@ export default function LoginPage() {
   }
 
   return (
-    <PageContainer maxWidth={480}>
+    <AuthShell>
       <h1>Entrar no SeniorEase</h1>
-      <form onSubmit={handleSubmit} style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+      <form onSubmit={handleSubmit} className="se-form">
         <Input label="Email" type="email" required value={email} onChange={(event) => setEmail(event.target.value)} />
         <Input
           label="Senha"
@@ -49,7 +49,7 @@ export default function LoginPage() {
           onChange={(event) => setPassword(event.target.value)}
         />
         {error && (
-          <p role="alert" style={{ color: "var(--color-danger)" }}>
+          <p role="alert" className="se-alert">
             {error}
           </p>
         )}
@@ -57,9 +57,9 @@ export default function LoginPage() {
           {isSubmitting ? "Entrando..." : "Entrar"}
         </Button>
       </form>
-      <p style={{ marginTop: 24 }}>
+      <p className="se-auth-switch">
         Ainda não tem uma conta? <Link href="/register">Criar minha conta</Link>
       </p>
-    </PageContainer>
+    </AuthShell>
   );
 }

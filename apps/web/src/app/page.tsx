@@ -1,20 +1,16 @@
-import Link from "next/link";
-import { Button } from "@/components/ui/Button";
-import { PageContainer } from "@/components/ui/PageContainer";
+import { AuthShell } from "@/components/auth-shell";
+import { ButtonLink } from "@/components/ui/ButtonLink";
 
 export default function HomePage() {
   return (
-    <PageContainer>
-      <h1>SeniorEase</h1>
-      <p>Sua experiência digital, do seu jeito.</p>
-      <div style={{ display: "flex", gap: 16, flexWrap: "wrap" }}>
-        <Link href="/login">
-          <Button>Entrar</Button>
-        </Link>
-        <Link href="/register">
-          <Button variant="secondary">Criar minha conta</Button>
-        </Link>
+    <AuthShell>
+      <h1>Boas-vindas ao SeniorEase</h1>
+      <div className="se-form">
+        <ButtonLink href="/login">Entrar</ButtonLink>
+        <ButtonLink href="/register" variant="secondary">
+          Criar minha conta
+        </ButtonLink>
       </div>
-    </PageContainer>
+    </AuthShell>
   );
 }

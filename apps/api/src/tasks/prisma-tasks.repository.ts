@@ -1,10 +1,15 @@
 import { Injectable, NotFoundException } from "@nestjs/common";
+import type { Prisma } from "@prisma/client";
 import { computeTaskStatus, type CreateTaskInput, type Task, type TasksRepository } from "@seniorease/domain";
 import { PrismaService } from "../prisma/prisma.service";
 
 @Injectable()
 export class PrismaTasksRepository implements TasksRepository {
   constructor(private readonly prisma: PrismaService) {}
+
+  within(tx: Prisma.TransactionClient): PrismaTasksRepository {
+    return new PrismaTasksRepository(tx as PrismaService);
+  }
 
   async listByOwner(ownerId: string): Promise<Task[]> {
     const tasks = await this.prisma.task.findMany({

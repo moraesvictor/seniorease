@@ -2,6 +2,7 @@
 export * from "./entities/accessibility-settings";
 export * from "./entities/user-profile";
 export * from "./entities/task";
+export * from "./entities/care";
 
 // Portas
 export * from "./ports/profile-repository";

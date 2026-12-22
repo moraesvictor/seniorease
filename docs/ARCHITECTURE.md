@@ -21,6 +21,7 @@ graph TD
 
     WEB -->|usa| DOM
     MOB -->|usa| DOM
+    API -->|usa| DOM
     WEB -->|HTTP/JSON| API
     MOB -->|HTTP/JSON| API
     API -->|Prisma| DB
@@ -29,10 +30,10 @@ graph TD
     API -.->|dev config| CFG
 ```
 
-**Por que compartilhar `domain` entre Web e Mobile e não com a API?**
+**Por que compartilhar `domain`?**
 Web e Mobile são dois *clientes* da mesma regra de negócio de UX (ex.: como calcular a escala de fonte, quais campos um formulário de tarefa exige, o que torna uma ação "crítica" e exige confirmação extra). Compartilhar essa camada é o que garante a **coerência cognitiva** entre as duas versões pedida no briefing — sem duplicar a lógica em TypeScript duas vezes.
 
-A API é um serviço à parte, com seu próprio ciclo de vida e seu próprio domínio (regras de persistência, autenticação, integridade de dados). Ela **replica o mesmo padrão arquitetural** (Clean Architecture) mas não compartilha código com o client — são bounded contexts diferentes (cliente vs. servidor), e forçar esse compartilhamento criaria acoplamento desnecessário entre camadas que mudam por razões diferentes.
+A API usa as mesmas entidades e casos de uso e implementa as portas com Prisma. Persistência, autenticação e a conferência de quem é o dono de cada tarefa ficam só nela.
 
 ## 2. Clean Architecture — camadas
 

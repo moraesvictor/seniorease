@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
+import { useAccessibility } from "@/accessibility/use-accessibility";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { PageContainer } from "@/components/ui/PageContainer";
@@ -10,6 +11,7 @@ import { apiFetch } from "@/lib/api-client";
 
 export default function LoginPage() {
   const router = useRouter();
+  const { syncFromAccount } = useAccessibility();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -25,6 +27,7 @@ export default function LoginPage() {
         body: JSON.stringify({ email, password }),
       });
       window.localStorage.setItem("seniorease:token", accessToken);
+      await syncFromAccount();
       router.push("/dashboard");
     } catch {
       setError("Não foi possível entrar. Verifique seu email e senha e tente novamente.");

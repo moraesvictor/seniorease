@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
+import { useAccessibility } from "@/accessibility/use-accessibility";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { PageContainer } from "@/components/ui/PageContainer";
@@ -10,6 +11,7 @@ import { apiFetch } from "@/lib/api-client";
 
 export default function RegisterPage() {
   const router = useRouter();
+  const { updateSettings } = useAccessibility();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -32,6 +34,7 @@ export default function RegisterPage() {
         body: JSON.stringify({ name, email, password }),
       });
       window.localStorage.setItem("seniorease:token", accessToken);
+      await updateSettings({}).catch(() => undefined);
       router.push("/dashboard");
     } catch {
       setError("Não foi possível criar sua conta. Verifique os dados e tente novamente.");

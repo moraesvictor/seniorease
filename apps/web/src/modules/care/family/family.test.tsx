@@ -527,7 +527,7 @@ describe("Rede de apoio da família", () => {
 });
 
 describe("Cadastro da pessoa e do celular", () => {
-  it("exige o consentimento, cadastra e reconhece o celular ligado", async () => {
+  it("exige o consentimento, cadastra e reconhece o celular conectado", async () => {
     vi.useFakeTimers();
     client.overview.mockResolvedValue(caringForNobody);
     client.createPerson.mockResolvedValue(lucia);
@@ -537,12 +537,12 @@ describe("Cadastro da pessoa e do celular", () => {
 
     type("Nome da pessoa", " Lúcia ");
     type(/Você é o quê dela/, "filha");
-    click("Cadastrar e ligar o celular");
+    click("Cadastrar e conectar o celular");
     expect(screen.getByRole("alert")).toHaveTextContent("marque que ela sabe e concorda");
     expect(client.createPerson).not.toHaveBeenCalled();
 
     fireEvent.click(screen.getByRole("checkbox"));
-    click("Cadastrar e ligar o celular");
+    click("Cadastrar e conectar o celular");
     await act(() => vi.advanceTimersByTimeAsync(0));
     expect(client.createPerson).toHaveBeenCalledWith({ name: "Lúcia", relationship: "filha", consentConfirmed: true });
     expect(screen.getByText("K7MP")).toBeInTheDocument();
@@ -552,7 +552,7 @@ describe("Cadastro da pessoa e do celular", () => {
 
     client.devices.mockResolvedValue([phone]);
     await act(() => vi.advanceTimersByTimeAsync(10_000));
-    expect(screen.getByRole("heading", { name: "Celular ligado" })).toHaveFocus();
+    expect(screen.getByRole("heading", { name: "Celular conectado" })).toHaveFocus();
     expect(screen.queryByText("K7MP")).not.toBeInTheDocument();
   });
 
@@ -565,7 +565,7 @@ describe("Cadastro da pessoa e do celular", () => {
     type("Nome da pessoa", "Lúcia");
     type(/Você é o quê dela/, "filha");
     fireEvent.click(screen.getByRole("checkbox"));
-    click("Cadastrar e ligar o celular");
+    click("Cadastrar e conectar o celular");
     expect(await screen.findByRole("alert")).toHaveTextContent("Não foi possível conectar");
     click("Criar código");
     expect(await screen.findByText("K7MP")).toBeInTheDocument();
@@ -595,7 +595,7 @@ describe("Cadastro da pessoa e do celular", () => {
     expect(screen.getByText("Ainda não foi usado")).toBeInTheDocument();
     expect(client.removeDevice).not.toHaveBeenCalled();
     confirmDialog("Remover");
-    expect(await screen.findByText("Nenhum celular ligado ainda.")).toBeInTheDocument();
+    expect(await screen.findByText("Nenhum celular conectado ainda.")).toBeInTheDocument();
     expect(client.removeDevice).toHaveBeenCalledWith("lucia", "d1");
   });
 

@@ -40,8 +40,8 @@ function DeviceManager() {
       {!devices && !error && <p role="status">Carregando celulares...</p>}
       {devices && (
         <section className="se-section" aria-labelledby="devices-heading">
-          <h2 id="devices-heading">Celulares ligados</h2>
-          {devices.length === 0 && <p>Nenhum celular ligado ainda.</p>}
+          <h2 id="devices-heading">Celulares conectados</h2>
+          {devices.length === 0 && <p>Nenhum celular conectado ainda.</p>}
           {devices.length > 0 && (
             <ul className="se-list">
               {devices.map((device) => (
@@ -51,7 +51,7 @@ function DeviceManager() {
                     <p>
                       {device.lastSeenAt ? `Usado por último: ${formatDateTime(device.lastSeenAt)}` : "Ainda não foi usado"}
                     </p>
-                    <p className="se-muted">Ligado: {formatDateTime(device.pairedAt)}</p>
+                    <p className="se-muted">Conectado: {formatDateTime(device.pairedAt)}</p>
                   </div>
                   <div className="se-actions">
                     <Button
@@ -93,8 +93,8 @@ export default function FamilyDevicePage() {
         <PageTitle>Celular de {person.name}</PageTitle>
         <p className="se-lead">
           {canEdit
-            ? "Perdeu ou trocou de celular? Remova o antigo e ligue o novo."
-            : "Só quem é responsável pode ligar ou remover celulares."}
+            ? "Perdeu ou trocou de celular? Remova o antigo e conecte o novo."
+            : "Só quem é responsável pode conectar ou remover celulares."}
         </p>
       </div>
       {canEdit && <DeviceManager />}

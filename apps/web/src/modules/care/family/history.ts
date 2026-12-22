@@ -70,7 +70,7 @@ export function describeEvent(event: CareEvent, personName: string, timeZone: st
     case "medication_removed":
       return `${actorName} removeu um remédio: ${subject}`;
     case "device_paired":
-      return `Celular ligado: ${subject}`;
+      return `Celular conectado: ${subject}`;
     case "device_removed":
       return `${actorName} removeu um celular: ${subject}`;
     case "member_joined":

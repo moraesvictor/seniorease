@@ -65,7 +65,7 @@ export default function NewPersonPage() {
       <PageContainer>
         <div className="se-page-intro">
           <PageTitle>Cadastro de {created.person.name} pronto</PageTitle>
-          <p className="se-lead">Agora ligue o celular dessa pessoa. Se preferir, faça isso depois.</p>
+          <p className="se-lead">Agora conecte o celular dessa pessoa. Se preferir, faça isso depois.</p>
         </div>
         <LinkPhone
           personId={created.person.personId}
@@ -108,7 +108,7 @@ export default function NewPersonPage() {
         {error && <ErrorNote>{error}</ErrorNote>}
         <div className="se-actions">
           <Button type="submit" aria-disabled={isSaving}>
-            {isSaving ? "Cadastrando..." : "Cadastrar e ligar o celular"}
+            {isSaving ? "Cadastrando..." : "Cadastrar e conectar o celular"}
           </Button>
           <ButtonLink href="/family" variant="secondary">
             Cancelar

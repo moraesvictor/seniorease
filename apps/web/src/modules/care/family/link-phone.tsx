@@ -98,7 +98,7 @@ export function LinkPhone({ personId, name, initialCode = null, initialError = n
   return (
     <Card as="section" className="se-section" aria-labelledby="link-heading">
       <h2 id="link-heading" tabIndex={-1} ref={heading}>
-        {linkedLabel === null ? `Ligar o celular de ${name}` : "Celular ligado"}
+        {linkedLabel === null ? `Conectar o celular de ${name}` : "Celular conectado"}
       </h2>
 
       {linkedLabel !== null && (
@@ -135,7 +135,7 @@ export function LinkPhone({ personId, name, initialCode = null, initialError = n
               size={240}
             />
           </div>
-          <p role="status">Esperando o celular. Esta tela avisa quando ele for ligado.</p>
+          <p role="status">Esperando o celular. Esta tela avisa quando ele for conectado.</p>
         </>
       )}
 
@@ -154,7 +154,7 @@ export function LinkPhone({ personId, name, initialCode = null, initialError = n
           {isCreating
             ? "Criando..."
             : linkedLabel !== null
-              ? "Ligar outro celular"
+              ? "Conectar outro celular"
               : pairing || isExpired
                 ? "Criar um código novo"
                 : "Criar código"}

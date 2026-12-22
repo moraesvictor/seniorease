@@ -28,7 +28,8 @@ if found:
     sleep 2
   done
   note "NOT FOUND $1"
-  adb exec-out screencap -p > "$OUT/not-found.png"
+  failures=$((failures + 1))
+  adb exec-out screencap -p > "$OUT/not-found-$failures.png"
   return 1
 }
 service_up() { adb shell dumpsys activity services "$PKG" | grep -q "isForeground=true"; }
@@ -38,6 +39,18 @@ wait_ring() {
 }
 sounding() { adb shell dumpsys audio | grep -E "USAGE_ALARM" | grep -q "state:started" && echo yes || echo no; }
 on_screen() { adb shell dumpsys activity activities | grep -E "ResumedActivity" | grep -q AlarmActivity && echo yes || echo no; }
+confirm_dose() {
+  if [ "$(on_screen)" = yes ]; then
+    note "confirming on the full screen"
+  else
+    note "confirming on the notification"
+    adb shell cmd statusbar expand-notifications
+    sleep 2
+  fi
+  tap "Já tomei"
+  sleep 3
+  adb shell cmd statusbar collapse
+}
 wait_boot() {
   adb wait-for-device
   for _ in $(seq 90); do
@@ -81,13 +94,23 @@ for _ in $(seq 45); do service_up || break; sleep 2; done
 check "pauses after one minute" "$(service_up && echo no || echo yes)"
 check "rings again" "$(wait_ring 50)"
 sleep 4
-tap "Já tomei"
-sleep 3
+confirm_dose
 check "stops after confirming" "$(service_up && echo no || echo yes)"
 sleep 70
 check "stays quiet after confirming" "$(service_up && echo no || echo yes)"
 adb shell dumpsys deviceidle unforce >/dev/null
 adb shell dumpsys battery reset
+
+note "Scenario 2b: confirms on the full screen"
+open_app
+tap "Tocar em 1 min"
+sleep 2
+adb shell input keyevent KEYCODE_SLEEP
+check "rings" "$(wait_ring 50)"
+sleep 4
+check "full screen over lock" "$(on_screen)"
+confirm_dose
+check "stops after confirming" "$(service_up && echo no || echo yes)"
 
 note "Scenario 3: phone restarts before the time"
 open_app
@@ -99,8 +122,7 @@ wait_boot
 check "rings after restart" "$(wait_ring 90)"
 sleep 5
 adb exec-out screencap -p > "$OUT/3-after-restart.png"
-tap "Já tomei"
-sleep 3
+confirm_dose
 check "stops after confirming" "$(service_up && echo no || echo yes)"
 open_app
 adb shell input swipe 500 1500 500 200

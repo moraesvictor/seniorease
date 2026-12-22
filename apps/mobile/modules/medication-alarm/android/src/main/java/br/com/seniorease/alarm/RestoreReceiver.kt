@@ -14,8 +14,8 @@ class RestoreReceiver : BroadcastReceiver() {
     if (intent.action !in allowed || AlarmService.running) return
     val store = AlarmStore(context)
     if (store.phase != AlarmStore.SCHEDULED && store.phase != AlarmStore.RINGING) return
-    val soon = System.currentTimeMillis() + 3_000
-    AlarmScheduler.arm(context, maxOf(store.triggerAt, soon))
+    val now = System.currentTimeMillis()
+    AlarmScheduler.arm(context, if (store.triggerAt > now) store.triggerAt else now + 3_000)
     store.record("Alarme recuperado depois de reiniciar ou atualizar")
   }
 }

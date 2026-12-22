@@ -2,10 +2,11 @@
 
 import {
   DEFAULT_ACCESSIBILITY_SETTINGS,
+  GetUserProfile,
   UpdateAccessibilitySettings,
   type AccessibilitySettings,
 } from "@seniorease/domain";
-import { createContext, useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { createContext, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { HttpProfileRepository } from "../lib/http-profile-repository";
 
 const STORAGE_KEY = "seniorease:accessibility-settings";
@@ -13,6 +14,7 @@ const STORAGE_KEY = "seniorease:accessibility-settings";
 export interface AccessibilityContextValue {
   settings: AccessibilitySettings;
   updateSettings: (partial: Partial<AccessibilitySettings>) => Promise<void>;
+  syncFromAccount: () => Promise<void>;
   isSaving: boolean;
 }
 
@@ -42,16 +44,35 @@ function applyToDocument(settings: AccessibilitySettings) {
 export function AccessibilityProvider({ children }: { children: ReactNode }) {
   const [settings, setSettings] = useState<AccessibilitySettings>(DEFAULT_ACCESSIBILITY_SETTINGS);
   const [isSaving, setIsSaving] = useState(false);
+  const localChanges = useRef(0);
+
+  const syncFromAccount = useCallback(async () => {
+    const token = window.localStorage.getItem("seniorease:token");
+    if (!token) return;
+
+    const changesBefore = localChanges.current;
+    try {
+      const profile = await new GetUserProfile(new HttpProfileRepository(token)).execute("me");
+      if (localChanges.current !== changesBefore) return;
+      setSettings(profile.accessibilitySettings);
+      applyToDocument(profile.accessibilitySettings);
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(profile.accessibilitySettings));
+    } catch {
+      return;
+    }
+  }, []);
 
   useEffect(() => {
     const stored = window.localStorage.getItem(STORAGE_KEY);
     const initial = stored ? (JSON.parse(stored) as AccessibilitySettings) : DEFAULT_ACCESSIBILITY_SETTINGS;
     setSettings(initial);
     applyToDocument(initial);
-  }, []);
+    void syncFromAccount();
+  }, [syncFromAccount]);
 
   const updateSettings = useCallback(
     async (partial: Partial<AccessibilitySettings>) => {
+      localChanges.current += 1;
       const next = { ...settings, ...partial };
       setSettings(next);
       applyToDocument(next);
@@ -71,7 +92,7 @@ export function AccessibilityProvider({ children }: { children: ReactNode }) {
     [settings],
   );
 
-  const value = useMemo(() => ({ settings, updateSettings, isSaving }), [settings, updateSettings, isSaving]);
+  const value = useMemo(() => ({ settings, updateSettings, syncFromAccount, isSaving }), [settings, updateSettings, syncFromAccount, isSaving]);
 
   return <AccessibilityContext.Provider value={value}>{children}</AccessibilityContext.Provider>;
 }

@@ -94,9 +94,7 @@ GitHub Actions runs lint, typecheck, tests and build on every push and pull requ
 
 ## Known limitations
 
-- Settings are saved to the account, but the app reads them back only from the local copy. After login on a second device, the interface starts with the defaults.
 - Reminder preferences are stored, but no reminder or notification is sent.
-- After deleting an activity on the web, the confirmation dialog stays open and the list updates only when the page is reloaded.
 
 ## Licence
 

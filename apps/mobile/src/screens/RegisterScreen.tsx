@@ -7,7 +7,7 @@ import { Button } from "../components/ui/Button";
 import { Input } from "../components/ui/Input";
 
 export function RegisterScreen({ onRegistered, onGoToLogin }: { onRegistered: () => void; onGoToLogin: () => void }) {
-  const { tokens } = useAccessibility();
+  const { tokens, updateSettings } = useAccessibility();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -29,6 +29,7 @@ export function RegisterScreen({ onRegistered, onGoToLogin }: { onRegistered: ()
         body: JSON.stringify({ name, email, password }),
       });
       await AsyncStorage.setItem("seniorease:token", accessToken);
+      await updateSettings({}).catch(() => undefined);
       onRegistered();
     } catch {
       setError("Não foi possível criar sua conta. Verifique os dados e tente novamente.");

@@ -13,7 +13,7 @@ export function LoginScreen({
   onLoggedIn: () => void;
   onGoToRegister: () => void;
 }) {
-  const { tokens } = useAccessibility();
+  const { tokens, syncFromAccount } = useAccessibility();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -28,6 +28,7 @@ export function LoginScreen({
         body: JSON.stringify({ email, password }),
       });
       await AsyncStorage.setItem("seniorease:token", accessToken);
+      await syncFromAccount();
       onLoggedIn();
     } catch {
       setError("Não foi possível entrar. Verifique seu email e senha e tente novamente.");

@@ -34,7 +34,7 @@ Ajuste `DATABASE_URL` e `JWT_SECRET` em `apps/api/.env` se necessário (os valor
 ## 4. Rodar as migrações do banco
 
 ```bash
-pnpm --filter @seniorease/api prisma migrate dev
+pnpm --filter @seniorease/api exec prisma migrate dev
 ```
 
 ## 5. Rodar tudo em modo desenvolvimento

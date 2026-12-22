@@ -27,5 +27,7 @@ export async function apiFetch<T>(path: string, init?: RequestInit & { token?: s
     throw new ApiError(response.status, body.message ?? "Não foi possível completar a ação.");
   }
 
+  if (response.status === 204) return undefined as T;
+
   return response.json() as Promise<T>;
 }

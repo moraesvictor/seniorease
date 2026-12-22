@@ -5,9 +5,8 @@
 > **Nota (dezembro de 2026):** este é o texto da entrega do curso, mantido como foi escrito. O que mudou ou difere do código:
 >
 > - Os endereços da seção Deploy não estão no ar. Para ver o projeto, rode localmente.
-> - Na seção Começando, copie antes os arquivos `.env.example` (passo 3 do [`docs/SETUP.md`](docs/SETUP.md)) e rode a migração com `exec`: `pnpm --filter @seniorease/api exec prisma migrate dev`.
+> - Na seção Começando, copie antes os arquivos `.env.example` (passo 3 do [`docs/SETUP.md`](docs/SETUP.md)).
 > - O pacote `packages/domain` é usado também pela API, não só por Web e Mobile.
-> - As preferências são salvas no backend, mas o app as lê de volta apenas da cópia local. Em outro dispositivo, a interface começa com os valores padrão.
 > - As preferências de lembretes são salvas, mas nenhum lembrete é enviado.
 >
 > Licença: [MIT](LICENSE).
@@ -68,7 +67,7 @@ Veja o passo a passo completo em [`docs/SETUP.md`](docs/SETUP.md). Resumo:
 ```bash
 pnpm install
 docker compose up -d postgres
-pnpm --filter @seniorease/api prisma migrate dev
+pnpm --filter @seniorease/api exec prisma migrate dev
 pnpm dev
 ```
 

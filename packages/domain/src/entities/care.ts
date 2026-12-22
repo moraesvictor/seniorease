@@ -21,26 +21,47 @@ export interface CaredPerson {
 export interface CareOverview {
   personId: string;
   name: string;
+  access: "account" | "device";
   managed: boolean;
   network: CareMember[];
   caringFor: CaredPerson[];
 }
 
-export type CreateInviteInput =
-  | { kind: "person"; relationship: string }
-  | { kind: "member"; personId: string; role: CareRole; relationship: string };
+export interface CreateCaredPersonInput {
+  name: string;
+  relationship: string;
+  consentConfirmed: true;
+}
 
-export interface CreatedInvite {
+export interface CreateInviteInput {
+  personId: string;
+  role: CareRole;
+  relationship: string;
+}
+
+export interface CreatedCode {
   code: string;
   expiresAt: string;
 }
 
 export interface InvitePreview {
-  kind: "person" | "member";
   inviterName: string;
-  personName: string | null;
+  personName: string;
   role: CareRole;
   relationship: string;
+}
+
+export interface PairedDevice {
+  id: string;
+  label: string;
+  pairedAt: string;
+  lastSeenAt: string | null;
+}
+
+export interface PairDeviceResult {
+  accessToken: string;
+  personId: string;
+  personName: string;
 }
 
 export interface MedicationInput {

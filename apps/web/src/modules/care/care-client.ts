@@ -1,13 +1,17 @@
 import type {
   CareDay,
+  CaredPerson,
   CareOverview,
   CareRole,
-  CreatedInvite,
+  CreateCaredPersonInput,
+  CreatedCode,
   CreateInviteInput,
   DoseKey,
   InvitePreview,
   Medication,
   MedicationInput,
+  PairDeviceResult,
+  PairedDevice,
   Task,
 } from "@seniorease/domain";
 import { apiFetch } from "@/lib/api-client";
@@ -24,7 +28,13 @@ const person = (personId: string) => `/people/${encodeURIComponent(personId)}`;
 
 export const careClient = {
   overview: () => request<CareOverview>("/me"),
-  createInvite: (input: CreateInviteInput) => request<CreatedInvite>("/invites", "POST", input),
+  createPerson: (input: CreateCaredPersonInput) => request<CaredPerson>("/people", "POST", input),
+  createPairingCode: (personId: string) => request<CreatedCode>(`${person(personId)}/devices/pairing`, "POST"),
+  pairDevice: (code: string) => request<PairDeviceResult>("/devices/pair", "POST", { code }),
+  devices: (personId: string) => request<PairedDevice[]>(`${person(personId)}/devices`),
+  removeDevice: (personId: string, deviceId: string) =>
+    request<void>(`${person(personId)}/devices/${deviceId}`, "DELETE"),
+  createInvite: (input: CreateInviteInput) => request<CreatedCode>("/invites", "POST", input),
   previewInvite: (code: string) => request<InvitePreview>("/invites/preview", "POST", { code }),
   acceptInvite: (code: string) => request<CareOverview>("/invites/accept", "POST", { code }),
   network: (personId: string) => request<CareOverview["network"]>(`${person(personId)}/network`),

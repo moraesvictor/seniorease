@@ -1,14 +1,24 @@
 "use client";
 
+import { CONTRAST_LABELS, FONT_SCALE_LABELS, INTERFACE_MODE_LABELS } from "@/accessibility/labels";
 import { FeedbackBanner } from "@/components/feedback-banner";
-import { Button } from "@/components/ui/Button";
+import { Card } from "@/components/ui/Card";
 import { PageContainer } from "@/components/ui/PageContainer";
+import { ToggleButton } from "@/components/ui/ToggleButton";
 import { useProfile } from "@/modules/profile/use-profile";
 
 export default function ProfilePage() {
   const { profile, feedback, dismissFeedback, reinforcedFeedback, isSaving, toggleReminder } = useProfile();
 
-  if (!profile) return <p style={{ padding: 24 }}>Carregando perfil...</p>;
+  if (!profile) {
+    return (
+      <PageContainer>
+        <p role="status">Carregando perfil...</p>
+      </PageContainer>
+    );
+  }
+
+  const { accessibilitySettings, reminderPreferences } = profile;
 
   return (
     <PageContainer>
@@ -16,42 +26,64 @@ export default function ProfilePage() {
 
       {feedback && <FeedbackBanner message={feedback} reinforced={reinforcedFeedback} onDismiss={dismissFeedback} />}
 
-      <p>
-        <strong>Nome:</strong> {profile.name}
-      </p>
-      <p>
-        <strong>Email:</strong> {profile.email}
-      </p>
+      <Card as="section" aria-label="Dados da conta">
+        <dl className="se-details">
+          <div>
+            <dt>Nome</dt>
+            <dd>{profile.name}</dd>
+          </div>
+          <div>
+            <dt>Email</dt>
+            <dd>{profile.email}</dd>
+          </div>
+        </dl>
+      </Card>
 
-      <h2>Preferências de acessibilidade</h2>
-      <ul>
-        <li>Tamanho da fonte: {profile.accessibilitySettings.fontScale}</li>
-        <li>Contraste: {profile.accessibilitySettings.contrastLevel}</li>
-        <li>Modo: {profile.accessibilitySettings.interfaceMode}</li>
-        <li>Confirmação extra: {profile.accessibilitySettings.requireExtraConfirmation ? "sim" : "não"}</li>
-      </ul>
-      <p>Para ajustar isso, vá até o Painel.</p>
+      <Card as="section" className="se-section" aria-labelledby="preferences-heading">
+        <h2 id="preferences-heading">Preferências de acessibilidade</h2>
+        <dl className="se-details">
+          <div>
+            <dt>Tamanho da fonte</dt>
+            <dd>{FONT_SCALE_LABELS[accessibilitySettings.fontScale]}</dd>
+          </div>
+          <div>
+            <dt>Contraste</dt>
+            <dd>{CONTRAST_LABELS[accessibilitySettings.contrastLevel]}</dd>
+          </div>
+          <div>
+            <dt>Modo</dt>
+            <dd>{INTERFACE_MODE_LABELS[accessibilitySettings.interfaceMode]}</dd>
+          </div>
+          <div>
+            <dt>Confirmação extra</dt>
+            <dd>{accessibilitySettings.requireExtraConfirmation ? "Sim" : "Não"}</dd>
+          </div>
+        </dl>
+        <p className="se-muted">Para ajustar isso, vá até o Painel.</p>
+      </Card>
 
-      <h2>Lembretes e notificações</h2>
-      <div style={{ display: "flex", flexDirection: "column", gap: 8, alignItems: "flex-start" }}>
-        <Button pressed={profile.reminderPreferences.enabled} disabled={isSaving} onClick={() => toggleReminder("enabled")}>
-          Lembretes: {profile.reminderPreferences.enabled ? "ativados" : "desativados"}
-        </Button>
-        <Button
-          pressed={profile.reminderPreferences.dailySummary}
-          disabled={isSaving}
-          onClick={() => toggleReminder("dailySummary")}
-        >
-          Resumo diário de atividades: {profile.reminderPreferences.dailySummary ? "ativado" : "desativado"}
-        </Button>
-        <Button
-          pressed={profile.reminderPreferences.beforeEachStep}
-          disabled={isSaving}
-          onClick={() => toggleReminder("beforeEachStep")}
-        >
-          Avisar antes de cada etapa: {profile.reminderPreferences.beforeEachStep ? "ativado" : "desativado"}
-        </Button>
-      </div>
+      <Card as="section" className="se-section" aria-labelledby="reminders-heading">
+        <h2 id="reminders-heading">Lembretes e notificações</h2>
+        <div className="se-stack">
+          <ToggleButton pressed={reminderPreferences.enabled} disabled={isSaving} onClick={() => toggleReminder("enabled")}>
+            Lembretes: {reminderPreferences.enabled ? "ativados" : "desativados"}
+          </ToggleButton>
+          <ToggleButton
+            pressed={reminderPreferences.dailySummary}
+            disabled={isSaving}
+            onClick={() => toggleReminder("dailySummary")}
+          >
+            Resumo diário de atividades: {reminderPreferences.dailySummary ? "ativado" : "desativado"}
+          </ToggleButton>
+          <ToggleButton
+            pressed={reminderPreferences.beforeEachStep}
+            disabled={isSaving}
+            onClick={() => toggleReminder("beforeEachStep")}
+          >
+            Avisar antes de cada etapa: {reminderPreferences.beforeEachStep ? "ativado" : "desativado"}
+          </ToggleButton>
+        </div>
+      </Card>
     </PageContainer>
   );
 }

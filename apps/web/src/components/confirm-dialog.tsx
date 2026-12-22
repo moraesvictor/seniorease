@@ -47,43 +47,21 @@ export function ConfirmDialog({
   if (!open) return null;
 
   return (
-    <div
-      style={{
-        position: "fixed",
-        inset: 0,
-        background: "rgba(0,0,0,0.5)",
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        zIndex: 100,
-        padding: 24,
-      }}
-    >
+    <div className="se-dialog-backdrop">
       <div
         role="alertdialog"
         aria-modal="true"
         aria-labelledby="confirm-dialog-title"
         aria-describedby="confirm-dialog-description"
-        style={{
-          background: "var(--color-bg)",
-          color: "var(--color-text)",
-          border: "2px solid var(--color-border)",
-          borderRadius: 12,
-          padding: "calc(var(--base-spacing) * var(--spacing-scale) * 3)",
-          maxWidth: 420,
-          width: "100%",
-          display: "flex",
-          flexDirection: "column",
-          gap: 16,
-        }}
+        className="se-dialog"
       >
-        <h2 id="confirm-dialog-title" style={{ margin: 0 }}>
+        <h2 id="confirm-dialog-title">
           {title}
         </h2>
-        <p id="confirm-dialog-description" style={{ margin: 0 }}>
+        <p id="confirm-dialog-description">
           {description}
         </p>
-        <div style={{ display: "flex", gap: 12, justifyContent: "flex-end", flexWrap: "wrap" }}>
+        <div className="se-actions">
           <Button variant="secondary" onClick={onCancel}>
             {cancelLabel}
           </Button>

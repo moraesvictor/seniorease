@@ -14,13 +14,13 @@ export function Input({ label, error, id, className, ...rest }: InputProps) {
   const inputId = id ?? generatedId;
 
   return (
-    <div>
+    <div className="se-field">
       <label htmlFor={inputId}>
         {label}
         <input id={inputId} className={`se-input${className ? ` ${className}` : ""}`} {...rest} />
       </label>
       {error && (
-        <p role="alert" style={{ color: "var(--color-danger)" }}>
+        <p role="alert" className="se-alert">
           {error}
         </p>
       )}

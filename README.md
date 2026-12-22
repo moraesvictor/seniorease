@@ -12,9 +12,9 @@ Web app running locally with fictional data.
 
 | Default settings | Large font and high contrast |
 |---|---|
-| ![Personalisation panel with buttons for font size, contrast, spacing and navigation mode, dark text on a white background](docs/img/panel-default.png) | ![The same panel with larger text, white on black, and yellow option buttons](docs/img/panel-high-contrast.png) |
+| ![Personalisation panel with buttons for font size, contrast, spacing and navigation mode, dark text on a cream background, and the selected options filled in teal with a check mark](docs/img/panel-default.png) | ![The same panel with larger text, white on black, with the selected options filled in yellow with a check mark](docs/img/panel-high-contrast.png) |
 
-![Activities page: the activity "Tomar o remédio da manhã" shows step 2 of 3 with buttons to complete the step or delete, and a history of completed activities below](docs/img/activities.png)
+![Activities page: the activity "Tomar o remédio da manhã" shows step 2 of 3 with a progress bar and buttons to complete the step or delete, and a history of completed activities below](docs/img/activities.png)
 
 ## Main features
 

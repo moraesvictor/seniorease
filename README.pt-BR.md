@@ -7,6 +7,7 @@
 > - Os endereços da seção Deploy não estão no ar. Para ver o projeto, rode localmente.
 > - Na seção Começando, copie antes os arquivos `.env.example` (passo 3 do [`docs/SETUP.md`](docs/SETUP.md)).
 > - O pacote `packages/domain` é usado também pela API, não só por Web e Mobile.
+> - O banco de produção agora fica fora do Render, e as migrações rodam sempre que a API inicia.
 > - As preferências de lembretes são salvas, mas nenhum lembrete é enviado.
 >
 > Licença: [MIT](LICENSE).

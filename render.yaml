@@ -1,12 +1,6 @@
 # Render Blueprint — https://render.com/docs/blueprint-spec
 # Aplique uma vez em render.com/blueprints; depois disso, o CD (cd-web-api.yml)
 # só precisa chamar os Deploy Hooks destes serviços a cada nova imagem publicada.
-databases:
-  - name: seniorease-db
-    plan: free
-    databaseName: seniorease
-    user: seniorease
-
 services:
   - type: web
     name: seniorease-api
@@ -16,9 +10,7 @@ services:
     plan: free
     envVars:
       - key: DATABASE_URL
-        fromDatabase:
-          name: seniorease-db
-          property: connectionString
+        sync: false
       - key: JWT_SECRET
         generateValue: true
       - key: JWT_EXPIRES_IN
@@ -32,9 +24,3 @@ services:
     image:
       url: ghcr.io/moraesvictor/seniorease-web:latest
     plan: free
-    envVars:
-      - key: NEXT_PUBLIC_API_URL
-        fromService:
-          type: web
-          name: seniorease-api
-          property: hostport

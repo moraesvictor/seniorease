@@ -38,4 +38,4 @@ COPY --from=build /repo/apps/api ./apps/api
 
 WORKDIR /repo/apps/api
 EXPOSE 3333
-CMD ["node", "dist/main.js"]
+CMD ["sh", "-c", "node_modules/.bin/prisma migrate deploy && exec node dist/main.js"]

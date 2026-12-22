@@ -12,16 +12,27 @@ datasource db {
 }
 
 model User {
-  id           String   @id @default(uuid())
-  name         String
-  email        String   @unique
-  passwordHash String?
-  googleSub    String?  @unique
-  createdAt    DateTime @default(now())
+  id            String    @id @default(uuid())
+  name          String
+  email         String?   @unique
+  passwordHash  String?
+  googleSub     String?   @unique
+  timeZone      String    @default("America/Sao_Paulo")
+  createdAt     DateTime  @default(now())
+  careConsentAt DateTime?
 
   accessibilitySettings AccessibilitySettings?
   reminderPreferences   ReminderPreferences?
   tasks                 Task[]
+  careNetwork           CareMembership[]       @relation("carePerson")
+  caringFor             CareMembership[]       @relation("careMember")
+  createdInvites        CareInvite[]           @relation("careInviter")
+  networkInvites        CareInvite[]           @relation("careInvitePerson")
+  createdPairings       CarePairingCode[]      @relation("carePairingCreator")
+  pairingCode           CarePairingCode?       @relation("carePairingPerson")
+  careDevices           CareDevice[]
+  careEvents            CareEvent[]
+  medications           CareMedication[]
 
   @@map("users")
 }
@@ -75,4 +86,140 @@ model TaskStep {
   completedAt DateTime?
 
   @@map("task_steps")
+}
+
+model CareMembership {
+  id           String   @id @default(uuid())
+  personId     String
+  person       User     @relation("carePerson", fields: [personId], references: [id], onDelete: Cascade)
+  userId       String
+  user         User     @relation("careMember", fields: [userId], references: [id], onDelete: Cascade)
+  role         String
+  relationship String
+  position     Int
+  delayMinutes Int      @default(15)
+  createdAt    DateTime @default(now())
+
+  @@unique([personId, userId])
+  @@index([userId])
+  @@map("care_memberships")
+}
+
+model CareInvite {
+  id           String    @id @default(uuid())
+  codeHash     String    @unique
+  inviterId    String
+  inviter      User      @relation("careInviter", fields: [inviterId], references: [id], onDelete: Cascade)
+  personId     String
+  person       User      @relation("careInvitePerson", fields: [personId], references: [id], onDelete: Cascade)
+  role         String
+  relationship String
+  createdAt    DateTime  @default(now())
+  expiresAt    DateTime
+  acceptedAt   DateTime?
+  acceptedById String?
+
+  @@index([inviterId])
+  @@index([personId])
+  @@map("care_invites")
+}
+
+model CarePairingCode {
+  personId    String   @id
+  person      User     @relation("carePairingPerson", fields: [personId], references: [id], onDelete: Cascade)
+  createdById String
+  createdBy   User     @relation("carePairingCreator", fields: [createdById], references: [id], onDelete: Cascade)
+  codeHash    String   @unique
+  expiresAt   DateTime
+
+  @@index([createdById])
+  @@map("care_pairing_codes")
+}
+
+model CareDevice {
+  id         String    @id @default(uuid())
+  personId   String
+  person     User      @relation(fields: [personId], references: [id], onDelete: Cascade)
+  label      String
+  pairedAt   DateTime  @default(now())
+  lastSeenAt DateTime?
+  revokedAt  DateTime?
+
+  @@index([personId])
+  @@map("care_devices")
+}
+
+model CareAttempt {
+  key             String   @id
+  count           Int
+  windowStartedAt DateTime
+
+  @@index([windowStartedAt])
+  @@map("care_attempts")
+}
+
+model CareMedication {
+  id        String                  @id @default(uuid())
+  personId  String
+  person    User                    @relation(fields: [personId], references: [id], onDelete: Cascade)
+  createdAt DateTime                @default(now())
+  removedAt DateTime?
+  versions  CareMedicationVersion[]
+  doses     CareDoseRecord[]
+
+  @@index([personId])
+  @@map("care_medications")
+}
+
+model CareMedicationVersion {
+  id             String         @id @default(uuid())
+  medicationId   String
+  medication     CareMedication @relation(fields: [medicationId], references: [id], onDelete: Cascade)
+  name           String
+  instructions   String
+  times          String[]
+  weekdays       Int[]
+  effectiveFrom  DateTime
+  effectiveUntil DateTime?
+
+  @@index([medicationId])
+  @@map("care_medication_versions")
+}
+
+model CareDoseRecord {
+  id              String         @id @default(uuid())
+  medicationId    String
+  medication      CareMedication @relation(fields: [medicationId], references: [id], onDelete: Cascade)
+  scheduledFor    DateTime
+  time            String
+  name            String
+  instructions    String
+  confirmedById   String?
+  confirmedByName String?
+  confirmedAt     DateTime?
+  claimedById     String?
+  claimedByName   String?
+  claimedAt       DateTime?
+  snoozeCount     Int            @default(0)
+  snoozedAt       DateTime?
+
+  @@unique([medicationId, scheduledFor])
+  @@map("care_dose_records")
+}
+
+model CareEvent {
+  id            String    @id @default(uuid())
+  sequence      BigInt    @unique @default(autoincrement())
+  personId      String
+  person        User      @relation(fields: [personId], references: [id], onDelete: Cascade)
+  type          String
+  at            DateTime
+  actorId       String
+  actorName     String
+  actorIsPerson Boolean
+  subject       String
+  scheduledFor  DateTime?
+
+  @@index([personId, sequence])
+  @@map("care_events")
 }

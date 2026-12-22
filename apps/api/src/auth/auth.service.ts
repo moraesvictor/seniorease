@@ -77,7 +77,7 @@ export class AuthService {
     return this.signToken(user.id, user.email);
   }
 
-  private signToken(userId: string, email: string) {
+  private signToken(userId: string, email: string | null) {
     const accessToken = this.jwtService.sign({ sub: userId, email });
     return { accessToken };
   }

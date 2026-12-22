@@ -1,7 +1,7 @@
 "use client";
 
 import { CompleteTaskStep, CreateTask, DeleteTask, ListTasks, nextPendingStep, type Task } from "@seniorease/domain";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useAccessibility } from "@/accessibility/use-accessibility";
 import { HttpTasksRepository } from "./http-tasks-repository";
 
@@ -19,8 +19,14 @@ export function useTasks() {
   const [isLoading, setIsLoading] = useState(true);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [taskPendingDeletion, setTaskPendingDeletion] = useState<Task | null>(null);
+  const [loadError, setLoadError] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [completingTaskId, setCompletingTaskId] = useState<string | null>(null);
+  const isCompleting = useRef(false);
+  const latestLoad = useRef(0);
 
-  useEffect(() => {
+  const load = useCallback(() => {
+    if (isCompleting.current) return;
     const token = window.localStorage.getItem("seniorease:token");
     if (!token) {
       setIsLoading(false);
@@ -28,11 +34,21 @@ export function useTasks() {
     }
     const repo = new HttpTasksRepository(token);
     setRepository(repo);
+    const request = ++latestLoad.current;
     new ListTasks(repo)
       .execute("me")
-      .then(setTasks)
+      .then((loaded) => {
+        if (request !== latestLoad.current) return;
+        setTasks(loaded);
+        setLoadError(false);
+      })
+      .catch(() => {
+        if (request === latestLoad.current) setLoadError(true);
+      })
       .finally(() => setIsLoading(false));
   }, []);
+
+  useEffect(() => load(), [load]);
 
   async function createTask(fields: CreateTaskFields) {
     if (!repository) throw new Error("Sessão não iniciada.");
@@ -43,13 +59,24 @@ export function useTasks() {
   }
 
   async function completeStep(task: Task) {
-    if (!repository) return;
+    if (!repository || isCompleting.current) return;
     const step = nextPendingStep(task);
     if (!step) return;
 
-    const updated = await new CompleteTaskStep(repository).execute("me", task.id, step.id);
-    setTasks((current) => current.map((t) => (t.id === updated.id ? updated : t)));
-    setFeedback(updated.status === "completed" ? `Tarefa "${updated.title}" concluída! Parabéns.` : "Passo concluído!");
+    isCompleting.current = true;
+    latestLoad.current += 1;
+    setCompletingTaskId(task.id);
+    setActionError(null);
+    try {
+      const updated = await new CompleteTaskStep(repository).execute("me", task.id, step.id);
+      setTasks((current) => current.map((t) => (t.id === updated.id ? updated : t)));
+      setFeedback(updated.status === "completed" ? `Tarefa "${updated.title}" concluída! Parabéns.` : "Passo concluído!");
+    } catch {
+      setActionError("Não foi possível concluir a etapa. Tente de novo.");
+    } finally {
+      isCompleting.current = false;
+      setCompletingTaskId(null);
+    }
   }
 
   function requestDelete(task: Task) {
@@ -62,10 +89,16 @@ export function useTasks() {
 
   async function confirmDelete(task: Task) {
     if (!repository) return;
-    await new DeleteTask(repository).execute("me", task.id);
-    setTasks((current) => current.filter((t) => t.id !== task.id));
-    setTaskPendingDeletion(null);
-    setFeedback(`Atividade "${task.title}" excluída.`);
+    setActionError(null);
+    try {
+      await new DeleteTask(repository).execute("me", task.id);
+      setTasks((current) => current.filter((t) => t.id !== task.id));
+      setFeedback(`Atividade "${task.title}" excluída.`);
+    } catch {
+      setActionError("Não foi possível excluir a atividade. Tente de novo.");
+    } finally {
+      setTaskPendingDeletion(null);
+    }
   }
 
   const activeTasks = tasks.filter((t) => t.status !== "completed");
@@ -75,6 +108,10 @@ export function useTasks() {
 
   return {
     isLoading,
+    loadError,
+    reload: load,
+    actionError,
+    completingTaskId,
     activeTasks,
     completedTasks,
     feedback,

@@ -1,15 +1,32 @@
-import { AuthShell } from "@/components/auth-shell";
-import { ButtonLink } from "@/components/ui/ButtonLink";
+"use client";
 
-export default function HomePage() {
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
+import { AuthShell } from "@/components/auth-shell";
+import { hasToken, readAccess } from "@/modules/care/session";
+
+export default function FirstPage() {
+  const router = useRouter();
+  const [networkHref, setNetworkHref] = useState("/login");
+
+  useEffect(() => {
+    if (readAccess() === "device") router.replace("/today");
+    else if (hasToken()) setNetworkHref("/family");
+  }, [router]);
+
   return (
     <AuthShell>
-      <h1>Boas-vindas ao SeniorEase</h1>
-      <div className="se-form">
-        <ButtonLink href="/login">Entrar</ButtonLink>
-        <ButtonLink href="/register" variant="secondary">
-          Criar minha conta
-        </ButtonLink>
+      <h1>No celular de quem está sendo instalado o SeniorEase?</h1>
+      <div className="pe-wide">
+        <Link href={networkHref} className="pe-choice">
+          <strong>Rede de apoio</strong>
+          <span>Vou cadastrar e acompanhar a rotina de alguém.</span>
+        </Link>
+        <Link href="/pair" className="pe-choice">
+          <strong>Idoso</strong>
+          <span>Este celular vai mostrar o que tomar e fazer.</span>
+        </Link>
       </div>
     </AuthShell>
   );

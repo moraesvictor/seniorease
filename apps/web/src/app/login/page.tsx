@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { useAccessibility } from "@/accessibility/use-accessibility";
 import { AuthShell } from "@/components/auth-shell";
+import { GoogleSignIn } from "@/components/google-sign-in";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { apiFetch } from "@/lib/api-client";
@@ -57,6 +58,7 @@ export default function LoginPage() {
           {isSubmitting ? "Entrando..." : "Entrar"}
         </Button>
       </form>
+      <GoogleSignIn />
       <p className="se-auth-switch">
         Ainda não tem uma conta? <Link href="/register">Criar minha conta</Link>
       </p>

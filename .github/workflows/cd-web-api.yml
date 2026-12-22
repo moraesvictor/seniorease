@@ -71,6 +71,7 @@ jobs:
           push: true
           build-args: |
             NEXT_PUBLIC_API_URL=${{ vars.NEXT_PUBLIC_API_URL || 'https://seniorease-api.onrender.com' }}
+            NEXT_PUBLIC_GOOGLE_CLIENT_ID=${{ vars.GOOGLE_CLIENT_ID }}
           tags: |
             ${{ env.REGISTRY }}/${{ github.repository_owner }}/seniorease-web:latest
             ${{ env.REGISTRY }}/${{ github.repository_owner }}/seniorease-web:sha-${{ github.sha }}

@@ -5,6 +5,7 @@ import { PassportModule } from "@nestjs/passport";
 import { PrismaModule } from "../prisma/prisma.module";
 import { AuthController } from "./auth.controller";
 import { AuthService } from "./auth.service";
+import { GoogleIdentityService } from "./google-identity.service";
 import { JwtStrategy } from "./jwt.strategy";
 
 @Module({
@@ -21,6 +22,6 @@ import { JwtStrategy } from "./jwt.strategy";
     }),
   ],
   controllers: [AuthController],
-  providers: [AuthService, JwtStrategy],
+  providers: [AuthService, GoogleIdentityService, JwtStrategy],
 })
 export class AuthModule {}

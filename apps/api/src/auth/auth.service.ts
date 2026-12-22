@@ -5,12 +5,14 @@ import * as bcrypt from "bcryptjs";
 import { PrismaService } from "../prisma/prisma.service";
 import type { LoginDto } from "./dto/login.dto";
 import type { RegisterDto } from "./dto/register.dto";
+import { GoogleIdentityService } from "./google-identity.service";
 
 @Injectable()
 export class AuthService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly jwtService: JwtService,
+    private readonly googleIdentity: GoogleIdentityService,
   ) {}
 
   async register(dto: RegisterDto) {
@@ -36,7 +38,7 @@ export class AuthService {
 
   async login(dto: LoginDto) {
     const user = await this.prisma.user.findUnique({ where: { email: dto.email } });
-    if (!user) {
+    if (!user?.passwordHash) {
       throw new UnauthorizedException("Email ou senha incorretos.");
     }
 
@@ -44,6 +46,33 @@ export class AuthService {
     if (!passwordMatches) {
       throw new UnauthorizedException("Email ou senha incorretos.");
     }
+
+    return this.signToken(user.id, user.email);
+  }
+
+  async loginWithGoogle(code: string) {
+    const identity = await this.googleIdentity.identify(code);
+    const linked = await this.prisma.user.findUnique({ where: { googleSub: identity.sub } });
+    if (linked) {
+      return this.signToken(linked.id, linked.email);
+    }
+
+    const sameEmail = await this.prisma.user.findFirst({
+      where: { email: { equals: identity.email, mode: "insensitive" } },
+    });
+    if (sameEmail) {
+      throw new ConflictException("Você já tem uma conta com este email. Entre com sua senha.");
+    }
+
+    const user = await this.prisma.user.create({
+      data: {
+        name: identity.name,
+        email: identity.email,
+        googleSub: identity.sub,
+        accessibilitySettings: { create: DEFAULT_ACCESSIBILITY_SETTINGS },
+        reminderPreferences: { create: DEFAULT_REMINDER_PREFERENCES },
+      },
+    });
 
     return this.signToken(user.id, user.email);
   }

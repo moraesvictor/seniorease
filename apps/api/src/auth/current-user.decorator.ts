@@ -1,8 +1,9 @@
 import { createParamDecorator, type ExecutionContext } from "@nestjs/common";
 
-interface RequestUser {
+export interface RequestUser {
   userId: string;
-  email: string;
+  email: string | null;
+  access: "account" | "device";
 }
 
 export const CurrentUser = createParamDecorator((_data: unknown, ctx: ExecutionContext): RequestUser => {

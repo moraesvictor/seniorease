@@ -1,6 +1,7 @@
 import { Body, Controller, Get, Patch, UseGuards } from "@nestjs/common";
 import { GetUserProfile, UpdateAccessibilitySettings, UpdateReminderPreferences } from "@seniorease/domain";
 import { CurrentUser } from "../auth/current-user.decorator";
+import { DeviceAllowed } from "../auth/device-allowed.decorator";
 import { JwtAuthGuard } from "../auth/jwt-auth.guard";
 import { UpdateAccessibilitySettingsDto } from "./dto/update-accessibility-settings.dto";
 import { UpdateReminderPreferencesDto } from "./dto/update-reminder-preferences.dto";
@@ -24,11 +25,13 @@ export class ProfileController {
   }
 
   @Get()
+  @DeviceAllowed()
   getProfile(@CurrentUser() user: { userId: string }) {
     return this.getUserProfile.execute(user.userId);
   }
 
   @Patch("settings")
+  @DeviceAllowed()
   updateSettings(@CurrentUser() user: { userId: string }, @Body() dto: UpdateAccessibilitySettingsDto) {
     return this.updateAccessibilitySettings.execute(user.userId, dto);
   }

@@ -1,0 +1,24 @@
+{
+  "name": "@seniorease/e2e",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "e2e": "node src/run.mjs",
+    "lint": "eslint . --ext .ts,.mjs,.cjs",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
+    "@playwright/test": "1.66.1",
+    "@seniorease/config": "workspace:*",
+    "@seniorease/domain": "workspace:*",
+    "@types/node": "^22.1.0",
+    "@types/pg": "^8.11.10",
+    "@types/pngjs": "^6.0.5",
+    "eslint": "^8.57.0",
+    "jsqr": "1.4.0",
+    "pg": "^8.13.1",
+    "pngjs": "^7.0.0",
+    "typescript": "^5.5.4"
+  }
+}

@@ -4,11 +4,12 @@
 
 > **Nota (dezembro de 2026):** este é o texto da entrega do curso, mantido como foi escrito. O que mudou ou difere do código:
 >
-> - Os endereços da seção Deploy não estão no ar. Para ver o projeto, rode localmente.
+> - O projeto mudou de foco: hoje a família organiza os remédios e o celular do idoso só mostra e confirma. O [README em inglês](README.md) descreve a versão atual.
+> - O site está em https://seniorease-web.onrender.com. O primeiro acesso pode demorar cerca de 1 minuto.
 > - Na seção Começando, copie antes os arquivos `.env.example` (passo 3 do [`docs/SETUP.md`](docs/SETUP.md)).
 > - O pacote `packages/domain` é usado também pela API, não só por Web e Mobile.
 > - O banco de produção agora fica fora do Render, e as migrações rodam sempre que a API inicia.
-> - As preferências de lembretes são salvas, mas nenhum lembrete é enviado.
+> - A opção de lembretes saiu da tela, porque nenhum lembrete é enviado ainda.
 >
 > Licença: [MIT](LICENSE).
 

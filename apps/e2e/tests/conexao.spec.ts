@@ -64,7 +64,7 @@ test("servidor com erro não confirma e deixa tentar de novo", async ({ world })
   expect((await ana.day(lucia)).doses[0]?.status).toBe("now");
 });
 
-test("resposta perdida depois de salvar aparece certa na próxima atualização", async ({ world }) => {
+test("resposta perdida depois de salvar aparece como confirmada", async ({ world }) => {
   const { ana, lucia } = await world.family();
   await lucia.medication();
   const page = await world.open(await lucia.phone());
@@ -73,23 +73,63 @@ test("resposta perdida depois de salvar aparece certa na próxima atualização"
     await route.abort();
   });
   await button(page, "Já tomei").click();
-  await expect(alert(page)).toContainText("Confira a internet");
-  await world.travel(MINUTE);
-  await expect(region(page, "Já confirmados")).toContainText("Você confirmou às 10h05.");
+  await expect(region(page, "Tudo certo!")).toContainText("Você confirmou às 10h05.");
+  await expect(alert(page)).toHaveCount(0);
   const { events } = await ana.history(lucia);
   expect(events.filter(({ type }) => type === "dose_confirmed")).toHaveLength(1);
 });
 
-test("depois de dois minutos sem resposta, a pessoa pode tocar de novo", async ({ world }) => {
-  const { lucia } = await world.family();
+test("sem resposta por 20 segundos, a tela confere o dia, avisa e devolve o botão", async ({ world }) => {
+  const { ana, lucia } = await world.family();
   await lucia.medication();
   const page = await world.open(await lucia.phone());
   await page.route(CONFIRM, () => undefined);
   await button(page, "Já tomei").click();
   await expect(button(page, "Salvando...")).toBeDisabled();
-  await world.travel(2 * MINUTE);
-  test.fail();
-  await expect(button(page, "Já tomei")).toBeEnabled({ timeout: 1_000 });
+  const checked = page.waitForResponse((response) => response.url().endsWith("/day") && response.ok());
+  await world.travel(21_000);
+  await checked;
+  await expect(alert(page)).toContainText("Confira a internet");
+  await expect(button(page, "Já tomei")).toBeEnabled();
+  expect((await ana.day(lucia)).doses[0]?.status).toBe("now");
+  await page.unroute(CONFIRM);
+  await button(page, "Já tomei").click();
+  await expect(page.getByRole("heading", { name: "Tudo certo!" })).toBeVisible();
+});
+
+test("desfazer e pedir mais tempo sem resposta também devolvem a tela", async ({ world }) => {
+  const { ana, lucia } = await world.family();
+  await lucia.medication();
+  const page = await world.open(await lucia.phone());
+  await page.route("**/doses/snooze", () => undefined);
+  await button(page, "Lembrar daqui a pouco").click();
+  await expect(button(page, "Já tomei")).toBeDisabled();
+  await world.travel(21_000);
+  await expect(alert(page)).toContainText("Confira a internet");
+  await button(page, "Já tomei").click();
+  await page.route("**/doses/undo", async (route) => {
+    await route.fetch();
+  });
+  await button(page, "Desfazer").click();
+  await expect.poll(async () => (await ana.day(lucia)).doses[0]?.status).toBe("now");
+  await world.travel(21_000);
+  await expect(button(page, "Já tomei")).toBeEnabled();
+  await expect(alert(page)).toHaveCount(0);
+});
+
+test("uma atualização sem resposta não impede as próximas", async ({ world }) => {
+  const { lucia } = await world.family();
+  await lucia.medication({ times: ["10:00", "10:06"] });
+  const page = await world.open(await lucia.phone());
+  await settled(page);
+  await page.route("**/day", () => undefined);
+  await world.travel(MINUTE);
+  await world.travel(21_000);
+  await expect(page.getByText(/pode estar atrasada/)).toBeVisible();
+  await page.unroute("**/day");
+  await world.travel(MINUTE);
+  await expect(page.getByText(/pode estar atrasada/)).toHaveCount(0);
+  await expect(region(page, "Falta confirmar também")).toContainText("10h06");
 });
 
 test("abrir o celular sem internet mostra como tentar de novo", async ({ world }) => {

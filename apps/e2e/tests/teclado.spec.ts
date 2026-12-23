@@ -18,6 +18,8 @@ test("o caminho principal funciona só com o teclado", async ({ world }) => {
   await type("Nome da pessoa", "Lúcia");
   await type(/^Você é o quê dela/, "Filha");
   await keyboard.press("Tab");
+  await expect(page.getByLabel("Horário do lugar onde a pessoa mora")).toBeFocused();
+  await keyboard.press("Tab");
   await keyboard.press("Space");
   await press("Cadastrar e conectar o celular");
   await expect(page.getByRole("heading", { name: "Cadastro de Lúcia pronto" })).toBeFocused();

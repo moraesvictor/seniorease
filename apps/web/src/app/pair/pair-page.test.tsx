@@ -59,7 +59,7 @@ describe("PairPage", () => {
     renderPage();
     submit("ABCD2345");
     fireEvent.click(await screen.findByRole("button", { name: "Não é" }));
-    expect(screen.getByRole("alert")).toHaveTextContent("Este celular não foi conectado.");
+    expect(screen.getByRole("alert")).toHaveTextContent("Este celular não foi conectado. O mesmo código ainda serve");
     expect(token()).toBeNull();
     expect(calls.map((call) => call.route)).toEqual([PREVIEW]);
   });

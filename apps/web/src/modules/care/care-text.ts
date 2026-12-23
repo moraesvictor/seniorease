@@ -25,6 +25,12 @@ export function formatTime(time: string) {
   return `${Number(hours)}h${minutes === "00" ? "" : minutes}`;
 }
 
+const isSingular = (time: string) => Number(time.split(":")[0]) < 2;
+
+export const atTime = (time: string) => `${isSingular(time) ? "à" : "às"} ${formatTime(time)}`;
+
+export const ofTime = (time: string) => `${isSingular(time) ? "da" : "das"} ${formatTime(time)}`;
+
 export function formatInstant(instant: string, timeZone: string) {
   return formatTime(
     new Date(instant).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone }),

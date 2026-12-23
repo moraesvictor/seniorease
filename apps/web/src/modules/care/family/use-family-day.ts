@@ -3,8 +3,9 @@
 import type { CareDay, Dose } from "@seniorease/domain";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { careClient } from "../care-client";
+import { checkDay, isDone, isSameDose } from "../dose-outcome";
 import { useCaredPerson } from "./family-context";
-import { describeActor, formatTime, isRecent, previousDate } from "./format";
+import { describeActor, isRecent, previousDate, spokenTime } from "./format";
 import { focusMainHeading } from "./ui";
 
 const REFRESH_INTERVAL = 60_000;
@@ -14,6 +15,7 @@ export type DoseAction = "confirm" | "undo" | "claim";
 export interface DayDose {
   dose: Dose;
   day: CareDay;
+  isYesterday: boolean;
 }
 
 interface FamilyDays {
@@ -32,8 +34,8 @@ export function doseKey(dose: Dose) {
   return `${dose.medicationId}|${dose.scheduledFor}`;
 }
 
-function withDoses(day: CareDay): DayDose[] {
-  return [...day.doses].sort((a, b) => a.time.localeCompare(b.time)).map((dose) => ({ dose, day }));
+export function withDoses(day: CareDay, isYesterday = false): DayDose[] {
+  return [...day.doses].sort((a, b) => a.time.localeCompare(b.time)).map((dose) => ({ dose, day, isYesterday }));
 }
 
 export function useFamilyDay() {
@@ -74,7 +76,24 @@ export function useFamilyDay() {
     };
   }, [refresh]);
 
-  async function act(action: DoseAction, { dose, day }: DayDose) {
+  function show(updated: CareDay) {
+    setDays(
+      (current) =>
+        current && {
+          ...current,
+          today: updated.date === current.today.date ? updated : current.today,
+          yesterday: updated.date === current.yesterday.date ? updated : current.yesterday,
+        },
+    );
+  }
+
+  function finish(action: DoseAction, item: DayDose, updated: CareDay) {
+    notify(describeResult(action, item, updated.doses.find((candidate) => isSameDose(candidate, item.dose))));
+    focusMainHeading({ preventScroll: true });
+  }
+
+  async function act(action: DoseAction, item: DayDose) {
+    const { dose, day } = item;
     if (isActing.current) return;
     isActing.current = true;
     revision.current += 1;
@@ -85,38 +104,35 @@ export function useFamilyDay() {
         medicationId: dose.medicationId,
         scheduledFor: dose.scheduledFor,
       });
-      setDays(
-        (current) =>
-          current && {
-            ...current,
-            today: updated.date === current.today.date ? updated : current.today,
-            yesterday: updated.date === current.yesterday.date ? updated : current.yesterday,
-          },
-      );
-      const result = updated.doses.find((candidate) => doseKey(candidate) === doseKey(dose));
-      notify(describeResult(action, dose, result, day));
-      focusMainHeading({ preventScroll: true });
+      show(updated);
+      finish(action, item, updated);
     } catch (cause) {
-      setActionError(explain(cause));
+      const updated = await checkDay(personId, day.date);
+      if (updated) show(updated);
+      if (updated && isDone(action, dose, updated.doses.find((candidate) => isSameDose(candidate, dose)))) {
+        finish(action, item, updated);
+      } else {
+        setActionError(explain(cause));
+      }
     } finally {
       isActing.current = false;
       setPendingKey(null);
     }
   }
 
-  function describeResult(action: DoseAction, dose: Dose, result: Dose | undefined, day: CareDay) {
-    const label = `${dose.name}, ${formatTime(dose.time)}`;
+  function describeResult(action: DoseAction, { dose, day, isYesterday }: DayDose, result: Dose | undefined) {
+    const label = `${dose.name}, ${spokenTime(dose, isYesterday)}`;
     if (action === "undo") return `Confirmação desfeita: ${label}.`;
     const actor = action === "confirm" ? result?.confirmedBy : result?.claimedBy;
     if (actor && actor.userId !== myUserId) {
-      const who = describeActor(actor, myUserId, day.date, day.timeZone);
+      const who = describeActor(actor, myUserId, day.date, dose.timeZone);
       return action === "confirm" ? `Já estava confirmado por ${who}.` : `Outra pessoa já vai ver isso: ${who}.`;
     }
     return action === "confirm" ? `Confirmado: ${label}.` : `Você vai ver isso: ${label}.`;
   }
 
   const today = days ? withDoses(days.today) : [];
-  const yesterday = days ? withDoses(days.yesterday) : [];
+  const yesterday = days ? withDoses(days.yesterday, true) : [];
   const attention = [...yesterday.filter(({ dose }) => isRecent(dose.scheduledFor)), ...today]
     .filter(({ dose }) => dose.status === "unconfirmed" || (dose.status === "now" && dose.snooze))
     .sort((a, b) => Number(Boolean(b.dose.snooze)) - Number(Boolean(a.dose.snooze)));

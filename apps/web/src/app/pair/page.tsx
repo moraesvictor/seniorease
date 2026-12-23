@@ -97,7 +97,7 @@ export default function PairPage() {
   function handleWrongPerson() {
     setFound(null);
     setCode("");
-    setError("Este celular não foi conectado. Crie um novo código para a pessoa certa no celular da rede de apoio.");
+    setError("Este celular não foi conectado. O mesmo código ainda serve: use no celular da pessoa certa antes de ele vencer.");
   }
 
   if (found) {

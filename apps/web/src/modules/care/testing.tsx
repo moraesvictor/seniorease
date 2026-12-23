@@ -45,6 +45,7 @@ export function makeDose(partial: Partial<Dose> = {}): Dose {
     name: "Remédio da pressão",
     instructions: "1 comprimido, com água",
     time: "08:00",
+    timeZone: "America/Sao_Paulo",
     status: "now",
     confirmedBy: null,
     claimedBy: null,
@@ -53,8 +54,8 @@ export function makeDose(partial: Partial<Dose> = {}): Dose {
   };
 }
 
-export function makeDay(doses: Dose[]): CareDay {
-  return { personId: "lucia", date: "2026-12-22", timeZone: "America/Sao_Paulo", doses };
+export function makeDay(doses: Dose[], fromYesterday: Dose[] = []): CareDay {
+  return { personId: "lucia", date: "2026-12-22", timeZone: "America/Sao_Paulo", doses, fromYesterday };
 }
 
 export function renderWithCare(page: ReactElement, partial: Partial<CareContextValue> = {}) {
@@ -81,7 +82,7 @@ export function mockApi(routes: Record<string, unknown>) {
     vi.fn(async (url: string, init?: RequestInit) => {
       const route = `${init?.method ?? "GET"} ${new URL(url).pathname}`;
       calls.push({ route, body: init?.body ? JSON.parse(String(init.body)) : undefined });
-      const answer = routes[route];
+      const answer = typeof routes[route] === "function" ? await routes[route](init) : routes[route];
       if (answer instanceof Response) return answer.clone();
       if (answer === undefined) return new Response(JSON.stringify({ message: "Não encontrado." }), { status: 404 });
       return new Response(JSON.stringify(answer));

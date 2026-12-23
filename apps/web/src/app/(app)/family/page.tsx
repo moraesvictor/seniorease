@@ -3,10 +3,10 @@
 import { Button } from "@/components/ui/Button";
 import { ButtonLink } from "@/components/ui/ButtonLink";
 import { Card } from "@/components/ui/Card";
-import { CheckCircleIcon } from "@/components/ui/icons";
 import { PageContainer } from "@/components/ui/PageContainer";
+import { DoseStatus } from "@/modules/care/family/dose-status";
 import { useCaredPerson, useFamily } from "@/modules/care/family/family-context";
-import { describeActor, formatInstant, formatTime } from "@/modules/care/family/format";
+import { describeActor, formatInstant, formatTime, spokenTime } from "@/modules/care/family/format";
 import { AttentionIcon, ClockIcon, ErrorNote, LoadError, PageTitle } from "@/modules/care/family/ui";
 import { doseKey, useFamilyDay, type DayDose, type DoseAction } from "@/modules/care/family/use-family-day";
 
@@ -44,7 +44,7 @@ function DoseButton({ action, label, item, isPending, onAct }: Omit<DoseItemProp
   return (
     <Button
       variant={action === "confirm" ? "primary" : "secondary"}
-      aria-label={`${label}: ${item.dose.name}, ${formatTime(item.dose.time)}`}
+      aria-label={`${label}: ${item.dose.name}, ${spokenTime(item.dose, item.isYesterday)}`}
       aria-disabled={isPending}
       onClick={() => onAct(action, item)}
     >
@@ -55,24 +55,24 @@ function DoseButton({ action, label, item, isPending, onAct }: Omit<DoseItemProp
 
 function ClaimNote({ item: { dose, day }, myUserId }: Pick<DoseItemProps, "item" | "myUserId">) {
   if (!dose.claimedBy || dose.confirmedBy) return null;
-  return <p>Quem vai ver isso: {describeActor(dose.claimedBy, myUserId, day.date, day.timeZone)}</p>;
+  return <p>Quem vai ver isso: {describeActor(dose.claimedBy, myUserId, day.date, dose.timeZone)}</p>;
 }
 
-function SnoozeNote({ item: { dose, day } }: Pick<DoseItemProps, "item">) {
+function SnoozeNote({ item: { dose } }: Pick<DoseItemProps, "item">) {
   if (!dose.snooze || dose.confirmedBy) return null;
   return (
     <p className="fam-snooze">
       <ClockIcon />
       <span>
-        Pediu para lembrar daqui a pouco às {formatInstant(dose.snooze.lastAt, day.timeZone)}
+        Pediu para lembrar daqui a pouco às {formatInstant(dose.snooze.lastAt, dose.timeZone)}
         {dose.snooze.count > 1 && `. Pediu ${dose.snooze.count} vezes`}
       </span>
     </p>
   );
 }
 
-function AttentionItem({ isYesterday, ...props }: DoseItemProps & { isYesterday: boolean }) {
-  const { dose } = props.item;
+function AttentionItem(props: DoseItemProps) {
+  const { dose, isYesterday } = props.item;
   return (
     <li className="fam-attention">
       <h3 className="fam-attention-title">
@@ -91,28 +91,6 @@ function AttentionItem({ isYesterday, ...props }: DoseItemProps & { isYesterday:
       </div>
     </li>
   );
-}
-
-function DoseStatus({ item: { dose, day }, myUserId }: Pick<DoseItemProps, "item" | "myUserId">) {
-  if (dose.status === "confirmed") {
-    return (
-      <p className="fam-status fam-status-confirmed">
-        <CheckCircleIcon />
-        <span>
-          Confirmado{dose.confirmedBy && ` por ${describeActor(dose.confirmedBy, myUserId, day.date, day.timeZone)}`}
-        </span>
-      </p>
-    );
-  }
-  if (dose.status === "unconfirmed") {
-    return (
-      <p className="fam-status fam-status-unconfirmed">
-        <AttentionIcon />
-        <span>Não confirmado</span>
-      </p>
-    );
-  }
-  return <p className="fam-status">{dose.status === "now" ? "Está na hora" : "Mais tarde"}</p>;
 }
 
 function DoseList({ items, inAttention, ...props }: Omit<DoseItemProps, "item" | "isPending"> & {
@@ -178,7 +156,6 @@ function PersonDay() {
                     key={doseKey(item.dose)}
                     {...shared}
                     item={item}
-                    isYesterday={item.day.date !== days.today.date}
                     isPending={pendingKey === doseKey(item.dose)}
                   />
                 ))}
@@ -205,6 +182,11 @@ function PersonDay() {
               <DoseList {...shared} items={yesterday} inAttention={attention} pendingKey={pendingKey} canUndoAll={canEdit} />
             )}
             {yesterday.length === 0 && <p>Nenhum remédio ontem.</p>}
+            <div className="se-actions">
+              <ButtonLink href="/family/days" variant="secondary">
+                Ver dias anteriores
+              </ButtonLink>
+            </div>
           </section>
 
           <div className="se-stack">

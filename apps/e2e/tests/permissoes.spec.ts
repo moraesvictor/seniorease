@@ -24,6 +24,7 @@ const changes = ({ path, id }: Person, ids: Ids): Call[] => [
   ["PATCH", `${path}/network`, { memberIds: [ids.memberId] }],
   ["PATCH", `${path}/members/${ids.memberId}`, { role: "supporter" }],
   ["DELETE", `${path}/members/${ids.memberId}`],
+  ["PATCH", `${path}/time-zone`, { timeZone: "America/Manaus" }],
   ["POST", `${path}/devices/pairing`],
   ["GET", `${path}/devices`],
   ["DELETE", `${path}/devices/${ids.deviceId}`],
@@ -184,6 +185,7 @@ test("a tela de quem é apoio não oferece o que ela não pode fazer", async ({ 
     ["/family/medications", /^(Adicionar remédio|Mudar|Remover)/],
     ["/family/activities", /^(Criar atividade|Excluir)/],
     ["/family/network", /^(Criar código|Mudar|Remover|Subir|Descer)/],
+    ["/family/time-zone", /^Mudar horário/],
     ["/family/device", /^(Criar código|Remover)/],
   ] as const) {
     await page.goto(path);

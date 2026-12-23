@@ -20,6 +20,8 @@ import JoinPage from "@/app/(app)/family/join/page";
 import MedicationsPage from "@/app/(app)/family/medications/page";
 import NetworkPage from "@/app/(app)/family/network/page";
 import NewPersonPage from "@/app/(app)/family/new-person/page";
+import DaysPage from "@/app/(app)/family/days/page";
+import TimeZonePage from "@/app/(app)/family/time-zone/page";
 import FamilyPage from "@/app/(app)/family/page";
 import { ApiError } from "@/lib/api-client";
 import { careClient } from "../care-client";
@@ -38,6 +40,7 @@ vi.mock("../care-client", () => ({
   careClient: {
     overview: vi.fn(),
     createPerson: vi.fn(),
+    changeTimeZone: vi.fn(),
     deletePerson: vi.fn(),
     createPairingCode: vi.fn(),
     devices: vi.fn(),
@@ -66,8 +69,8 @@ vi.mock("../care-client", () => ({
 
 const client = vi.mocked(careClient);
 
-const lucia = { personId: "lucia", name: "Lúcia", relationship: "filha", role: "responsible" as const };
-const jorge = { personId: "jorge", name: "Jorge", relationship: "sobrinha", role: "supporter" as const };
+const lucia = { personId: "lucia", name: "Lúcia", relationship: "filha", role: "responsible" as const, timeZone: "America/Sao_Paulo" };
+const jorge = { personId: "jorge", name: "Jorge", relationship: "sobrinha", role: "supporter" as const, timeZone: "America/Sao_Paulo" };
 const overview: CareOverview = {
   personId: "ana",
   name: "Ana",
@@ -84,6 +87,7 @@ const dose = (changes: Partial<Dose> = {}): Dose => ({
   name: "Remédio da pressão",
   instructions: "1 comprimido",
   time: "08:00",
+  timeZone: "America/Sao_Paulo",
   status: "unconfirmed",
   confirmedBy: null,
   claimedBy: null,
@@ -102,7 +106,9 @@ const event = (id: string, changes: Partial<CareEvent> = {}): CareEvent => ({
   actorName: "Ana",
   actorIsPerson: false,
   subject: "Remédio da pressão",
+  timeZone: "America/Sao_Paulo",
   scheduledFor: "2026-12-22T11:00:00.000Z",
+  doseTimeZone: "America/Sao_Paulo",
   ...changes,
 });
 
@@ -170,7 +176,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   window.localStorage.setItem("seniorease:token", "token");
   client.overview.mockResolvedValue(overview);
-  client.day.mockImplementation(async (_personId, date) => day(date ?? "2026-12-22", date ? [] : [dose()]));
+  client.day.mockImplementation(async (_personId, date) => day(date ?? "2026-12-22", date === "2026-12-21" ? [] : [dose()]));
   client.medications.mockResolvedValue([pressao]);
   client.network.mockResolvedValue([ana, paulo]);
   client.tasks.mockResolvedValue([]);
@@ -289,6 +295,27 @@ describe("Hoje da família", () => {
     visibility.mockRestore();
   });
 
+  it("mostra como confirmada a dose que chegou ao servidor sem resposta", async () => {
+    requests.confirm.mockRejectedValue(new TypeError("fetch"));
+    renderPage(<FamilyPage />);
+    await unconfirmed();
+    client.day.mockImplementation(async (_personId, date) =>
+      day(date ?? "2026-12-22", [dose({ status: "confirmed", confirmedBy: byAna })]),
+    );
+    click(/^Já tomou/);
+    expect(await screen.findByText("Confirmado: Remédio da pressão, 8h.")).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("diz de ontem no nome dos botões de ontem", async () => {
+    client.day.mockImplementation(async (_personId, date) =>
+      day(date ?? "2026-12-22", [dose(date ? { scheduledFor: "2026-12-21T11:00:00.000Z" } : {})]),
+    );
+    renderPage(<FamilyPage />);
+    expect(await screen.findByRole("button", { name: "Já tomou: Remédio da pressão, 8h" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Já tomou: Remédio da pressão, 8h de ontem" })).toBeInTheDocument();
+  });
+
   it("não deixa uma atualização antiga apagar uma confirmação nova", async () => {
     renderPage(<FamilyPage />);
     await unconfirmed();
@@ -340,6 +367,64 @@ describe("Hoje da família", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("O SeniorEase está com um problema agora");
     click("Tentar de novo");
     expect(await screen.findByRole("heading", { level: 1, name: "Lúcia" })).toBeInTheDocument();
+  });
+});
+
+describe("Dias anteriores", () => {
+  it("anda pelos dias, mostra o que não foi confirmado e para em hoje", async () => {
+    client.day.mockImplementation(async (_personId, date) => day(date ?? "2026-12-22", date === "2026-12-20" ? [dose()] : []));
+    renderPage(<DaysPage />, "/family/days");
+    expect(await screen.findByRole("heading", { name: "Ontem, 21 de dezembro" })).toBeInTheDocument();
+    expect(await screen.findByText("Nenhum remédio neste dia.")).toBeInTheDocument();
+    click("Dia anterior");
+    expect(screen.getByRole("heading", { name: "Domingo, 20 de dezembro" })).toBeInTheDocument();
+    expect(await screen.findByText("Não confirmado")).toBeInTheDocument();
+    expect(screen.queryByText(/não tomou/i)).not.toBeInTheDocument();
+    click("Dia seguinte");
+    click("Dia seguinte");
+    expect(screen.getByRole("heading", { name: "Hoje, 22 de dezembro" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Dia seguinte" })).not.toBeInTheDocument();
+  });
+
+  it("não mistura a resposta atrasada de um dia com outro", async () => {
+    let answer: (value: CareDay) => void = () => undefined;
+    client.day.mockImplementation((_personId, date) =>
+      date === "2026-12-20" ? new Promise((resolve) => (answer = resolve)) : Promise.resolve(day(date ?? "2026-12-22", [])),
+    );
+    renderPage(<DaysPage />, "/family/days");
+    await screen.findByText("Nenhum remédio neste dia.");
+    click("Dia anterior");
+    await act(async () => undefined);
+    click("Dia anterior");
+    expect(await screen.findByText("Nenhum remédio neste dia.")).toBeInTheDocument();
+    await act(async () => answer(day("2026-12-20", [dose()])));
+    expect(screen.queryByText("Remédio da pressão")).not.toBeInTheDocument();
+  });
+});
+
+describe("Fuso da pessoa", () => {
+  it("muda o horário do lugar e volta para os remédios", async () => {
+    client.changeTimeZone.mockResolvedValue({ ...overview, caringFor: [{ ...lucia, timeZone: "America/Manaus" }] });
+    renderPage(<TimeZonePage />, "/family/time-zone");
+    const field = await screen.findByLabelText("Horário do lugar onde Lúcia mora");
+    expect(within(field).getAllByRole("group").map((group) => group.getAttribute("label"))).toEqual([
+      "Brasil",
+      "Outros lugares",
+    ]);
+    click("Mudar horário");
+    expect(screen.getByRole("alert")).toHaveTextContent("Escolha um horário diferente");
+    type("Horário do lugar onde Lúcia mora", "America/Manaus");
+    expect(screen.getByText(/^Horário de Manaus\. Hora de lá agora:/)).toBeInTheDocument();
+    click("Mudar horário");
+    await waitFor(() => expect(navigation.push).toHaveBeenCalledWith("/family/medications"));
+    expect(client.changeTimeZone).toHaveBeenCalledWith("lucia", "America/Manaus");
+  });
+
+  it("apoio vê o horário, mas não muda", async () => {
+    window.localStorage.setItem("seniorease:family-person", "jorge");
+    renderPage(<TimeZonePage />, "/family/time-zone");
+    expect(await screen.findByText("Só quem é responsável pode mudar o horário.")).toBeInTheDocument();
+    expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
   });
 });
 
@@ -544,9 +629,10 @@ describe("Cadastro da pessoa e do celular", () => {
     expect(client.createPerson).not.toHaveBeenCalled();
 
     fireEvent.click(screen.getByRole("checkbox"));
+    type("Horário do lugar onde a pessoa mora", "America/Manaus");
     click("Cadastrar e conectar o celular");
     await act(() => vi.advanceTimersByTimeAsync(0));
-    expect(client.createPerson).toHaveBeenCalledWith({ name: "Lúcia", relationship: "filha", consentConfirmed: true });
+    expect(client.createPerson).toHaveBeenCalledWith({ name: "Lúcia", relationship: "filha", consentConfirmed: true, timeZone: "America/Manaus" });
     expect(screen.getByText("K7MP")).toBeInTheDocument();
     expect(screen.getByRole("img", { name: "QR code que leva ao código K7MP4XQ9" })).toBeInTheDocument();
     expect(screen.getByText(/Vale por 15 minutos/)).toBeInTheDocument();
@@ -742,6 +828,31 @@ describe("Histórico da família", () => {
     ]);
     click("Remédios");
     expect(screen.getAllByRole("listitem")).toHaveLength(3);
+  });
+
+  it("mostra a dose que ficou sem confirmação e guarda a hora de cada fuso", async () => {
+    const missed = event("pressao@2026-12-20T11:00:00.000Z", {
+      type: "dose_unconfirmed",
+      at: "2026-12-20T11:00:00.000Z",
+      scheduledFor: "2026-12-20T11:00:00.000Z",
+      actorName: "",
+    });
+    const changed = event("e6", {
+      type: "time_zone_changed",
+      subject: "Horário de Manaus",
+      timeZone: "America/Manaus",
+      scheduledFor: null,
+    });
+    client.history.mockResolvedValue({ events: [changed, event("e1"), missed], nextCursor: null });
+    renderPage(<HistoryPage />, "/family/history");
+    expect(await screen.findByText("Remédio da pressão (8h): não confirmado")).toBeInTheDocument();
+    expect(screen.getAllByRole("listitem").map((item) => item.textContent)).toEqual([
+      "7h20Ana mudou o horário de Lúcia para: Horário de Manaus",
+      "8h20Ana confirmou Remédio da pressão (8h) no lugar de Lúcia",
+      "8hRemédio da pressão (8h): não confirmado",
+    ]);
+    click("Mudanças");
+    expect(screen.queryByText(/não confirmado/)).not.toBeInTheDocument();
   });
 
   it("carrega mais sem repetir e leva o foco ao primeiro novo", async () => {

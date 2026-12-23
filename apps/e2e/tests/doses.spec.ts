@@ -136,26 +136,61 @@ test("toque duplo em Já tomei confirma uma vez e não desfaz", async ({ world }
   const { ana, lucia } = await world.family();
   await lucia.medication({ times: ["09:30", "10:00"] });
   const page = await world.open(await lucia.phone());
-  const { x, y, width, height } = (await button(page, "Já tomei").boundingBox())!;
+  const { x, y, width, height } = (await button(page, "Já tomei o das 9h30").boundingBox())!;
   await page.mouse.dblclick(x + width / 2, y + height / 2);
   await expect(page.getByRole("heading", { name: "Tudo certo!" })).toBeVisible();
   await page.mouse.click(x + width / 2, y + height / 2);
-  expect((await ana.day(lucia)).doses.map(({ status }) => status)).toEqual(["unconfirmed", "confirmed"]);
+  expect((await ana.day(lucia)).doses.map(({ status }) => status)).toEqual(["confirmed", "now"]);
 });
 
-test("com vários remédios na hora, cada um é confirmado por vez", async ({ world }) => {
+test("cada dose atrasada tem o próprio botão e a mais antiga vem primeiro", async ({ world }) => {
+  const { ana, lucia } = await world.family();
+  await lucia.medication({ times: ["08:00", "10:00"] });
+  const page = await world.open(await lucia.phone());
+  await expect(region(page, "Losartana")).toContainText("Era às 8h. Não confirmado.");
+  await expect(region(page, "Losartana").getByRole("button", { name: "Já tomei o das 8h" })).toBeEnabled();
+  await expect(button(page, /^Já tomei/)).toHaveCount(2);
+
+  await region(page, "Falta confirmar também").getByRole("button", { name: "Já tomei o das 10h" }).click();
+  await expect(region(page, "Tudo certo!")).toContainText("Losartana, das 10h");
+  expect((await ana.day(lucia)).doses.map(({ status }) => status)).toEqual(["unconfirmed", "confirmed"]);
+  await button(page, "Já tomei o das 8h").click();
+  await expect(region(page, "Tudo certo!")).toContainText("Losartana, das 8h");
+  expect((await ana.day(lucia)).doses.map(({ status }) => status)).toEqual(["confirmed", "confirmed"]);
+});
+
+test("a lista que muda embaixo do dedo não confirma o remédio errado", async ({ world }) => {
+  const { ana, lucia } = await world.family();
+  await lucia.medication({ times: ["08:00", "10:00"] });
+  const page = await world.open(await lucia.phone());
+  const { x, y, width, height } = (await button(page, "Já tomei o das 8h").boundingBox())!;
+  const [eight] = (await ana.day(lucia)).doses;
+  await ana.dose("confirm", lucia, eight!);
+
+  await page.mouse.move(x + width / 2, y + height / 2);
+  await page.mouse.down();
+  await world.travel(MINUTE);
+  await expect(button(page, "Já tomei")).toBeVisible();
+  await page.mouse.up();
+  await page.mouse.click(x + width / 2, y + height / 2);
+  expect((await ana.day(lucia)).doses.map(({ status }) => status)).toEqual(["confirmed", "now"]);
+  await expect(page.getByText("Salvando...")).toHaveCount(0);
+
+  await button(page, "Já tomei").click();
+  await expect(region(page, "Tudo certo!")).toContainText("Losartana, das 10h");
+});
+
+test("com vários remédios na mesma hora, o botão diz o nome de cada um", async ({ world }) => {
   const { ana, lucia } = await world.family();
   await lucia.medication({ name: "Losartana" });
   await lucia.medication({ name: "Metformina" });
   const page = await world.open(await lucia.phone());
-  await expect(region(page, "Falta confirmar também")).toContainText("Metformina");
-  await expect(button(page, "Já tomei")).toHaveCount(1);
-  await button(page, "Já tomei").click();
-  await expect(region(page, "Falta confirmar também")).toContainText("Metformina");
-  await button(page, "Ver o próximo remédio").click();
-  await expect(page.getByRole("heading", { name: "Metformina" })).toBeFocused();
-  await button(page, "Já tomei").click();
+  await button(page, "Já tomei Metformina das 10h").click();
   await expect(region(page, "Tudo certo!")).toContainText("Metformina");
+  await button(page, "Ver o próximo remédio").click();
+  await expect(page.getByRole("heading", { name: "Losartana" })).toBeFocused();
+  await button(page, "Já tomei").click();
+  await expect(region(page, "Tudo certo!")).toContainText("Losartana");
   await expect(button(page, "Ver o próximo remédio")).toHaveCount(0);
   expect((await ana.day(lucia)).doses.map(({ status }) => status)).toEqual(["confirmed", "confirmed"]);
 });
@@ -186,8 +221,9 @@ test("só dá para confirmar horários reais de ontem, de hoje e da próxima hor
   });
   expect((await phone.dose("confirm", lucia, eleven!)).status).toBe(200);
   expect((await phone.dose("confirm", lucia, later!)).status).toBe(400);
-  expect((await phone.dose("confirm", lucia, shifted(-DAY))).status).toBe(200);
-  expect((await phone.dose("confirm", lucia, shifted(-2 * DAY))).status).toBe(400);
+  expect((await phone.dose("confirm", lucia, shifted(-DAY))).status).toBe(400);
+  expect((await ana.dose("confirm", lucia, shifted(-DAY))).status).toBe(200);
+  expect((await ana.dose("confirm", lucia, shifted(-2 * DAY))).status).toBe(400);
   expect((await phone.dose("confirm", lucia, shifted(MINUTE))).status).toBe(404);
   expect((await phone.dose("snooze", lucia, later!)).status).toBe(400);
   expect((await phone.dose("snooze", lucia, eleven!)).status).toBe(400);

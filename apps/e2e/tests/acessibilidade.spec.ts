@@ -11,6 +11,8 @@ const FAMILY_SCREENS = [
   "/family/activities",
   "/family/network",
   "/family/history",
+  "/family/days",
+  "/family/time-zone",
   "/family/device",
   "/family/new-person",
   "/family/join",
@@ -102,9 +104,9 @@ for (const { name, viewport, large } of looks) {
       const { phone } = await busyFamily(world);
       if (large) await enlarge(phone);
       const page = await world.open(phone, { viewport });
-      await expect(button(page, "Já tomei")).toBeVisible();
+      await expect(button(page, "Já tomei o das 8h")).toBeVisible();
       await check(page, "/today", large);
-      await button(page, "Já tomei").click();
+      await button(page, "Já tomei o das 8h").click();
       await expect(page.getByRole("heading", { name: "Tudo certo!" })).toBeVisible();
       await check(page, "/today confirmado", large);
       await page.goto("/dashboard");
@@ -134,12 +136,11 @@ test("nome de remédio comprido cabe em 320 px com letra muito grande", async ({
   const { ana, phone } = await busyFamily(world, "Hidroclorotiazida 25 mg");
   await Promise.all([enlarge(ana), enlarge(phone)]);
   const page = await world.open(phone, { viewport: SMALL });
-  await button(page, "Já tomei").click();
+  await button(page, "Já tomei o das 8h").click();
   await expect(page.getByRole("heading", { name: "Tudo certo!" })).toBeVisible();
   const confirmed = await layout(page);
   const history = await world.open(ana, { viewport: SMALL, path: "/family/history" });
   await expect(history.getByText(/pediu para lembrar daqui a pouco/)).toBeVisible();
   const events = await layout(history);
-  test.fail();
   expect([confirmed.overflow, events.overflow]).toEqual([0, 0]);
 });

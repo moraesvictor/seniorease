@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { button, link, logIn } from "./support/screens";
+import { link, logIn } from "./support/screens";
 import { expect, test } from "./support/test";
 
 const look = (page: Page) =>
@@ -51,10 +51,9 @@ test("o ajuste de uma pessoa não muda o da outra", async ({ world }) => {
   expect(mine.accessibilitySettings.fontScale).toBe("medium");
 });
 
-test("lembretes do perfil ficam salvos", async ({ world }) => {
-  const page = await world.open(await world.account("Ana"), { path: "/profile" });
-  await button(page, /^Resumo diário de atividades/).click();
-  await expect(button(page, "Resumo diário de atividades: desativado")).toHaveAttribute("aria-pressed", "false");
-  await page.reload();
-  await expect(button(page, "Resumo diário de atividades: desativado")).toBeVisible();
+test("o perfil não promete lembretes que ainda não existem", async ({ world }) => {
+  const ana = await world.account("Ana");
+  const page = await world.open(ana, { path: "/profile" });
+  await expect(page.getByText(ana.email)).toBeVisible();
+  await expect(page.getByText(/lembrete|resumo diário|avisar/i)).toHaveCount(0);
 });

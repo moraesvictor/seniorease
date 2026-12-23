@@ -324,8 +324,16 @@
   color: var(--fam-attention-text);
 }
 
-.fam-event p {
+.fam-event p,
+.fam-event span {
   min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.fam-select {
+  font: inherit;
+  font-weight: 400;
+  text-overflow: ellipsis;
 }
 
 .fam-event + .fam-event {

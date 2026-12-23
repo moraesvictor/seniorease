@@ -18,11 +18,12 @@ import type {
 } from "@seniorease/domain";
 import { apiFetch } from "@/lib/api-client";
 
-function request<T>(path: string, method = "GET", body?: unknown): Promise<T> {
+function request<T>(path: string, method = "GET", body?: unknown, signal?: AbortSignal): Promise<T> {
   return apiFetch<T>(`/care${path}`, {
     method,
     token: window.localStorage.getItem("seniorease:token") ?? undefined,
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    ...(signal && { signal }),
   });
 }
 
@@ -31,6 +32,8 @@ const person = (personId: string) => `/people/${encodeURIComponent(personId)}`;
 export const careClient = {
   overview: () => request<CareOverview>("/me"),
   createPerson: (input: CreateCaredPersonInput) => request<CaredPerson>("/people", "POST", input),
+  changeTimeZone: (personId: string, timeZone: string) =>
+    request<CareOverview>(`${person(personId)}/time-zone`, "PATCH", { timeZone }),
   deletePerson: (personId: string) => request<void>(person(personId), "DELETE"),
   createPairingCode: (personId: string) => request<CreatedCode>(`${person(personId)}/devices/pairing`, "POST"),
   previewPairing: (code: string) => request<PairingPreview>("/devices/pair/preview", "POST", { code }),
@@ -55,8 +58,8 @@ export const careClient = {
     request<Medication>(`${person(personId)}/medications/${medicationId}`, "PUT", input),
   removeMedication: (personId: string, medicationId: string) =>
     request<void>(`${person(personId)}/medications/${medicationId}`, "DELETE"),
-  day: (personId: string, date?: string) =>
-    request<CareDay>(`${person(personId)}/day${date ? `?date=${encodeURIComponent(date)}` : ""}`),
+  day: (personId: string, date?: string, signal?: AbortSignal) =>
+    request<CareDay>(`${person(personId)}/day${date ? `?date=${encodeURIComponent(date)}` : ""}`, "GET", undefined, signal),
   confirmDose: (personId: string, dose: DoseKey) =>
     request<CareDay>(`${person(personId)}/doses/confirm`, "POST", dose),
   undoDose: (personId: string, dose: DoseKey) => request<CareDay>(`${person(personId)}/doses/undo`, "POST", dose),

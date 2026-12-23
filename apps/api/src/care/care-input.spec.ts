@@ -8,7 +8,7 @@ import { DoseKeyDto } from "./dto/dose.dto";
 import { CodeDto } from "./dto/invite.dto";
 import { MedicationDto } from "./dto/medication.dto";
 import { UpdateMemberDto } from "./dto/network.dto";
-import { CreatePersonDto } from "./dto/person.dto";
+import { ChangeTimeZoneDto, CreatePersonDto } from "./dto/person.dto";
 
 const ID = "3f0c2d4e-6a51-4c7b-9a52-0d5b7f1e2a34";
 
@@ -79,6 +79,14 @@ describe("outras entradas", () => {
     expect(invalidFields(CreatePersonDto, { ...person, consentConfirmed: true })).toEqual([]);
     expect(invalidFields(CreatePersonDto, { ...person, consentConfirmed: "true" })).toEqual(["consentConfirmed"]);
     expect(invalidFields(CreatePersonDto, person)).toEqual(["consentConfirmed"]);
+  });
+
+  it("usa o horário de Brasília quando nenhum fuso é informado e recusa o que não existe", () => {
+    const person = { name: "Maria", relationship: "Mãe", consentConfirmed: true };
+    expect(plainToInstance(CreatePersonDto, person).timeZone).toBe("America/Sao_Paulo");
+    expect(invalidFields(CreatePersonDto, { ...person, timeZone: "America/Manaus" })).toEqual([]);
+    expect(invalidFields(CreatePersonDto, { ...person, timeZone: "Marte" })).toEqual(["timeZone"]);
+    expect(invalidFields(ChangeTimeZoneDto, {})).toEqual(["timeZone"]);
   });
 
   it("entende o código com espaços, traços e letras minúsculas", () => {

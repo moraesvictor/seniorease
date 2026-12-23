@@ -16,6 +16,7 @@ export interface CaredPerson {
   name: string;
   relationship: string;
   role: CareRole;
+  timeZone: string;
 }
 
 export interface CareOverview {
@@ -31,6 +32,7 @@ export interface CreateCaredPersonInput {
   name: string;
   relationship: string;
   consentConfirmed: true;
+  timeZone?: string;
 }
 
 export interface CreateInviteInput {
@@ -103,6 +105,7 @@ export interface Dose extends DoseKey {
   name: string;
   instructions: string;
   time: string;
+  timeZone: string;
   status: DoseStatus;
   confirmedBy: DoseActor | null;
   claimedBy: DoseActor | null;
@@ -114,6 +117,7 @@ export interface CareDay {
   date: string;
   timeZone: string;
   doses: Dose[];
+  fromYesterday?: Dose[];
 }
 
 export const CARE_EVENT_TYPES = [
@@ -132,17 +136,21 @@ export const CARE_EVENT_TYPES = [
   "member_joined",
   "member_removed",
   "network_updated",
+  "time_zone_changed",
 ] as const;
 export type CareEventType = (typeof CARE_EVENT_TYPES)[number];
+export type CareHistoryType = CareEventType | "dose_unconfirmed";
 
 export interface CareEvent {
   id: string;
-  type: CareEventType;
+  type: CareHistoryType;
   at: string;
   actorName: string;
   actorIsPerson: boolean;
   subject: string;
+  timeZone: string;
   scheduledFor: string | null;
+  doseTimeZone: string | null;
 }
 
 export interface CareHistoryPage {

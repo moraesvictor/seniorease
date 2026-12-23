@@ -19,3 +19,4 @@ export * from "./use-cases/tasks/list-tasks";
 
 export * from "./care/care-permissions";
 export * from "./care/dose-schedule";
+export * from "./care/time-zones";

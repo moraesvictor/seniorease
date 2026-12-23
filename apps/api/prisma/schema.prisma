@@ -190,6 +190,7 @@ model CareMedicationVersion {
   instructions   String
   times          String[]
   weekdays       Int[]
+  timeZone       String         @default("America/Sao_Paulo")
   effectiveFrom  DateTime
   effectiveUntil DateTime?
 
@@ -203,6 +204,7 @@ model CareDoseRecord {
   medication      CareMedication @relation(fields: [medicationId], references: [id], onDelete: Cascade)
   scheduledFor    DateTime
   time            String
+  timeZone        String         @default("America/Sao_Paulo")
   name            String
   instructions    String
   confirmedById   String?
@@ -230,7 +232,10 @@ model CareEvent {
   actorIsPerson Boolean
   subject       String
   scheduledFor  DateTime?
+  timeZone      String    @default("America/Sao_Paulo")
+  doseTimeZone  String?
 
   @@index([personId, sequence])
+  @@index([personId, at])
   @@map("care_events")
 }

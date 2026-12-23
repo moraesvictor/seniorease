@@ -27,7 +27,7 @@ import { DoseKeyDto } from "./dto/dose.dto";
 import { CodeDto, CreateInviteDto } from "./dto/invite.dto";
 import { MedicationDto } from "./dto/medication.dto";
 import { ReorderNetworkDto, UpdateMemberDto } from "./dto/network.dto";
-import { CreatePersonDto } from "./dto/person.dto";
+import { ChangeTimeZoneDto, CreatePersonDto } from "./dto/person.dto";
 
 type Actor = Pick<RequestUser, "userId">;
 
@@ -53,6 +53,15 @@ export class CareController {
   @Post("people")
   createPerson(@CurrentUser() actor: Actor, @Body() dto: CreatePersonDto) {
     return this.network.createPerson(actor.userId, dto);
+  }
+
+  @Patch("people/:personId/time-zone")
+  changeTimeZone(
+    @CurrentUser() actor: Actor,
+    @Param("personId", CareIdPipe) personId: string,
+    @Body() dto: ChangeTimeZoneDto,
+  ) {
+    return this.network.changeTimeZone(actor.userId, personId, dto);
   }
 
   @Delete("people/:personId")

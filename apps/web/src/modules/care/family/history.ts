@@ -1,4 +1,4 @@
-import type { CareEvent, CareEventType } from "@seniorease/domain";
+import type { CareEvent, CareHistoryType } from "@seniorease/domain";
 import { formatInstant, previousDate } from "./format";
 
 export type HistoryFilter = "all" | "medications" | "changes";
@@ -15,12 +15,13 @@ export interface HistoryDay {
   events: CareEvent[];
 }
 
-const ACTIVITY_TYPES: CareEventType[] = [
+const ACTIVITY_TYPES: CareHistoryType[] = [
   "dose_confirmed",
   "dose_undone",
   "dose_snoozed",
   "dose_claimed",
   "task_step_completed",
+  "dose_unconfirmed",
 ];
 
 export function matchesFilter({ type }: CareEvent, filter: HistoryFilter) {
@@ -38,17 +39,20 @@ function shortDate(date: string) {
   return `${day}/${month}`;
 }
 
-function describeDose({ subject, scheduledFor, at }: CareEvent, timeZone: string) {
+function describeDose({ subject, scheduledFor, at, ...event }: CareEvent) {
   if (!scheduledFor) return subject;
+  const timeZone = event.doseTimeZone ?? event.timeZone;
   const date = localDate(scheduledFor, timeZone);
-  const suffix = date === localDate(at, timeZone) ? "" : ` de ${shortDate(date)}`;
+  const suffix = date === localDate(at, event.timeZone) ? "" : ` de ${shortDate(date)}`;
   return `${subject} (${formatInstant(scheduledFor, timeZone)}${suffix})`;
 }
 
-export function describeEvent(event: CareEvent, personName: string, timeZone: string) {
+export function describeEvent(event: CareEvent, personName: string) {
   const { type, actorName, actorIsPerson, subject } = event;
-  const dose = describeDose(event, timeZone);
+  const dose = describeDose(event);
   switch (type) {
+    case "dose_unconfirmed":
+      return `${dose}: não confirmado`;
     case "dose_confirmed":
       return `${actorName} confirmou ${dose}${actorIsPerson ? "" : ` no lugar de ${personName}`}`;
     case "dose_undone":
@@ -80,15 +84,17 @@ export function describeEvent(event: CareEvent, personName: string, timeZone: st
     case "network_updated":
       if (subject === "Ordem da rede de apoio") return `${actorName} mudou a ordem da rede de apoio`;
       return `${actorName} mudou a rede de apoio${subject && subject !== actorName ? `: ${subject}` : ""}`;
+    case "time_zone_changed":
+      return `${actorName} mudou o horário de ${personName} para: ${subject}`;
     default:
       return `${actorName} fez uma mudança${subject ? `: ${subject}` : ""}`;
   }
 }
 
-export function groupByDay(events: CareEvent[], today: string, timeZone: string): HistoryDay[] {
+export function groupByDay(events: CareEvent[], today: string): HistoryDay[] {
   const days: HistoryDay[] = [];
   for (const event of events) {
-    const date = localDate(event.at, timeZone);
+    const date = localDate(event.at, event.timeZone);
     const last = days[days.length - 1];
     if (last?.date === date) last.events.push(event);
     else days.push({ date, title: dayTitle(date, today), events: [event] });
@@ -96,7 +102,7 @@ export function groupByDay(events: CareEvent[], today: string, timeZone: string)
   return days;
 }
 
-function dayTitle(date: string, today: string) {
+export function dayTitle(date: string, today: string) {
   const day = new Date(`${date}T12:00:00.000Z`);
   const text = day.toLocaleDateString("pt-BR", {
     day: "numeric",

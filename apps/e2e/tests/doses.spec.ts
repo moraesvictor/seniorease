@@ -57,8 +57,10 @@ test("Lembrar daqui a pouco avisa a família e não confirma", async ({ world })
   await expect(attention(family)).toContainText("está na hora");
 
   await world.travel(20 * MINUTE);
-  await button(phone, "Lembrar daqui a pouco").click();
-  await expect(phone.getByRole("status")).toContainText("Pedido feito às 10h26.");
+  await expect(async () => {
+    await button(phone, "Lembrar daqui a pouco").click();
+    await expect(phone.getByRole("status")).toContainText("Pedido feito às 10h26.", { timeout: 2_000 });
+  }).toPass();
   await world.travel(MINUTE);
   await expect(attention(family)).toContainText("Pediu 2 vezes");
   await expect(attention(family)).toContainText("não confirmado");

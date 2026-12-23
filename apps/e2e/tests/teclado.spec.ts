@@ -51,8 +51,8 @@ test("a janela de confirmação prende o foco e devolve no fim", async ({ world 
   await pressUntilFocused(page, "Remover Losartana");
   await page.keyboard.press("Enter");
   const dialog = page.getByRole("alertdialog", { name: "Remover remédio" });
-  await expect(dialog.getByRole("button", { name: "Remover" })).toBeFocused();
-  for (const name of ["Cancelar", "Remover", "Cancelar"]) {
+  await expect(dialog.getByRole("button", { name: "Cancelar" })).toBeFocused();
+  for (const name of ["Remover", "Cancelar", "Remover"]) {
     await page.keyboard.press("Tab");
     await expect(dialog.getByRole("button", { name })).toBeFocused();
   }

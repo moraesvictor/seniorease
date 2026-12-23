@@ -6,9 +6,13 @@ import { useAccessibility } from "@/accessibility/use-accessibility";
 import { FeedbackBanner } from "@/components/feedback-banner";
 import { ApiError } from "@/lib/api-client";
 import { careClient } from "../care-client";
+import { chooseFamilyPerson, readChosenPerson } from "../session";
 import { errorMessage } from "./format";
 
-const PERSON_KEY = "seniorease:family-person";
+export interface DeletedPerson {
+  name: string;
+  byMe: boolean;
+}
 
 interface FamilyContextValue {
   overview: CareOverview | null;
@@ -17,6 +21,8 @@ interface FamilyContextValue {
   selectPerson: (personId: string) => void;
   reload: () => Promise<CareOverview | null>;
   applyOverview: (overview: CareOverview) => void;
+  deletedPerson: DeletedPerson | null;
+  setDeletedPerson: (person: DeletedPerson | null) => void;
   notify: (message: string) => void;
   explain: (error: unknown) => string;
 }
@@ -28,6 +34,7 @@ export function FamilyProvider({ children }: { children: ReactNode }) {
   const [overview, setOverview] = useState<CareOverview | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [personId, setPersonId] = useState<string | null>(null);
+  const [deletedPerson, setDeletedPerson] = useState<DeletedPerson | null>(null);
   const [message, setMessage] = useState<string | null>(null);
 
   const reload = useCallback(async () => {
@@ -44,12 +51,12 @@ export function FamilyProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!window.localStorage.getItem("seniorease:token")) return;
-    setPersonId(window.localStorage.getItem(PERSON_KEY));
+    setPersonId(readChosenPerson());
     void reload();
   }, [reload]);
 
   const selectPerson = useCallback((next: string) => {
-    window.localStorage.setItem(PERSON_KEY, next);
+    chooseFamilyPerson(next);
     setPersonId(next);
   }, []);
 
@@ -66,8 +73,19 @@ export function FamilyProvider({ children }: { children: ReactNode }) {
   const person = people?.find((candidate) => candidate.personId === personId) ?? people?.[0] ?? null;
 
   const value = useMemo(
-    () => ({ overview, error, person, selectPerson, reload, applyOverview: setOverview, notify: setMessage, explain }),
-    [overview, error, person, selectPerson, reload, explain],
+    () => ({
+      overview,
+      error,
+      person,
+      deletedPerson,
+      setDeletedPerson,
+      selectPerson,
+      reload,
+      applyOverview: setOverview,
+      notify: setMessage,
+      explain,
+    }),
+    [overview, error, person, deletedPerson, selectPerson, reload, explain],
   );
 
   return (

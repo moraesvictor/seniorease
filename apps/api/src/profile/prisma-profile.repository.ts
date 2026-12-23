@@ -55,6 +55,7 @@ export class PrismaProfileRepository implements ProfileRepository {
       id: user.id,
       name: user.name,
       email: user.email,
+      hasPassword: user.passwordHash !== null,
       createdAt: user.createdAt,
       accessibilitySettings: {
         fontScale: (settings?.fontScale ?? "medium") as AccessibilitySettings["fontScale"],

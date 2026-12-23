@@ -5,6 +5,14 @@ export const WEEKDAYS = ["Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Se
 const ALL_DAYS = [0, 1, 2, 3, 4, 5, 6];
 const TWELVE_HOURS = 12 * 60 * 60 * 1000;
 
+function plainName(name: string) {
+  return name.normalize("NFD").replace(/\p{M}/gu, "").trim().replace(/\s+/g, " ").toLowerCase();
+}
+
+export function sameName(typed: string, name: string) {
+  return plainName(typed) === plainName(name);
+}
+
 function joinList(items: string[]) {
   return items.length < 2 ? items.join("") : `${items.slice(0, -1).join(", ")} e ${items[items.length - 1]}`;
 }

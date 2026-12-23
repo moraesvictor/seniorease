@@ -17,6 +17,7 @@ export interface UserProfile {
   id: string;
   name: string;
   email: string | null;
+  hasPassword: boolean;
   accessibilitySettings: AccessibilitySettings;
   reminderPreferences: ReminderPreferences;
   createdAt: Date;

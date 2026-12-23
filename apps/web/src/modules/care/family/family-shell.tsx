@@ -6,9 +6,11 @@ import { Button } from "@/components/ui/Button";
 import { ButtonLink } from "@/components/ui/ButtonLink";
 import { PageContainer } from "@/components/ui/PageContainer";
 import { useFamily } from "./family-context";
+import { PersonDeleted } from "./person-deleted";
 import { LoadError } from "./ui";
 
 const HOME = "/family";
+const DELETE_PATH = "/family/delete-person";
 const SETUP_PATHS = ["/family/new-person", "/family/join"];
 const SECTIONS = [
   { href: "/family", label: "Hoje" },
@@ -21,14 +23,21 @@ const SECTIONS = [
 export function FamilyShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { overview, error, person, selectPerson, reload } = useFamily();
+  const { overview, error, person, deletedPerson, setDeletedPerson, selectPerson, reload } = useFamily();
   const isSetup = SETUP_PATHS.includes(pathname);
   const isDevice = overview?.access === "device";
-  const destination = isDevice ? "/today" : overview && !person && !isSetup && pathname !== HOME ? HOME : null;
+  const showsDeleted = deletedPerson !== null && pathname === DELETE_PATH;
+  const destination = showsDeleted ? null : isDevice ? "/today" : overview && !person && !isSetup && pathname !== HOME ? HOME : null;
 
   useEffect(() => {
     if (destination) router.replace(destination);
   }, [destination, router]);
+
+  useEffect(() => {
+    if (pathname !== DELETE_PATH) setDeletedPerson(null);
+  }, [pathname, setDeletedPerson]);
+
+  if (showsDeleted) return <PersonDeleted {...deletedPerson} />;
 
   if (!overview && error) {
     return (

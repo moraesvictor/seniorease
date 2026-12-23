@@ -1,6 +1,6 @@
 "use client";
 
-import type { PairDeviceResult } from "@seniorease/domain";
+import type { PairingPreview } from "@seniorease/domain";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { useAccessibility } from "@/accessibility/use-accessibility";
@@ -28,27 +28,27 @@ export default function PairPage() {
   const router = useRouter();
   const { syncFromAccount } = useAccessibility();
   const [code, setCode] = useState("");
-  const [paired, setPaired] = useState<PairDeviceResult | null>(null);
+  const [found, setFound] = useState<(PairingPreview & { code: string }) | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [isWaiting, setIsWaiting] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
-  const isPairing = useRef(false);
+  const isBusy = useRef(false);
 
-  const pair = useCallback(async (value: string) => {
-    if (isPairing.current) return;
+  const look = useCallback(async (value: string) => {
+    if (isBusy.current) return;
     setError(null);
     if (value.length !== CODE_LENGTH) {
       setError("O código tem 8 letras e números. Confira e digite de novo.");
       return;
     }
-    isPairing.current = true;
+    isBusy.current = true;
     setIsWaiting(true);
     try {
-      setPaired(await careClient.pairDevice(value));
+      setFound({ code: value, ...(await careClient.previewPairing(value)) });
     } catch (failure) {
       setError(pairingError(failure));
     } finally {
-      isPairing.current = false;
+      isBusy.current = false;
       setIsWaiting(false);
     }
   }, []);
@@ -59,43 +59,54 @@ export default function PairPage() {
       const linked = cleanCode(window.location.hash);
       window.history.replaceState(window.history.state, "", window.location.pathname);
       setCode(linked);
-      void pair(linked);
+      setFound(null);
+      void look(linked);
     }
     readLink();
     window.addEventListener("hashchange", readLink);
     return () => window.removeEventListener("hashchange", readLink);
-  }, [pair]);
+  }, [look]);
 
   useEffect(() => {
-    if (paired) heading.current?.focus();
-  }, [paired]);
+    if (found) heading.current?.focus();
+  }, [found]);
 
   function handleSubmit(event: FormEvent) {
     event.preventDefault();
-    void pair(cleanCode(code));
+    void look(cleanCode(code));
   }
 
   async function handleConfirm() {
-    if (!paired) return;
+    if (!found || isBusy.current) return;
+    isBusy.current = true;
     setIsWaiting(true);
-    startSession(paired.accessToken, "device");
-    await syncFromAccount();
-    router.replace("/today");
+    try {
+      const { accessToken } = await careClient.pairDevice(found.code);
+      startSession(accessToken, "device");
+      await syncFromAccount();
+      router.replace("/today");
+    } catch (failure) {
+      setFound(null);
+      setError(pairingError(failure));
+      setIsWaiting(false);
+    } finally {
+      isBusy.current = false;
+    }
   }
 
   function handleWrongPerson() {
-    setPaired(null);
+    setFound(null);
     setCode("");
     setError("Este celular não foi conectado. Crie um novo código para a pessoa certa no celular da rede de apoio.");
   }
 
-  if (paired) {
+  if (found) {
     return (
       <AuthShell>
         <h1 ref={heading} tabIndex={-1} className="pe-focus">
-          Este celular é de {paired.personName}?
+          Este celular é de {found.personName}?
         </h1>
-        <p>Ele vai mostrar só os remédios e as atividades de {paired.personName}.</p>
+        <p>Ele vai mostrar só os remédios e as atividades de {found.personName}.</p>
         <div className="pe-wide">
           <Button disabled={isWaiting} onClick={handleConfirm}>
             {isWaiting ? "Conectando..." : "Sim, conectar"}

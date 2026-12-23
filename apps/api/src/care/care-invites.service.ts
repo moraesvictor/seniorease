@@ -7,7 +7,6 @@ import {
 } from "@nestjs/common";
 import type { Prisma } from "@prisma/client";
 import type { CareOverview, CareRole, CreatedCode, InvitePreview } from "@seniorease/domain";
-import { PrismaService } from "../prisma/prisma.service";
 import { CareAccessService } from "./care-access.service";
 import { CareAttemptsService } from "./care-attempts.service";
 import { CareCodesService } from "./care-codes.service";
@@ -21,7 +20,6 @@ const ATTEMPT_LIMIT = 20;
 @Injectable()
 export class CareInvitesService {
   constructor(
-    private readonly prisma: PrismaService,
     private readonly access: CareAccessService,
     private readonly events: CareEventsService,
     private readonly attempts: CareAttemptsService,
@@ -41,7 +39,7 @@ export class CareInvitesService {
 
   async preview(actorId: string, code: string): Promise<InvitePreview> {
     await this.attempts.count(`invite:${actorId}`, ATTEMPT_LIMIT);
-    const invite = await this.usable(this.prisma, actorId, code);
+    const invite = await this.access.snapshot((tx) => this.usable(tx, actorId, code));
     return {
       inviterName: invite.inviter.name,
       personName: invite.person.name,
@@ -52,7 +50,7 @@ export class CareInvitesService {
 
   async accept(actorId: string, code: string): Promise<CareOverview> {
     await this.attempts.count(`invite:${actorId}`, ATTEMPT_LIMIT);
-    const { personId } = await this.find(this.prisma, code);
+    const { personId } = await this.access.snapshot((tx) => this.find(tx, code));
     await this.access.locked(personId, async (tx) => {
       const { id, role, relationship } = await this.usable(tx, actorId, code);
       const now = new Date();

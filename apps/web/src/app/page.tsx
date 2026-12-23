@@ -19,11 +19,11 @@ export default function FirstPage() {
     <AuthShell>
       <h1>No celular de quem está sendo instalado o SeniorEase?</h1>
       <div className="pe-wide">
-        <Link href={networkHref} className="pe-choice">
+        <Link prefetch href={networkHref} className="pe-choice">
           <strong>Rede de apoio</strong>
           <span>Vou cadastrar e acompanhar a rotina de alguém.</span>
         </Link>
-        <Link href="/pair" className="pe-choice">
+        <Link prefetch href="/pair" className="pe-choice">
           <strong>Idoso</strong>
           <span>Este celular vai mostrar o que tomar e fazer.</span>
         </Link>

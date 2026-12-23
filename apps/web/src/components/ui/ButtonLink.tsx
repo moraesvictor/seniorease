@@ -7,5 +7,5 @@ export interface ButtonLinkProps extends ComponentPropsWithoutRef<typeof Link> {
 
 export function ButtonLink({ variant = "primary", className, ...rest }: ButtonLinkProps) {
   const variantClass = variant === "primary" ? "" : ` se-button-${variant}`;
-  return <Link className={`se-button${variantClass}${className ? ` ${className}` : ""}`} {...rest} />;
+  return <Link prefetch className={`se-button${variantClass}${className ? ` ${className}` : ""}`} {...rest} />;
 }

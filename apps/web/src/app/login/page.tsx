@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { useAccessibility } from "@/accessibility/use-accessibility";
 import { BackToStart } from "@/components/back-to-start";
 import { AuthShell } from "@/components/auth-shell";
@@ -10,7 +10,8 @@ import { GoogleSignIn } from "@/components/google-sign-in";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { apiFetch } from "@/lib/api-client";
-import { startSession } from "@/modules/care/session";
+import { entryError } from "@/modules/care/entry-error";
+import { sessionExpired, startSession, takeReturnPath } from "@/modules/care/session";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -19,6 +20,9 @@ export default function LoginPage() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [hasExpired, setHasExpired] = useState(false);
+
+  useEffect(() => setHasExpired(sessionExpired()), []);
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
@@ -31,9 +35,9 @@ export default function LoginPage() {
       });
       startSession(accessToken, "account");
       await syncFromAccount();
-      router.push("/family");
-    } catch {
-      setError("Não foi possível entrar. Verifique seu email e senha e tente novamente.");
+      router.push(takeReturnPath());
+    } catch (failure) {
+      setError(entryError(failure, "Não foi possível entrar. Verifique seu email e senha e tente novamente."));
     } finally {
       setIsSubmitting(false);
     }
@@ -43,6 +47,11 @@ export default function LoginPage() {
     <AuthShell>
       <BackToStart />
       <h1>Entrar no SeniorEase</h1>
+      {hasExpired && (
+        <p role="status" className="se-note">
+          Sua sessão terminou. Entre de novo para continuar de onde parou.
+        </p>
+      )}
       <form onSubmit={handleSubmit} className="se-form">
         <Input label="Email" type="email" required value={email} onChange={(event) => setEmail(event.target.value)} />
         <Input
@@ -63,7 +72,7 @@ export default function LoginPage() {
       </form>
       <GoogleSignIn />
       <p className="se-auth-switch">
-        Ainda não tem uma conta? <Link href="/register">Criar minha conta</Link>
+        Ainda não tem uma conta? <Link prefetch href="/register">Criar minha conta</Link>
       </p>
     </AuthShell>
   );

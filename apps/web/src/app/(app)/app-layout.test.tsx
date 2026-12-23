@@ -1,6 +1,7 @@
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { startSession, type Access } from "@/modules/care/session";
+import { apiFetch } from "@/lib/api-client";
+import { sessionExpired, startSession, type Access } from "@/modules/care/session";
 import { makeOverview, mockApi } from "@/modules/care/testing";
 import AppLayout from "./layout";
 
@@ -22,6 +23,7 @@ describe("AppLayout", () => {
     cleanup();
     vi.unstubAllGlobals();
     window.localStorage.clear();
+    window.sessionStorage.clear();
     replace.mockReset();
   });
 
@@ -62,5 +64,23 @@ describe("AppLayout", () => {
     mockApi({ "GET /care/me": new Response("{}", { status: 401 }) });
     open("/family", "account");
     await waitFor(() => expect(replace).toHaveBeenCalledWith("/login"));
+    expect(sessionExpired()).toBe(true);
+  });
+
+  it("vai para o login quando qualquer pedido da conta recebe sessão vencida", async () => {
+    mockApi({ "GET /care/me": makeOverview({ access: "account" }), "GET /tasks": new Response("{}", { status: 401 }) });
+    open("/family", "account");
+    await screen.findByRole("button", { name: "Sair" });
+    await apiFetch("/tasks", { token: "antigo" }).catch(() => undefined);
+    expect(replace).not.toHaveBeenCalled();
+    await apiFetch("/tasks", { token: "token" }).catch(() => undefined);
+    expect(replace).toHaveBeenCalledTimes(1);
+    expect(replace).toHaveBeenCalledWith("/login");
+  });
+
+  it("sem sessão, vai para o login sem explicação", async () => {
+    open("/family", null);
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/login"));
+    expect(sessionExpired()).toBe(false);
   });
 });

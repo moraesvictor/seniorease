@@ -10,7 +10,8 @@ import { GoogleSignIn } from "@/components/google-sign-in";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { apiFetch } from "@/lib/api-client";
-import { startSession } from "@/modules/care/session";
+import { entryError } from "@/modules/care/entry-error";
+import { startSession, takeReturnPath } from "@/modules/care/session";
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -38,9 +39,10 @@ export default function RegisterPage() {
       });
       startSession(accessToken, "account");
       await updateSettings({}).catch(() => undefined);
+      takeReturnPath();
       router.push("/family");
-    } catch {
-      setError("Não foi possível criar sua conta. Verifique os dados e tente novamente.");
+    } catch (failure) {
+      setError(entryError(failure, "Não foi possível criar sua conta. Verifique os dados e tente novamente."));
     } finally {
       setIsSubmitting(false);
     }
@@ -52,13 +54,14 @@ export default function RegisterPage() {
       <h1>Criar minha conta</h1>
       <p className="se-lead">Leva menos de um minuto. Você poderá ajustar fonte, contraste e mais depois.</p>
       <form onSubmit={handleSubmit} className="se-form">
-        <Input label="Nome completo" type="text" required value={name} onChange={(event) => setName(event.target.value)} />
+        <Input label="Nome completo" type="text" required maxLength={80} value={name} onChange={(event) => setName(event.target.value)} />
         <Input label="Email" type="email" required value={email} onChange={(event) => setEmail(event.target.value)} />
         <Input
           label="Senha (mínimo 8 caracteres)"
           type="password"
           required
           minLength={8}
+          maxLength={72}
           value={password}
           onChange={(event) => setPassword(event.target.value)}
         />
@@ -73,7 +76,7 @@ export default function RegisterPage() {
       </form>
       <GoogleSignIn />
       <p className="se-auth-switch">
-        Já tem uma conta? <Link href="/login">Entrar</Link>
+        Já tem uma conta? <Link prefetch href="/login">Entrar</Link>
       </p>
     </AuthShell>
   );

@@ -4,6 +4,7 @@ export class ApiError extends Error {
   constructor(
     public status: number,
     message: string,
+    public body?: unknown,
   ) {
     super(message);
     this.name = "ApiError";
@@ -24,7 +25,7 @@ export async function apiFetch<T>(path: string, init?: RequestInit & { token?: s
 
   if (!response.ok) {
     const body = await response.json().catch(() => ({ message: response.statusText }));
-    throw new ApiError(response.status, body.message ?? "Não foi possível completar a ação.");
+    throw new ApiError(response.status, body.message ?? "Não foi possível completar a ação.", body);
   }
 
   if (response.status === 204) return undefined as T;

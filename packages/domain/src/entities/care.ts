@@ -58,6 +58,10 @@ export interface PairedDevice {
   lastSeenAt: string | null;
 }
 
+export interface PairingPreview {
+  personName: string;
+}
+
 export interface PairDeviceResult {
   accessToken: string;
   personId: string;

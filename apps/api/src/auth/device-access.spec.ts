@@ -23,6 +23,7 @@ const PUBLIC_ROUTES = [
   "POST /auth/login",
   "POST /auth/register",
   "POST /care/devices/pair",
+  "POST /care/devices/pair/preview",
 ];
 
 interface Layer {
@@ -35,6 +36,7 @@ describe("acesso do celular ligado", () => {
   let routes: string[];
   let jwt: JwtService;
   const findDevice = jest.fn();
+  const findUser = jest.fn();
   const unavailable = jest.fn().mockRejectedValue(new Error("sem banco"));
 
   beforeAll(async () => {
@@ -42,7 +44,7 @@ describe("acesso do celular ligado", () => {
     const model = { findUnique: unavailable, findFirst: unavailable, findMany: unavailable, update: unavailable };
     const prisma = {
       careDevice: { findFirst: findDevice, updateMany: jest.fn() },
-      user: model,
+      user: { ...model, findUnique: findUser },
       task: model,
       careMembership: model,
       accessibilitySettings: model,
@@ -65,6 +67,7 @@ describe("acesso do celular ligado", () => {
 
   beforeEach(() => {
     findDevice.mockReset().mockResolvedValue({ id: ID, lastSeenAt: new Date() });
+    findUser.mockReset().mockRejectedValue(new Error("sem banco"));
   });
 
   afterAll(() => app.close());
@@ -102,6 +105,13 @@ describe("acesso do celular ligado", () => {
     findDevice.mockResolvedValue(null);
     for (const route of DEVICE_ROUTES) expect([route, await statusOf(route, device)]).toEqual([route, 401]);
     expect(findDevice).toHaveBeenCalledWith({ where: { id: ID, personId: ID, revokedAt: null } });
+  });
+
+  it("recusa o acesso de uma conta excluída", async () => {
+    findUser.mockResolvedValue(null);
+    for (const route of routes.filter((candidate) => !PUBLIC_ROUTES.includes(candidate))) {
+      expect([route, await statusOf(route, { sub: ID, email: "ana@example.com" })]).toEqual([route, 401]);
+    }
   });
 
   it("não trata um acesso incompleto como conta", async () => {

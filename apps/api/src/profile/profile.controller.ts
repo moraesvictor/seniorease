@@ -1,8 +1,10 @@
-import { Body, Controller, Get, Patch, UseGuards } from "@nestjs/common";
+import { Body, Controller, Delete, Get, HttpCode, Patch, UseGuards } from "@nestjs/common";
 import { GetUserProfile, UpdateAccessibilitySettings, UpdateReminderPreferences } from "@seniorease/domain";
 import { CurrentUser } from "../auth/current-user.decorator";
 import { DeviceAllowed } from "../auth/device-allowed.decorator";
 import { JwtAuthGuard } from "../auth/jwt-auth.guard";
+import { AccountDeletionService } from "./account-deletion.service";
+import { DeleteAccountDto } from "./dto/delete-account.dto";
 import { UpdateAccessibilitySettingsDto } from "./dto/update-accessibility-settings.dto";
 import { UpdateReminderPreferencesDto } from "./dto/update-reminder-preferences.dto";
 import { PrismaProfileRepository } from "./prisma-profile.repository";
@@ -14,7 +16,10 @@ export class ProfileController {
   private readonly updateAccessibilitySettings: UpdateAccessibilitySettings;
   private readonly updateReminderPreferences: UpdateReminderPreferences;
 
-  constructor(profileRepository: PrismaProfileRepository) {
+  constructor(
+    profileRepository: PrismaProfileRepository,
+    private readonly accountDeletion: AccountDeletionService,
+  ) {
     // Os casos de uso de packages/domain são instanciados aqui, na camada de
     // adaptadores da API, recebendo o repositório concreto (Prisma) — o
     // mesmo caso de uso roda, sem alterações, no Web e no Mobile com o
@@ -39,5 +44,11 @@ export class ProfileController {
   @Patch("reminders")
   updateReminders(@CurrentUser() user: { userId: string }, @Body() dto: UpdateReminderPreferencesDto) {
     return this.updateReminderPreferences.execute(user.userId, dto);
+  }
+
+  @Delete()
+  @HttpCode(204)
+  async deleteAccount(@CurrentUser() user: { userId: string }, @Body() dto: DeleteAccountDto) {
+    await this.accountDeletion.delete(user.userId, dto);
   }
 }

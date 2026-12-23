@@ -13,6 +13,7 @@ import type {
   MedicationInput,
   PairDeviceResult,
   PairedDevice,
+  PairingPreview,
   Task,
 } from "@seniorease/domain";
 import { apiFetch } from "@/lib/api-client";
@@ -30,7 +31,9 @@ const person = (personId: string) => `/people/${encodeURIComponent(personId)}`;
 export const careClient = {
   overview: () => request<CareOverview>("/me"),
   createPerson: (input: CreateCaredPersonInput) => request<CaredPerson>("/people", "POST", input),
+  deletePerson: (personId: string) => request<void>(person(personId), "DELETE"),
   createPairingCode: (personId: string) => request<CreatedCode>(`${person(personId)}/devices/pairing`, "POST"),
+  previewPairing: (code: string) => request<PairingPreview>("/devices/pair/preview", "POST", { code }),
   pairDevice: (code: string) => request<PairDeviceResult>("/devices/pair", "POST", { code }),
   devices: (personId: string) => request<PairedDevice[]>(`${person(personId)}/devices`),
   removeDevice: (personId: string, deviceId: string) =>

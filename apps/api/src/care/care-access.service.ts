@@ -38,6 +38,10 @@ export class CareAccessService {
     );
   }
 
+  async snapshot<T>(run: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T> {
+    return this.prisma.$transaction(run, { isolationLevel: "RepeatableRead", maxWait: 10_000, timeout: 10_000 });
+  }
+
   async isManaged(client: Prisma.TransactionClient, personId: string): Promise<boolean> {
     return (await client.careMembership.count({ where: { personId, role: "responsible" } })) > 0;
   }

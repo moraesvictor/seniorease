@@ -1,6 +1,7 @@
 import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
 import { JwtService } from "@nestjs/jwt";
-import type { CreatedCode, PairDeviceResult, PairedDevice } from "@seniorease/domain";
+import type { Prisma } from "@prisma/client";
+import type { CreatedCode, PairDeviceResult, PairedDevice, PairingPreview } from "@seniorease/domain";
 import type { JwtPayload } from "../auth/jwt.strategy";
 import { PrismaService } from "../prisma/prisma.service";
 import { CareAccessService } from "./care-access.service";
@@ -10,8 +11,8 @@ import { CareEventsService } from "./care-events.service";
 import { deviceLabel } from "./device-label";
 
 const VALIDITY_MS = 15 * 60_000;
-const CLIENT_LIMIT = 10;
-const GLOBAL_LIMIT = 1000;
+const CLIENT_LIMIT = 20;
+const GLOBAL_LIMIT = 2000;
 
 @Injectable()
 export class CareDevicesService {
@@ -37,27 +38,20 @@ export class CareDevicesService {
     });
   }
 
-  async pair(code: string, client: string, userAgent: string | undefined): Promise<PairDeviceResult> {
-    await this.attempts.count(`pair:${this.codes.hash("client", client)}`, CLIENT_LIMIT);
-    await this.attempts.count("pair:all", GLOBAL_LIMIT);
-    const codeHash = this.codes.hash("pairing", code);
-    const pairing = await this.prisma.carePairingCode.findUnique({ where: { codeHash } });
-    if (!pairing) throw this.invalid();
+  async preview(code: string, client: string): Promise<PairingPreview> {
+    await this.countAttempt(client);
+    const { person } = await this.access.snapshot((tx) => this.usable(tx, code));
+    return { personName: person.name };
+  }
 
-    const { personId, createdById } = pairing;
+  async pair(code: string, client: string, userAgent: string | undefined): Promise<PairDeviceResult> {
+    await this.countAttempt(client);
+    const { personId } = await this.access.snapshot((tx) => this.usable(tx, code));
     return this.access.locked(personId, async (tx) => {
-      const { count } = await tx.carePairingCode.deleteMany({
-        where: { personId, codeHash, expiresAt: { gt: new Date() } },
-      });
-      const creator = await tx.careMembership.findUnique({
-        where: { personId_userId: { personId, userId: createdById } },
-      });
-      if (count === 0 || creator?.role !== "responsible") throw this.invalid();
+      const { codeHash, createdById, person } = await this.usable(tx, code);
+      await tx.carePairingCode.delete({ where: { codeHash } });
       const label = deviceLabel(userAgent);
-      const { id, person } = await tx.careDevice.create({
-        data: { personId, label },
-        include: { person: { select: { name: true } } },
-      });
+      const { id } = await tx.careDevice.create({ data: { personId, label } });
       await this.events.record(tx, { personId, actorId: createdById }, "device_paired", label);
       const payload: JwtPayload = { sub: personId, deviceId: id, access: "device" };
       return {
@@ -89,6 +83,25 @@ export class CareDevicesService {
       await tx.careDevice.update({ where: { id: deviceId }, data: { revokedAt: new Date() } });
       await this.events.record(tx, { personId, actorId }, "device_removed", device.label);
     });
+  }
+
+  private async countAttempt(client: string): Promise<void> {
+    await this.attempts.count(`pair:${this.codes.hash("client", client)}`, CLIENT_LIMIT);
+    await this.attempts.count("pair:all", GLOBAL_LIMIT);
+  }
+
+  private async usable(client: Prisma.TransactionClient, code: string) {
+    const pairing = await client.carePairingCode.findUnique({
+      where: { codeHash: this.codes.hash("pairing", code), expiresAt: { gt: new Date() } },
+      include: { person: { select: { name: true } } },
+    });
+    if (!pairing) throw this.invalid();
+    const { personId, createdById } = pairing;
+    const creator = await client.careMembership.findUnique({
+      where: { personId_userId: { personId, userId: createdById } },
+    });
+    if (creator?.role !== "responsible") throw this.invalid();
+    return pairing;
   }
 
   private invalid(): BadRequestException {

@@ -9,7 +9,6 @@ import {
   type CareOverview,
   type CareRole,
 } from "@seniorease/domain";
-import { PrismaService } from "../prisma/prisma.service";
 import { CareAccessService } from "./care-access.service";
 import { CareEventsService } from "./care-events.service";
 import type { UpdateMemberDto } from "./dto/network.dto";
@@ -18,21 +17,20 @@ import type { CreatePersonDto } from "./dto/person.dto";
 @Injectable()
 export class CareNetworkService {
   constructor(
-    private readonly prisma: PrismaService,
     private readonly access: CareAccessService,
     private readonly events: CareEventsService,
   ) {}
 
   async overview(userId: string, access: CareOverview["access"] = "account"): Promise<CareOverview> {
     const { person } = await this.access.check(userId, userId, "read");
-    const [network, caringFor] = await Promise.all([
-      this.list(this.prisma, userId),
-      this.prisma.careMembership.findMany({
+    const { network, caringFor } = await this.access.snapshot(async (tx) => ({
+      network: await this.list(tx, userId),
+      caringFor: await tx.careMembership.findMany({
         where: { userId },
         include: { person: { select: { name: true } } },
         orderBy: [{ createdAt: "asc" }, { id: "asc" }],
       }),
-    ]);
+    }));
     return {
       personId: person.id,
       name: person.name,
@@ -49,29 +47,36 @@ export class CareNetworkService {
   }
 
   async createPerson(actorId: string, input: CreatePersonDto): Promise<CaredPerson> {
-    await this.access.check(actorId, actorId, "read");
-    const person = await this.prisma.$transaction(async (tx) => {
+    const person = await this.access.change(actorId, actorId, "read", async (tx, { person: actor }) => {
       const created = await tx.user.create({
         data: {
-        name: input.name,
-        careConsentAt: new Date(),
-        accessibilitySettings: { create: DEFAULT_ACCESSIBILITY_SETTINGS },
-        reminderPreferences: { create: DEFAULT_REMINDER_PREFERENCES },
-        careNetwork: {
-          create: { userId: actorId, role: "responsible", relationship: input.relationship, position: 0 },
-        },
+          name: input.name,
+          careConsentAt: new Date(),
+          accessibilitySettings: { create: DEFAULT_ACCESSIBILITY_SETTINGS },
+          reminderPreferences: { create: DEFAULT_REMINDER_PREFERENCES },
+          careNetwork: {
+            create: { userId: actorId, role: "responsible", relationship: input.relationship, position: 0 },
+          },
         },
       });
-      const member = await tx.user.findUniqueOrThrow({ where: { id: actorId }, select: { name: true } });
-      await this.events.record(tx, { personId: created.id, actorId }, "member_joined", member.name);
+      await this.events.record(tx, { personId: created.id, actorId }, "member_joined", actor.name);
       return created;
     });
     return { personId: person.id, name: person.name, relationship: input.relationship, role: "responsible" };
   }
 
+  async deletePerson(actorId: string, personId: string): Promise<void> {
+    await this.access.change(actorId, personId, "administer", async (tx) => {
+      const { count } = await tx.user.deleteMany({
+        where: { id: personId, email: null, passwordHash: null, googleSub: null },
+      });
+      if (count === 0) throw new ForbiddenException("Esta pessoa tem uma conta própria. Só ela pode excluir a conta.");
+    });
+  }
+
   async network(actorId: string, personId: string): Promise<CareMember[]> {
     await this.access.check(actorId, personId, "read");
-    return this.list(this.prisma, personId);
+    return this.access.snapshot((tx) => this.list(tx, personId));
   }
 
   async reorder(actorId: string, personId: string, memberIds: string[]): Promise<CareMember[]> {
@@ -119,17 +124,25 @@ export class CareNetworkService {
         throw new ForbiddenException("Só quem é responsável pode tirar outra pessoa da rede de apoio.");
       }
       await this.keepOneResponsible(tx, membership);
-      await tx.careMembership.delete({ where: { id: memberId } });
-      await tx.careMembership.updateMany({
-        where: { personId, position: { gt: membership.position } },
-        data: { position: { decrement: 1 } },
-      });
-      await tx.careDoseRecord.updateMany({
-        where: { medication: { personId }, claimedById: membership.userId, confirmedAt: null },
-        data: { claimedById: null, claimedByName: null, claimedAt: null },
-      });
-      await this.events.record(tx, { personId, actorId }, "member_removed", membership.user.name);
+      await this.detach(tx, actorId, membership);
     });
+  }
+
+  async detach(
+    tx: Prisma.TransactionClient,
+    actorId: string,
+    { id, personId, userId, position, user }: CareMembership & { user: { name: string } },
+  ): Promise<void> {
+    await tx.careMembership.delete({ where: { id } });
+    await tx.careMembership.updateMany({
+      where: { personId, position: { gt: position } },
+      data: { position: { decrement: 1 } },
+    });
+    await tx.careDoseRecord.updateMany({
+      where: { medication: { personId }, claimedById: userId, confirmedAt: null },
+      data: { claimedById: null, claimedByName: null, claimedAt: null },
+    });
+    await this.events.record(tx, { personId, actorId }, "member_removed", user.name);
   }
 
   private async member(tx: Prisma.TransactionClient, personId: string, id: string) {

@@ -24,5 +24,6 @@ import { CareNetworkService } from "./care-network.service";
     CareMedicationsService,
     CareNetworkService,
   ],
+  exports: [CareAttemptsService, CareNetworkService],
 })
 export class CareModule {}

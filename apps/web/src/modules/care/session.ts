@@ -2,6 +2,7 @@ export type Access = "account" | "device";
 
 const TOKEN_KEY = "seniorease:token";
 const ACCESS_KEY = "seniorease:access";
+const PERSON_KEY = "seniorease:family-person";
 
 export const hasToken = () => window.localStorage.getItem(TOKEN_KEY) !== null;
 
@@ -22,6 +23,15 @@ export const dropToken = () => window.localStorage.removeItem(TOKEN_KEY);
 export function endSession() {
   dropToken();
   window.localStorage.removeItem(ACCESS_KEY);
+}
+
+export const readChosenPerson = () => window.localStorage.getItem(PERSON_KEY);
+
+export const chooseFamilyPerson = (personId: string) => window.localStorage.setItem(PERSON_KEY, personId);
+
+export function forgetAccount() {
+  endSession();
+  window.localStorage.removeItem(PERSON_KEY);
 }
 
 export function forgetUnlinkedDevice() {

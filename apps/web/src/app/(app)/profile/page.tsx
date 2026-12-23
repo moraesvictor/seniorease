@@ -4,6 +4,7 @@ import { CONTRAST_LABELS, FONT_SCALE_LABELS, INTERFACE_MODE_LABELS } from "@/acc
 import { FeedbackBanner } from "@/components/feedback-banner";
 import { Card } from "@/components/ui/Card";
 import { PageContainer } from "@/components/ui/PageContainer";
+import { ButtonLink } from "@/components/ui/ButtonLink";
 import { ToggleButton } from "@/components/ui/ToggleButton";
 import { useProfile } from "@/modules/profile/use-profile";
 
@@ -84,6 +85,16 @@ export default function ProfilePage() {
           </ToggleButton>
         </div>
       </Card>
+
+      <section className="se-section se-apart" aria-labelledby="delete-heading">
+        <h2 id="delete-heading">Excluir minha conta</h2>
+        <p>Apaga seu acesso ao SeniorEase. A próxima tela explica antes de excluir.</p>
+        <div className="se-actions">
+          <ButtonLink href="/profile/delete" className="se-button-danger-quiet">
+            Excluir minha conta
+          </ButtonLink>
+        </div>
+      </section>
     </PageContainer>
   );
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import type { CareMember, CareRole } from "@seniorease/domain";
-import { useEffect, useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { Button } from "@/components/ui/Button";
 import { joinNames, responsibleNames } from "../care-text";
@@ -94,24 +94,6 @@ interface ConfirmActionProps {
 }
 
 export function ConfirmAction(props: ConfirmActionProps) {
-  const [trigger] = useState(() => document.activeElement);
-
-  useEffect(() => {
-    function keepFocusInside(event: KeyboardEvent) {
-      if (event.key !== "Tab") return;
-      const buttons = [...document.querySelectorAll<HTMLElement>(".se-dialog button")];
-      const current = buttons.indexOf(document.activeElement as HTMLElement);
-      const next = (current + (event.shiftKey ? -1 : 1) + buttons.length) % buttons.length;
-      event.preventDefault();
-      buttons[next]?.focus();
-    }
-    window.addEventListener("keydown", keepFocusInside);
-    return () => {
-      window.removeEventListener("keydown", keepFocusInside);
-      if (trigger instanceof HTMLElement && trigger.isConnected) trigger.focus();
-    };
-  }, [trigger]);
-
   return <ConfirmDialog open cancelLabel="Cancelar" {...props} />;
 }
 

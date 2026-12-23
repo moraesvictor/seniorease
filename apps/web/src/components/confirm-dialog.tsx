@@ -22,21 +22,30 @@ export function ConfirmDialog({
 }) {
   const cancelButtonRef = useRef<HTMLButtonElement>(null);
   const confirmButtonRef = useRef<HTMLButtonElement>(null);
+  const cancel = useRef(onCancel);
+
+  useEffect(() => {
+    cancel.current = onCancel;
+  }, [onCancel]);
 
   useEffect(() => {
     if (!open) return;
+    const trigger = document.activeElement;
     cancelButtonRef.current?.focus();
 
     function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape") onCancel();
+      if (event.key === "Escape") cancel.current();
       if (event.key !== "Tab") return;
       event.preventDefault();
       const isCancelFocused = document.activeElement === cancelButtonRef.current;
       (isCancelFocused ? confirmButtonRef : cancelButtonRef).current?.focus();
     }
     window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [open, onCancel]);
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+      if (trigger instanceof HTMLElement && trigger.isConnected) trigger.focus();
+    };
+  }, [open]);
 
   if (!open) return null;
 

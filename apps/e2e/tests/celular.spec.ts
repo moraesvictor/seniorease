@@ -94,14 +94,23 @@ test("dois celulares com o mesmo código: só um conecta", async ({ world }) => 
   expect(await ana.ok("GET", `${lucia.path}/devices`)).toHaveLength(1);
 });
 
-test("Não é volta para o código sem mostrar os dados da pessoa", async ({ world }) => {
-  const { lucia } = await world.family();
-  const page = await world.open(null, { path: `/pair#${await lucia.pairingCode()}` });
-  await button(page, "Não é").click();
-  await expect(alert(page)).toContainText("Este celular não foi conectado");
-  await expect(page.getByLabel("Código de 8 letras e números")).toHaveValue("");
-  await page.goto("/today");
-  await expect(page).toHaveURL("/login");
+test("Não é não conecta, não mostra os dados, e o mesmo código serve no celular certo", async ({ world }) => {
+  const { ana, lucia } = await world.family();
+  const code = await lucia.pairingCode();
+  const wrong = await world.open(null, { path: `/pair#${code}` });
+  await button(wrong, "Não é").click();
+  await expect(alert(wrong)).toHaveText(
+    "Este celular não foi conectado. O mesmo código ainda serve: use no celular da pessoa certa antes de ele vencer.",
+  );
+  await expect(wrong.getByLabel("Código de 8 letras e números")).toHaveValue("");
+  expect(await ana.ok("GET", `${lucia.path}/devices`)).toEqual([]);
+  await wrong.goto("/today");
+  await expect(wrong).toHaveURL("/login");
+
+  const right = await world.open(null, { path: `/pair#${code}` });
+  await button(right, "Sim, conectar").click();
+  await expect(right).toHaveURL("/today");
+  expect(await ana.ok("GET", `${lucia.path}/devices`)).toHaveLength(1);
 });
 
 test("celular removido para na hora e conecta de novo", async ({ world }) => {

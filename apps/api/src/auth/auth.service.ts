@@ -1,79 +1,61 @@
-import { ConflictException, Injectable, UnauthorizedException } from "@nestjs/common";
+import { Injectable, UnauthorizedException } from "@nestjs/common";
 import { JwtService } from "@nestjs/jwt";
-import { DEFAULT_ACCESSIBILITY_SETTINGS, DEFAULT_REMINDER_PREFERENCES } from "@seniorease/domain";
 import * as bcrypt from "bcryptjs";
+import { randomUUID } from "node:crypto";
 import { PrismaService } from "../prisma/prisma.service";
+import { AccountsService } from "./accounts.service";
 import type { LoginDto } from "./dto/login.dto";
 import type { RegisterDto } from "./dto/register.dto";
 import { GoogleIdentityService } from "./google-identity.service";
+import { LoginLimitsService } from "./login-limits.service";
+
+const HASH_ROUNDS = 10;
 
 @Injectable()
 export class AuthService {
+  private readonly unusableHash = bcrypt.hash(randomUUID(), HASH_ROUNDS);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly jwtService: JwtService,
     private readonly googleIdentity: GoogleIdentityService,
+    private readonly accounts: AccountsService,
+    private readonly limits: LoginLimitsService,
   ) {}
 
-  async register(dto: RegisterDto) {
-    const existing = await this.prisma.user.findUnique({ where: { email: dto.email } });
-    if (existing) {
-      throw new ConflictException("Já existe uma conta com este email.");
-    }
-
-    const passwordHash = await bcrypt.hash(dto.password, 10);
-
-    const user = await this.prisma.user.create({
-      data: {
-        name: dto.name,
-        email: dto.email,
-        passwordHash,
-        accessibilitySettings: { create: DEFAULT_ACCESSIBILITY_SETTINGS },
-        reminderPreferences: { create: DEFAULT_REMINDER_PREFERENCES },
-      },
-    });
-
+  async register({ name, email, password }: RegisterDto, address: string) {
+    await this.limits.beforeRegister(address);
+    const passwordHash = await bcrypt.hash(password, HASH_ROUNDS);
+    const user = await this.accounts.create({ name, email, passwordHash }, "Já existe uma conta com este email.");
+    await this.limits.rememberOrigin(user.id, address);
     return this.signToken(user.id, user.email);
   }
 
-  async login(dto: LoginDto) {
-    const user = await this.prisma.user.findUnique({ where: { email: dto.email } });
-    if (!user?.passwordHash) {
+  async login({ email, password }: LoginDto, address: string) {
+    const user = await this.accounts.findByEmail(email);
+    await this.limits.beforeLogin(email, address, user?.id);
+
+    const matches = await bcrypt.compare(password, user?.passwordHash ?? (await this.unusableHash));
+    if (!user?.passwordHash || !matches) {
       throw new UnauthorizedException("Email ou senha incorretos.");
     }
 
-    const passwordMatches = await bcrypt.compare(dto.password, user.passwordHash);
-    if (!passwordMatches) {
-      throw new UnauthorizedException("Email ou senha incorretos.");
-    }
-
+    await this.limits.afterLogin(email, address, user.id);
     return this.signToken(user.id, user.email);
   }
 
-  async loginWithGoogle(code: string) {
-    const identity = await this.googleIdentity.identify(code);
-    const linked = await this.prisma.user.findUnique({ where: { googleSub: identity.sub } });
+  async loginWithGoogle(code: string, address: string) {
+    await this.limits.beforeGoogle(address);
+    const { sub, email, name } = await this.googleIdentity.identify(code);
+    const linked = await this.prisma.user.findUnique({ where: { googleSub: sub } });
     if (linked) {
       return this.signToken(linked.id, linked.email);
     }
 
-    const sameEmail = await this.prisma.user.findFirst({
-      where: { email: { equals: identity.email, mode: "insensitive" } },
-    });
-    if (sameEmail) {
-      throw new ConflictException("Você já tem uma conta com este email. Entre com sua senha.");
-    }
-
-    const user = await this.prisma.user.create({
-      data: {
-        name: identity.name,
-        email: identity.email,
-        googleSub: identity.sub,
-        accessibilitySettings: { create: DEFAULT_ACCESSIBILITY_SETTINGS },
-        reminderPreferences: { create: DEFAULT_REMINDER_PREFERENCES },
-      },
-    });
-
+    const user = await this.accounts.create(
+      { name, email, googleSub: sub },
+      "Você já tem uma conta com este email. Entre com sua senha.",
+    );
     return this.signToken(user.id, user.email);
   }
 

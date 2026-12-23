@@ -3,10 +3,19 @@
 import type { CareOverview } from "@seniorease/domain";
 import { usePathname, useRouter } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { ApiError } from "@/lib/api-client";
+import { ApiError, UNAUTHORIZED_EVENT } from "@/lib/api-client";
 import { careClient } from "./care-client";
 import { errorText } from "./care-text";
-import { dropToken, endSession, hasToken, readAccess, rememberAccess, type Access } from "./session";
+import {
+  dropToken,
+  endSession,
+  expireSession,
+  hasToken,
+  isCurrentToken,
+  readAccess,
+  rememberAccess,
+  type Access,
+} from "./session";
 
 export interface CareContextValue {
   overview: CareOverview | null;
@@ -32,8 +41,10 @@ export function CareProvider({ children }: { children: ReactNode }) {
   const [isUnlinked, setIsUnlinked] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const latest = useRef(0);
+  const isLeaving = useRef(false);
 
-  const leave = useCallback(() => {
+  const leave = useCallback((hasExpired: boolean) => {
+    if (isLeaving.current) return;
     if (readAccess() === "device") {
       dropToken();
       setAccess("device");
@@ -41,13 +52,15 @@ export function CareProvider({ children }: { children: ReactNode }) {
       setIsUnlinked(true);
       return;
     }
-    endSession();
+    isLeaving.current = true;
+    if (hasExpired) expireSession(`${window.location.pathname}${window.location.search}`);
+    else endSession();
     router.replace("/login");
   }, [router]);
 
   const refresh = useCallback(async () => {
     if (!hasToken()) {
-      leave();
+      leave(false);
       return;
     }
     const request = ++latest.current;
@@ -61,7 +74,7 @@ export function CareProvider({ children }: { children: ReactNode }) {
     } catch (failure) {
       if (request !== latest.current) return;
       if (failure instanceof ApiError && failure.status === 401) {
-        leave();
+        leave(true);
         return;
       }
       setError(errorText(failure, "Não foi possível carregar agora. Tente de novo."));
@@ -71,6 +84,14 @@ export function CareProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     setAccess(readAccess());
   }, []);
+
+  useEffect(() => {
+    function handleUnauthorized(event: Event) {
+      if (isCurrentToken((event as CustomEvent<string | null>).detail)) leave(true);
+    }
+    window.addEventListener(UNAUTHORIZED_EVENT, handleUnauthorized);
+    return () => window.removeEventListener(UNAUTHORIZED_EVENT, handleUnauthorized);
+  }, [leave]);
 
   useEffect(() => {
     void refresh();

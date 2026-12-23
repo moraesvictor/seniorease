@@ -130,6 +130,7 @@ async function startServers() {
       JWT_SECRET: randomBytes(32).toString("hex"),
       JWT_EXPIRES_IN: "7d",
       PORT: String(API_PORT),
+      TRUSTED_PROXIES: "1",
       GOOGLE_CLIENT_ID: googleClientId,
       GOOGLE_CLIENT_SECRET: "e2e",
     },

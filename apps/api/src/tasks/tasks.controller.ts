@@ -4,7 +4,8 @@ import { CurrentUser } from "../auth/current-user.decorator";
 import { DeviceAllowed } from "../auth/device-allowed.decorator";
 import { JwtAuthGuard } from "../auth/jwt-auth.guard";
 import { CareTasksService } from "../care/care-tasks.service";
-import { CreateTaskDto } from "./dto/create-task.dto";
+import { CareIdPipe } from "../care/care-id.pipe";
+import { CareTaskDto } from "../care/dto/care-task.dto";
 import { PrismaTasksRepository } from "./prisma-tasks.repository";
 
 @Controller("tasks")
@@ -26,7 +27,7 @@ export class TasksController {
   }
 
   @Post()
-  create(@CurrentUser() user: { userId: string }, @Body() dto: CreateTaskDto) {
+  create(@CurrentUser() user: { userId: string }, @Body() dto: CareTaskDto) {
     return this.careTasks.create(user.userId, {
       ownerId: user.userId,
       title: dto.title,
@@ -39,15 +40,15 @@ export class TasksController {
   @DeviceAllowed()
   completeStep(
     @CurrentUser() user: { userId: string },
-    @Param("taskId") taskId: string,
-    @Param("stepId") stepId: string,
+    @Param("taskId", CareIdPipe) taskId: string,
+    @Param("stepId", CareIdPipe) stepId: string,
   ) {
     return this.careTasks.completeStep(user.userId, taskId, stepId);
   }
 
   @Delete(":taskId")
   @HttpCode(204)
-  async remove(@CurrentUser() user: { userId: string }, @Param("taskId") taskId: string) {
+  async remove(@CurrentUser() user: { userId: string }, @Param("taskId", CareIdPipe) taskId: string) {
     await this.careTasks.remove(user.userId, user.userId, taskId);
   }
 }

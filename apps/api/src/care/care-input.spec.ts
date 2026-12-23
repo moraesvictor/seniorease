@@ -1,5 +1,7 @@
 import { plainToInstance } from "class-transformer";
 import { validateSync } from "class-validator";
+import { LoginDto } from "../auth/dto/login.dto";
+import { RegisterDto } from "../auth/dto/register.dto";
 import { deviceLabel } from "./device-label";
 import { CareTaskDto } from "./dto/care-task.dto";
 import { DoseKeyDto } from "./dto/dose.dto";
@@ -37,6 +39,37 @@ describe("entrada de remédios", () => {
     ["weekdays", { weekdays: ["1"] }],
   ])("recusa %s inválido %j", (field, change) => {
     expect(invalidFields(MedicationDto, { ...valid, ...change })).toEqual([field]);
+  });
+});
+
+describe("entrada da conta", () => {
+  const valid = { name: " Ana ", email: " Ana@Example.com ", password: "senha-ficticia" };
+
+  it("limpa o nome e o email", () => {
+    expect(invalidFields(RegisterDto, valid)).toEqual([]);
+    expect(plainToInstance(RegisterDto, { ...valid, name: "A\u0000na" })).toMatchObject({
+      name: "Ana",
+      email: "Ana@Example.com",
+    });
+    expect(plainToInstance(LoginDto, valid).email).toBe("Ana@Example.com");
+  });
+
+  it.each([
+    ["name", "   "],
+    ["name", "\u0000\u0000\u0000"],
+    ["name", "a".repeat(81)],
+    ["name", ["Ana"]],
+    ["email", "ana"],
+    ["email", `${"a".repeat(300)}@example.com`],
+    ["password", "curta"],
+    ["password", "a".repeat(73)],
+    ["password", "senha\u0000ficticia"],
+  ])("recusa %s inválido", (field, value) => {
+    expect(invalidFields(RegisterDto, { ...valid, [field]: value })).toEqual([field]);
+  });
+
+  it("recusa senha longa demais ao entrar", () => {
+    expect(invalidFields(LoginDto, { ...valid, password: "a".repeat(1001) })).toEqual(["password"]);
   });
 });
 

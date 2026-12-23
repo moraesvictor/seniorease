@@ -86,6 +86,9 @@ export class World {
     await context.clock.install({ time: this.now() });
     const page = await context.newPage();
     page.on("pageerror", (error) => this.crashes.push(String(error)));
+    page.on("console", (message) => {
+      if (message.text().includes("Content Security Policy")) this.crashes.push(message.text());
+    });
     await page.goto(path);
     return page;
   }

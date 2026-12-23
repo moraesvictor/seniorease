@@ -29,6 +29,8 @@ cp apps/mobile/.env.example apps/mobile/.env
 
 Ajuste `DATABASE_URL` e `JWT_SECRET` em `apps/api/.env` se necessário (os valores padrão já funcionam com o `docker-compose.yml`).
 
+`TRUSTED_PROXIES` diz quantos proxies ficam na frente da API. Deixe vazio no desenvolvimento local e no Render, que já informa o endereço de quem chama. Em outra hospedagem, use o número de proxies dela.
+
 **Testando no celular físico:** troque `EXPO_PUBLIC_API_URL` em `apps/mobile/.env` para o IP da sua máquina na rede local (`hostname -I` no Linux) — `localhost` no `.env` só funciona em emulador rodando na mesma máquina; um celular físico não enxerga isso. Depois de editar, reinicie o `expo start` (variáveis `EXPO_PUBLIC_*` são lidas na subida do processo, não recarregam sozinhas).
 
 ## 4. Rodar as migrações do banco

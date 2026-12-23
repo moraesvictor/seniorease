@@ -86,11 +86,12 @@ docs/        architecture, decisions, accessibility, setup, CI/CD (Portuguese)
 pnpm test
 pnpm lint
 pnpm typecheck
+pnpm e2e
 ```
 
-There are 13 automated tests in five files. They cover two domain use cases, the API authentication service, the rendering of the web panel and the mobile accessibility tokens. There are no end-to-end tests.
+There are 13 automated tests in five files. They cover two domain use cases, the API authentication service, the rendering of the web panel and the mobile accessibility tokens. `pnpm e2e` needs Docker: it starts a temporary Postgres, the built API and the built web app, runs the Playwright tests in `apps/e2e` and removes what it started.
 
-GitHub Actions runs lint, typecheck, tests and build on every push and pull request.
+GitHub Actions runs lint, typecheck, tests, build and the end-to-end tests on every push and pull request.
 
 ## Known limitations
 

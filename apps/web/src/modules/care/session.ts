@@ -3,8 +3,14 @@ export type Access = "account" | "device";
 const TOKEN_KEY = "seniorease:token";
 const ACCESS_KEY = "seniorease:access";
 const PERSON_KEY = "seniorease:family-person";
+const RETURN_KEY = "seniorease:return-to";
+const HOME = "/family";
 
-export const hasToken = () => window.localStorage.getItem(TOKEN_KEY) !== null;
+const readToken = () => window.localStorage.getItem(TOKEN_KEY);
+
+export const hasToken = () => readToken() !== null;
+
+export const isCurrentToken = (token: unknown) => readToken() === token;
 
 export function readAccess(): Access | null {
   const access = window.localStorage.getItem(ACCESS_KEY);
@@ -23,6 +29,27 @@ export const dropToken = () => window.localStorage.removeItem(TOKEN_KEY);
 export function endSession() {
   dropToken();
   window.localStorage.removeItem(ACCESS_KEY);
+  window.sessionStorage.removeItem(RETURN_KEY);
+}
+
+export function expireSession(path: string) {
+  endSession();
+  window.sessionStorage.setItem(RETURN_KEY, path);
+}
+
+export const sessionExpired = () => window.sessionStorage.getItem(RETURN_KEY) !== null;
+
+export function internalPath(path: string | null) {
+  if (!path?.startsWith("/")) return HOME;
+  const { origin, pathname, search } = new URL(path, window.location.origin);
+  const isInternal = origin === window.location.origin && /^\/(family|dashboard|profile|tasks)(\/|$)/.test(pathname);
+  return isInternal ? `${pathname}${search}` : HOME;
+}
+
+export function takeReturnPath() {
+  const path = window.sessionStorage.getItem(RETURN_KEY);
+  window.sessionStorage.removeItem(RETURN_KEY);
+  return internalPath(path);
 }
 
 export const readChosenPerson = () => window.localStorage.getItem(PERSON_KEY);

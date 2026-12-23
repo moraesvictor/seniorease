@@ -12,7 +12,7 @@ import { deviceLabel } from "./device-label";
 
 const VALIDITY_MS = 15 * 60_000;
 const CLIENT_LIMIT = 20;
-const GLOBAL_LIMIT = 2000;
+const UNUSUAL_ATTEMPTS = 2000;
 
 @Injectable()
 export class CareDevicesService {
@@ -87,7 +87,7 @@ export class CareDevicesService {
 
   private async countAttempt(client: string): Promise<void> {
     await this.attempts.count(`pair:${this.codes.hash("client", client)}`, CLIENT_LIMIT);
-    await this.attempts.count("pair:all", GLOBAL_LIMIT);
+    await this.attempts.watch("pair:all", UNUSUAL_ATTEMPTS);
   }
 
   private async usable(client: Prisma.TransactionClient, code: string) {

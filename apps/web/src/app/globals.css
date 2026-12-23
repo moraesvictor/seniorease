@@ -433,6 +433,12 @@ button:focus-visible,
   border-top: 2px dashed var(--color-border-strong);
 }
 
+.se-note {
+  padding: var(--space-2);
+  border: 2px solid var(--color-border-strong);
+  border-radius: var(--radius);
+}
+
 .se-lead,
 .se-muted {
   color: var(--color-text-muted);

@@ -56,7 +56,7 @@ test("email repetido não troca a conta que já existe", async ({ world }) => {
   const ana = await world.account("Ana");
   const page = await world.open(null, { path: "/register" });
   await signUp(page, "Outra", ana.email, "outra-senha");
-  await expect(alert(page)).toContainText("Não foi possível criar sua conta");
+  await expect(alert(page)).toHaveText("Já existe uma conta com este email.");
   await expect(page).toHaveURL("/register");
   await page.goto("/login");
   await logIn(page, ana.email, ana.password);
@@ -67,9 +67,7 @@ test("email repetido explica que a conta já existe", async ({ world }) => {
   const ana = await world.account("Ana");
   const page = await world.open(null, { path: "/register" });
   await signUp(page, "Ana", ana.email);
-  await expect(alert(page)).toBeVisible();
-  test.fail();
-  await expect(alert(page)).toContainText(/já existe|já tem/i, { timeout: 1_000 });
+  await expect(alert(page)).toContainText(/já existe|já tem/i);
 });
 
 test("entrar, sair e não voltar sem senha", async ({ world }) => {
@@ -101,9 +99,7 @@ test("entrar funciona com o email em letras maiúsculas", async ({ world }) => {
   const ana = await world.account("Ana");
   const page = await world.open(null, { path: "/login" });
   await logIn(page, ana.email.toUpperCase(), ana.password);
-  await expect(alert(page).or(page.getByRole("heading", { name: "Quem você vai ajudar?" }))).toBeVisible();
-  test.fail();
-  await expect(alert(page)).toHaveCount(0, { timeout: 1_000 });
+  await expect(page.getByRole("heading", { name: "Quem você vai ajudar?" })).toBeVisible();
 });
 
 test("entrar sem internet fala da internet e não da senha", async ({ world }) => {
@@ -111,9 +107,68 @@ test("entrar sem internet fala da internet e não da senha", async ({ world }) =
   const page = await world.open(null, { path: "/login" });
   await page.route("**/auth/login", (route) => route.abort("internetdisconnected"));
   await logIn(page, ana.email, ana.password);
-  await expect(alert(page)).toBeVisible();
-  test.fail();
-  await expect(alert(page)).toContainText(/internet|conectar/i, { timeout: 1_000 });
+  await expect(alert(page)).toContainText(/internet|conectar/i);
+});
+
+test("conta criada com letras maiúsculas entra com minúsculas e não se repete", async ({ world }) => {
+  const email = `Ana.${randomUUID()}@Example.com`;
+  const page = await world.open(null, { path: "/register" });
+  await signUp(page, "Ana", email);
+  await expect(page).toHaveURL("/family");
+  await button(page, "Sair").click();
+  await logIn(page, email.toLowerCase(), "senha-ficticia");
+  await expect(page).toHaveURL("/family");
+  await button(page, "Sair").click();
+  await page.goto("/register");
+  await signUp(page, "Ana", email.toUpperCase());
+  await expect(alert(page)).toHaveText("Já existe uma conta com este email.");
+});
+
+test("duas contas antigas parecidas continuam separadas", async ({ world }) => {
+  const first = await world.account("Ana");
+  const second = await world.account("Bia");
+  const written = first.email.replace("example", "Example");
+  await world.sql(`update users set email = $1 where email = $2`, [written, second.email]);
+  for (const [email, name] of [
+    [first.email, "Ana"],
+    [written, "Bia"],
+  ] as const) {
+    const page = await world.open(null, { path: "/login" });
+    await logIn(page, email, first.password);
+    await expect(page).toHaveURL("/family");
+    await page.goto("/profile");
+    await expect(page.getByText(name, { exact: true })).toBeVisible();
+  }
+});
+
+for (const [path, action] of [
+  ["/login", "/auth/login"],
+  ["/register", "/auth/register"],
+] as const) {
+  test(`servidor fora do ar em ${path} não culpa os dados`, async ({ world }) => {
+    const page = await world.open(null, { path });
+    await page.route(`**${action}`, (route) => route.fulfill({ status: 503, body: "x" }));
+    const email = `${randomUUID()}@example.com`;
+    if (path === "/login") await logIn(page, email, "senha-ficticia");
+    else await signUp(page, "Ana", email);
+    await expect(alert(page)).toHaveText("O SeniorEase está com um problema agora. Tente de novo em alguns minutos.");
+  });
+}
+
+test("quando a sessão termina, explica e volta para a mesma tela", async ({ world }) => {
+  const { ana } = await world.family();
+  const page = await world.open(ana, { path: "/family/medications" });
+  await expect(button(page, "Adicionar remédio")).toBeVisible();
+  await page.waitForLoadState("networkidle");
+  await world.travel(8 * DAY);
+  await link(page, "Histórico").click();
+  await expect(page).toHaveURL("/login");
+  await expect(page.getByRole("status").filter({ hasText: "Sua sessão terminou." })).toBeVisible();
+  await logIn(page, ana.email, ana.password);
+  await expect(page).toHaveURL("/family/history");
+  await button(page, "Sair").click();
+  await expect(page).toHaveURL("/login");
+  await expect(page.getByText("Sua sessão terminou.")).toHaveCount(0);
 });
 
 test("sessão vencida volta para a entrada", async ({ world }) => {

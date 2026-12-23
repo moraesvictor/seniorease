@@ -5,6 +5,8 @@ import { AccessibilityProvider } from "../accessibility/accessibility-provider";
 import "./globals.css";
 import "./person.css";
 
+export const dynamic = "force-dynamic";
+
 const atkinson = localFont({
   src: "./fonts/atkinson-hyperlegible-next-latin-wght-normal.woff2",
   weight: "200 800",

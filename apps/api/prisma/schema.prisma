@@ -33,8 +33,19 @@ model User {
   careDevices           CareDevice[]
   careEvents            CareEvent[]
   medications           CareMedication[]
+  loginOrigins          LoginOrigin[]
 
   @@map("users")
+}
+
+model LoginOrigin {
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  originHash String
+  seenAt     DateTime
+
+  @@id([userId, originHash])
+  @@map("login_origins")
 }
 
 model AccessibilitySettings {

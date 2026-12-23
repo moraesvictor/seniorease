@@ -1,6 +1,9 @@
 import { Injectable, ServiceUnavailableException, UnauthorizedException } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { OAuth2Client } from "google-auth-library";
+import { cleanText } from "../care/dto/text";
+
+const NAME_LENGTH = 80;
 
 export interface GoogleIdentity {
   sub: string;
@@ -25,7 +28,9 @@ export class GoogleIdentityService {
       throw new UnauthorizedException("Não foi possível confirmar sua conta do Google.");
     }
 
-    return { sub: payload.sub, email: payload.email, name: payload.name ?? payload.email };
+    const email = String(cleanText(payload.email));
+    const name = String(cleanText(payload.name ?? "")) || email;
+    return { sub: payload.sub, email, name: name.slice(0, NAME_LENGTH).trim() };
   }
 
   private async readPayload(client: OAuth2Client, clientId: string, code: string) {

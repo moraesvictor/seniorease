@@ -3,8 +3,9 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useAccessibility } from "@/accessibility/use-accessibility";
-import { ApiError, apiFetch } from "@/lib/api-client";
-import { startSession } from "@/modules/care/session";
+import { apiFetch } from "@/lib/api-client";
+import { entryError } from "@/modules/care/entry-error";
+import { startSession, takeReturnPath } from "@/modules/care/session";
 
 interface CodeResponse {
   code?: string;
@@ -103,9 +104,9 @@ export function GoogleSignIn() {
       });
       startSession(accessToken, "account");
       await syncFromAccount();
-      router.push("/family");
+      router.push(takeReturnPath());
     } catch (failure) {
-      setError(failure instanceof ApiError && failure.status === 409 ? failure.message : GENERIC_ERROR);
+      setError(entryError(failure, GENERIC_ERROR));
       setIsWaiting(false);
     }
   }

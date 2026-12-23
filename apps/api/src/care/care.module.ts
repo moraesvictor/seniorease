@@ -4,8 +4,7 @@ import { TasksModule } from "../tasks/tasks.module";
 import { CareAccessModule } from "./care-access.module";
 import { CarePairingController } from "./care-pairing.controller";
 import { CareController } from "./care.controller";
-import { CareAttemptsService } from "./care-attempts.service";
-import { CareCodesService } from "./care-codes.service";
+import { CareAttemptsModule } from "./care-attempts.module";
 import { CareDevicesService } from "./care-devices.service";
 import { CareDosesService } from "./care-doses.service";
 import { CareInvitesService } from "./care-invites.service";
@@ -13,17 +12,15 @@ import { CareMedicationsService } from "./care-medications.service";
 import { CareNetworkService } from "./care-network.service";
 
 @Module({
-  imports: [AuthModule, CareAccessModule, TasksModule],
+  imports: [AuthModule, CareAccessModule, CareAttemptsModule, TasksModule],
   controllers: [CareController, CarePairingController],
   providers: [
-    CareAttemptsService,
-    CareCodesService,
     CareDevicesService,
     CareDosesService,
     CareInvitesService,
     CareMedicationsService,
     CareNetworkService,
   ],
-  exports: [CareAttemptsService, CareNetworkService],
+  exports: [CareAttemptsModule, CareNetworkService],
 })
 export class CareModule {}

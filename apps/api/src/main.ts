@@ -1,12 +1,12 @@
 import "reflect-metadata";
-import { ValidationPipe } from "@nestjs/common";
 import { NestFactory } from "@nestjs/core";
+import type { NestExpressApplication } from "@nestjs/platform-express";
 import { AppModule } from "./app.module";
+import { setUpHttp } from "./http-setup";
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
-  app.enableCors();
-  app.useGlobalPipes(new ValidationPipe({ whitelist: true, transform: true, stopAtFirstError: true }));
+  const app = await NestFactory.create<NestExpressApplication>(AppModule);
+  setUpHttp(app);
 
   const port = process.env.PORT ?? 3333;
   await app.listen(port);

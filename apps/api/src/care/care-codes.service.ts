@@ -5,7 +5,7 @@ import { createHmac, randomInt } from "node:crypto";
 const ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 const CODE_LENGTH = 8;
 
-export type CodePurpose = "invite" | "pairing" | "client";
+export type CodePurpose = "invite" | "pairing" | "client" | "account";
 
 @Injectable()
 export class CareCodesService {

@@ -1,14 +1,16 @@
-import { IsEmail, IsString, MinLength } from "class-validator";
+import { IsEmail, Length, NotContains } from "class-validator";
+import { Trimmed } from "../../care/dto/text";
 
 export class RegisterDto {
-  @IsString()
-  @MinLength(2, { message: "Informe seu nome completo." })
+  @Trimmed()
+  @Length(2, 80, { message: "Informe seu nome com 2 a 80 letras." })
   name!: string;
 
+  @Trimmed()
   @IsEmail({}, { message: "Informe um email válido." })
   email!: string;
 
-  @IsString()
-  @MinLength(8, { message: "A senha precisa ter ao menos 8 caracteres." })
+  @NotContains("\u0000", { message: "Use só letras, números e símbolos na senha." })
+  @Length(8, 72, { message: "A senha precisa ter de 8 a 72 caracteres." })
   password!: string;
 }

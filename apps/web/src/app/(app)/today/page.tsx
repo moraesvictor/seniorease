@@ -9,24 +9,45 @@ import { CheckCircleIcon } from "@/components/ui/icons";
 import { PageContainer } from "@/components/ui/PageContainer";
 import { CarePending } from "@/modules/care/care-pending";
 import { useCare } from "@/modules/care/care-provider";
-import { dateKey, firstName, formatDate, formatInstant, formatTime, joinNames } from "@/modules/care/care-text";
-import { isSameDose, splitDoses, useToday } from "@/modules/care/use-today";
+import {
+  atTime,
+  dateKey,
+  firstName,
+  formatDate,
+  formatInstant,
+  formatTime,
+  joinNames,
+  ofTime,
+} from "@/modules/care/care-text";
+import { isSameDose } from "@/modules/care/dose-outcome";
+import { useSettled } from "@/modules/care/use-settled";
+import { splitDoses, useToday } from "@/modules/care/use-today";
 import { useTasks } from "@/modules/tasks/use-tasks";
 
 const REFRESH_MS = 60_000;
 const SUCCESS_MS = 60_000;
 
-function confirmationText(dose: Dose, personId: string, timeZone: string) {
+function confirmationText(dose: Dose, personId: string) {
   if (!dose.confirmedBy) return "";
   const who = dose.confirmedBy.userId === personId ? "Você" : dose.confirmedBy.name;
-  return `${who} confirmou às ${formatInstant(dose.confirmedBy.at, timeZone)}.`;
+  return `${who} confirmou às ${formatInstant(dose.confirmedBy.at, dose.timeZone)}.`;
 }
 
-function DoseRow({ dose, detail, children }: { dose: Dose; detail?: string; children?: ReactNode }) {
+const doseKey = (dose: DoseKey) => `${dose.medicationId}-${dose.scheduledFor}`;
+
+function DoseRow({ dose, isYesterday, detail, children }: {
+  dose: Dose;
+  isYesterday: boolean;
+  detail?: string;
+  children?: ReactNode;
+}) {
   return (
     <Card as="li" className="se-section">
       <div className="pe-row">
-        <span className="pe-time">{formatTime(dose.time)}</span>
+        <span className="pe-time">
+          {isYesterday && "Ontem, "}
+          {formatTime(dose.time)}
+        </span>
         <div>
           <strong>{dose.name}</strong>
           <p className="se-muted">{detail ?? dose.instructions}</p>
@@ -90,6 +111,16 @@ export default function TodayPage() {
   }, [justConfirmed]);
 
   const { day } = today;
+  const { pending, later, confirmed } = day ? splitDoses(day) : { pending: [], later: [], confirmed: [] };
+  const done = (justConfirmed && confirmed.find((dose) => isSameDose(dose, justConfirmed))) || null;
+  const layout = [
+    ...pending.map((dose) => [doseKey(dose), dose.status, dose.claimedBy?.at, dose.snooze?.count].join()),
+    done && doseKey(done),
+    today.loadError,
+    today.actionError,
+  ].join("|");
+  const isSettled = useSettled(day && overview ? layout : null);
+
   if (!overview || !day || tasks.isLoading) {
     return (
       <CarePending
@@ -103,15 +134,47 @@ export default function TodayPage() {
     );
   }
 
-  const { current, waiting, later, confirmed } = splitDoses(day.doses);
-  const done = justConfirmed && confirmed.find((dose) => isSameDose(dose, justConfirmed));
-  const stillWaiting = done && current ? [current, ...waiting] : waiting;
+  const main = done ? null : (pending[0] ?? null);
+  const waiting = pending.filter((dose) => dose !== main);
   const earlier = confirmed.filter((dose) => dose !== done);
   const todayTasks = tasks.activeTasks.filter((task) => isForToday(task, day.date, day.timeZone));
   const helpers = overview.network.map((member) => firstName(member.name));
   const isMine = (dose: Dose) => dose.confirmedBy?.userId === overview.personId;
+  const isYesterday = (dose: Dose) => Boolean(day.fromYesterday?.includes(dose));
+  const doseLabel = (dose: Dose) => `${dose.name}, ${formatTime(dose.time)}${isYesterday(dose) ? " de ontem" : ""}`;
+  const isLocked = today.saving !== null || !isSettled;
+
+  function takeLabel(dose: Dose) {
+    if (today.saving?.action === "confirm" && isSameDose(today.saving.dose, dose)) return "Salvando...";
+    if (pending.length === 1 && dose === main) return "Já tomei";
+    const moment = isYesterday(dose) ? `de ontem, ${formatTime(dose.time)}` : ofTime(dose.time);
+    const hasTwin = pending.some((other) => other !== dose && other.time === dose.time && isYesterday(other) === isYesterday(dose));
+    return hasTwin ? `Já tomei ${dose.name} ${moment}` : `Já tomei o ${moment}`;
+  }
+
+  function momentText(dose: Dose) {
+    const time = formatTime(dose.time);
+    if (dose.status === "now") return `Agora, ${time}${isYesterday(dose) ? " de ontem" : ""}`;
+    return `${isYesterday(dose) ? `Ontem, ${time}` : `Era ${atTime(dose.time)}`}. Não confirmado.`;
+  }
+
+  function takeButton(dose: Dose) {
+    return (
+      <Button
+        key={doseKey(dose)}
+        className="pe-take"
+        disabled={today.saving !== null}
+        aria-disabled={isLocked}
+        aria-describedby={`dose-${doseKey(dose)}`}
+        onClick={() => handleConfirm(dose)}
+      >
+        {takeLabel(dose)}
+      </Button>
+    );
+  }
 
   async function handleConfirm(dose: Dose) {
+    if (isLocked) return;
     if ((await today.confirm(dose)) !== "failed") {
       setJustConfirmed(dose);
       setFocusRequest((request) => request + 1);
@@ -119,6 +182,7 @@ export default function TodayPage() {
   }
 
   async function handleUndo(dose: Dose) {
+    if (isLocked) return;
     if ((await today.undo(dose)) !== "failed") {
       setJustConfirmed(null);
       setFocusRequest((request) => request + 1);
@@ -126,6 +190,7 @@ export default function TodayPage() {
   }
 
   async function handleSnooze(dose: Dose) {
+    if (isLocked) return;
     if ((await today.snooze(dose)) === "outdated") {
       setJustConfirmed(dose);
       setFocusRequest((request) => request + 1);
@@ -172,64 +237,78 @@ export default function TodayPage() {
               {isMine(done) ? "Tudo certo!" : "Já estava confirmado"}
             </h2>
             <p>
-              <strong>{done.name}</strong>
+              <strong>{done.name}</strong>, {isYesterday(done) ? `ontem ${atTime(done.time)}` : ofTime(done.time)}
             </p>
-            <p>{confirmationText(done, overview.personId, day.timeZone)}</p>
+            <p>{confirmationText(done, overview.personId)}</p>
             {isMine(done) && helpers.length > 0 && (
               <p>
                 {joinNames(helpers)} {helpers.length > 1 ? "podem" : "pode"} ver.
               </p>
             )}
           </div>
-          {current && <Button onClick={handleContinue}>Ver o próximo remédio</Button>}
-          <Button variant="secondary" disabled={today.saving !== null} onClick={() => handleUndo(done)}>
+          {pending.length > 0 && <Button onClick={handleContinue}>Ver o próximo remédio</Button>}
+          <Button
+            variant="secondary"
+            disabled={today.saving !== null}
+            aria-disabled={isLocked}
+            onClick={() => handleUndo(done)}
+          >
             Desfazer
           </Button>
         </section>
-      ) : current ? (
+      ) : main ? (
         <section className="pe-now" aria-labelledby="main-heading">
-          <p>
-            {current.status === "now"
-              ? `Agora, ${formatTime(current.time)}`
-              : `Era às ${formatTime(current.time)}. Não confirmado.`}
-          </p>
+          <p>{momentText(main)}</p>
           <h2 id="main-heading" ref={mainHeading} tabIndex={-1}>
-            {current.name}
+            <span id={`dose-${doseKey(main)}`}>{main.name}</span>
           </h2>
-          {current.instructions && <p>{current.instructions}</p>}
-          {current.claimedBy && current.claimedBy.userId !== overview.personId && (
-            <p>{current.claimedBy.name} avisou que vai ver isso.</p>
+          {main.instructions && <p>{main.instructions}</p>}
+          {main.claimedBy && main.claimedBy.userId !== overview.personId && (
+            <p>{main.claimedBy.name} avisou que vai ver isso.</p>
           )}
-          <Button className="pe-take" disabled={today.saving !== null} onClick={() => handleConfirm(current)}>
-            {today.saving === "confirm" ? "Salvando..." : "Já tomei"}
-          </Button>
-          <Button variant="secondary" className="pe-snooze" onClick={() => handleSnooze(current)}>
+          {takeButton(main)}
+          <Button
+            key={`snooze-${doseKey(main)}`}
+            variant="secondary"
+            className="pe-snooze"
+            aria-disabled={isLocked}
+            onClick={() => handleSnooze(main)}
+          >
             Lembrar daqui a pouco
           </Button>
           <p role="status" className="pe-live pe-snoozed">
-            {current.snooze &&
-              `Tudo bem. Sua rede de apoio vai ver que você pediu mais tempo. Pedido feito às ${formatInstant(current.snooze.lastAt, day.timeZone)}.`}
+            {main.snooze &&
+              `Tudo bem. Sua rede de apoio vai ver que você pediu mais tempo. Pedido feito às ${formatInstant(main.snooze.lastAt, main.timeZone)}.`}
           </p>
         </section>
       ) : (
         <Card as="section" className="se-section" aria-labelledby="main-heading">
           <h2 id="main-heading" ref={mainHeading} tabIndex={-1} className="pe-focus">
-            {day.doses.length > 0 ? "Nenhum remédio para confirmar agora" : "Nenhum remédio para hoje"}
+            {later.length + confirmed.length > 0 ? "Nenhum remédio para confirmar agora" : "Nenhum remédio para hoje"}
           </h2>
-          {later[0] && <p>O próximo é às {formatTime(later[0].time)}.</p>}
+          {later[0] && <p>O próximo é {atTime(later[0].time)}.</p>}
         </Card>
       )}
 
-      {stillWaiting.length > 0 && (
+      {waiting.length > 0 && (
         <section className="se-section" aria-labelledby="waiting-heading">
           <h2 id="waiting-heading">Falta confirmar também</h2>
           <ul className="se-list">
-            {stillWaiting.map((dose) => (
-              <DoseRow
-                key={`${dose.medicationId}-${dose.scheduledFor}`}
-                dose={dose}
-                detail={dose.status === "now" ? "Agora" : "Não confirmado"}
-              />
+            {waiting.map((dose) => (
+              <Card as="li" key={doseKey(dose)} className="se-section">
+                <div className="pe-row">
+                  <span className="pe-time">
+                    {isYesterday(dose) && "Ontem, "}
+                    {formatTime(dose.time)}
+                  </span>
+                  <div>
+                    <strong id={`dose-${doseKey(dose)}`}>{dose.name}</strong>
+                    {dose.instructions && <p>{dose.instructions}</p>}
+                    <p className="se-muted">{dose.status === "now" ? "Agora" : "Não confirmado"}</p>
+                  </div>
+                </div>
+                {takeButton(dose)}
+              </Card>
             ))}
           </ul>
         </section>
@@ -240,7 +319,7 @@ export default function TodayPage() {
           <h2 id="later-heading">Depois</h2>
           <ul className="se-list">
             {later.map((dose) => (
-              <DoseRow key={`${dose.medicationId}-${dose.scheduledFor}`} dose={dose} />
+              <DoseRow key={doseKey(dose)} dose={dose} isYesterday={false} />
             ))}
           </ul>
         </section>
@@ -294,15 +373,17 @@ export default function TodayPage() {
           <ul className="se-list">
             {earlier.map((dose) => (
               <DoseRow
-                key={`${dose.medicationId}-${dose.scheduledFor}`}
+                key={doseKey(dose)}
                 dose={dose}
-                detail={confirmationText(dose, overview.personId, day.timeZone)}
+                isYesterday={isYesterday(dose)}
+                detail={confirmationText(dose, overview.personId)}
               >
                 <div className="se-actions">
                   <Button
                     variant="secondary"
                     disabled={today.saving !== null}
-                    aria-label={`Desfazer ${dose.name}, ${formatTime(dose.time)}`}
+                    aria-disabled={isLocked}
+                    aria-label={`Desfazer ${doseLabel(dose)}`}
                     onClick={() => handleUndo(dose)}
                   >
                     Desfazer

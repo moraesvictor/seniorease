@@ -18,6 +18,19 @@ const later = makeDose({
   scheduledFor: "2026-12-22T23:00:00.000Z",
 });
 
+const vitamin = makeDose({
+  medicationId: "vitamina",
+  name: "Vitamina",
+  time: "10:00",
+  scheduledFor: "2026-12-22T13:00:00.000Z",
+});
+
+async function ready(name: string) {
+  const button = await screen.findByRole("button", { name });
+  await waitFor(() => expect(button).toHaveAttribute("aria-disabled", "false"), { timeout: 2_000 });
+  return button;
+}
+
 describe("TodayPage", () => {
   beforeEach(() => startSession("token", "device"));
 
@@ -45,7 +58,7 @@ describe("TodayPage", () => {
       scheduledFor: "2026-12-22T11:00:00.000Z",
     });
 
-    fireEvent.click(screen.getByRole("button", { name: "Desfazer" }));
+    fireEvent.click(await ready("Desfazer"));
     expect(await screen.findByRole("button", { name: "Já tomei" })).toBeInTheDocument();
     expect(calls.some((call) => call.route === UNDO)).toBe(true);
   });
@@ -64,22 +77,75 @@ describe("TodayPage", () => {
     expect(screen.getByRole("button", { name: "Desfazer" })).toBeEnabled();
   });
 
-  it("mostra a mais antiga sem confirmar e deixa as outras na lista", async () => {
-    const vitamin = makeDose({
-      medicationId: "vitamina",
-      name: "Vitamina",
-      time: "09:00",
-      status: "unconfirmed",
-      scheduledFor: "2026-12-22T12:00:00.000Z",
+  it("mostra a mais antiga primeiro e dá um botão com a hora para cada uma", async () => {
+    const calls = mockApi({
+      [DAY]: makeDay([vitamin, makeDose({ status: "unconfirmed" })]),
+      [TASKS]: [],
+      [CONFIRM]: makeDay([{ ...vitamin, status: "confirmed", confirmedBy: mine }, makeDose({ status: "unconfirmed" })]),
     });
-    mockApi({ [DAY]: makeDay([vitamin, makeDose({ status: "unconfirmed" })]), [TASKS]: [] });
     renderWithCare(<TodayPage />);
 
-    expect(await screen.findByRole("heading", { name: "Remédio da pressão" })).toBeInTheDocument();
-    expect(screen.getByText("Era às 8h. Não confirmado.")).toBeInTheDocument();
+    const main = await screen.findByRole("region", { name: "Remédio da pressão" });
+    expect(within(main).getByText("Era às 8h. Não confirmado.")).toBeInTheDocument();
+    expect(within(main).getByRole("button", { name: "Já tomei o das 8h" })).toHaveAccessibleDescription("Remédio da pressão");
     const waiting = screen.getByRole("region", { name: "Falta confirmar também" });
-    expect(within(waiting).getByText("Vitamina")).toBeInTheDocument();
-    expect(screen.getAllByRole("button", { name: "Já tomei" })).toHaveLength(1);
+    fireEvent.click(within(waiting).getByRole("button", { name: "Já tomei o das 10h" }));
+    expect(await screen.findByRole("heading", { name: "Tudo certo!" })).toBeInTheDocument();
+    expect(calls.find((call) => call.route === CONFIRM)?.body).toMatchObject({ medicationId: "vitamina" });
+    expect(screen.getByRole("button", { name: "Já tomei o das 8h" })).toBeInTheDocument();
+  });
+
+  it("escreve o nome no botão quando dois remédios têm a mesma hora", async () => {
+    mockApi({ [DAY]: makeDay([makeDose(), makeDose({ medicationId: "b", name: "Metformina" })]), [TASKS]: [] });
+    renderWithCare(<TodayPage />);
+    expect(await screen.findByRole("button", { name: "Já tomei Remédio da pressão das 8h" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Já tomei Metformina das 8h" })).toBeInTheDocument();
+  });
+
+  it("mantém a dose de ontem à noite, marcada como de ontem", async () => {
+    const night = makeDose({
+      time: "23:50",
+      status: "unconfirmed",
+      scheduledFor: "2026-12-22T02:50:00.000Z",
+    });
+    const taken = { ...night, medicationId: "b", name: "Metformina", status: "confirmed" as const, confirmedBy: mine };
+    mockApi({ [DAY]: makeDay([vitamin], [night, taken]), [TASKS]: [] });
+    renderWithCare(<TodayPage />);
+    expect(await screen.findByText("Ontem, 23h50. Não confirmado.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Já tomei o de ontem, 23h50" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Desfazer Metformina, 23h50 de ontem" })).toBeInTheDocument();
+  });
+
+  it("ignora o toque quando a lista acabou de mudar", async () => {
+    const routes: Record<string, unknown> = { [DAY]: makeDay([makeDose(), vitamin]), [TASKS]: [] };
+    const calls = mockApi(routes);
+    renderWithCare(<TodayPage />);
+    const before = await screen.findByRole("button", { name: "Já tomei o das 8h" });
+    routes[DAY] = makeDay([makeDose({ status: "confirmed", confirmedBy: hers }), vitamin]);
+    fireEvent(window, new Event("online"));
+
+    const after = await screen.findByRole("button", { name: "Já tomei" });
+    expect(before).not.toBeInTheDocument();
+    fireEvent.click(after);
+    expect(calls.some((call) => call.route === CONFIRM)).toBe(false);
+    fireEvent.click(await ready("Já tomei"));
+    await waitFor(() => expect(calls.some((call) => call.route === CONFIRM)).toBe(true));
+  });
+
+  it("mostra como confirmada a dose que chegou ao servidor sem resposta", async () => {
+    const routes: Record<string, unknown> = {
+      [DAY]: makeDay([makeDose()]),
+      [TASKS]: [],
+      [CONFIRM]: () => {
+        routes[DAY] = makeDay([makeDose({ status: "confirmed", confirmedBy: mine })]);
+        throw new TypeError("fetch");
+      },
+    };
+    mockApi(routes);
+    renderWithCare(<TodayPage />);
+    fireEvent.click(await screen.findByRole("button", { name: "Já tomei" }));
+    expect(await screen.findByRole("heading", { name: "Tudo certo!" })).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 
   it("mantém a dose na tela quando a confirmação falha", async () => {
@@ -88,7 +154,7 @@ describe("TodayPage", () => {
 
     fireEvent.click(await screen.findByRole("button", { name: "Já tomei" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Não foi possível confirmar agora");
-    expect(screen.getByRole("button", { name: "Já tomei" })).toBeEnabled();
+    expect(await ready("Já tomei")).toBeEnabled();
   });
 
   it("avisa a rede quando a pessoa pede mais tempo e mantém Já tomei", async () => {

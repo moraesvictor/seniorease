@@ -106,6 +106,13 @@
   min-width: 0;
 }
 
+.pe-done > *,
+.pe-row > div,
+.pe-take {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
 .pe-time {
   min-width: 3em;
   font-weight: 700;

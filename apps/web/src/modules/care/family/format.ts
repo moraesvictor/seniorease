@@ -1,4 +1,4 @@
-import type { DoseActor, MedicationInput } from "@seniorease/domain";
+import type { Dose, DoseActor, MedicationInput } from "@seniorease/domain";
 import { ApiError } from "@/lib/api-client";
 
 export const WEEKDAYS = ["Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado"];
@@ -28,6 +28,10 @@ export function isEveryDay(weekdays: number[]) {
 export function formatTime(time: string) {
   const [hour = "", minute = "00"] = time.split(":");
   return `${Number(hour)}h${minute === "00" ? "" : minute}`;
+}
+
+export function spokenTime({ time }: Pick<Dose, "time">, isYesterday: boolean) {
+  return `${formatTime(time)}${isYesterday ? " de ontem" : ""}`;
 }
 
 export function formatTimes(times: string[]) {

@@ -1,8 +1,9 @@
 "use client";
 
-import type { Medication, MedicationInput } from "@seniorease/domain";
+import { timeZoneLabel, type Medication, type MedicationInput } from "@seniorease/domain";
 import { useCallback, useState } from "react";
 import { Button } from "@/components/ui/Button";
+import { ButtonLink } from "@/components/ui/ButtonLink";
 import { Card } from "@/components/ui/Card";
 import { PlusIcon, TrashIcon } from "@/components/ui/icons";
 import { PageContainer } from "@/components/ui/PageContainer";
@@ -95,6 +96,21 @@ export default function FamilyMedicationsPage() {
         </div>
       )}
       {medications?.length === 0 && <p>Nenhum remédio cadastrado.</p>}
+
+      {medications && (
+        <div className="se-stack">
+          <p>
+            As horas seguem o relógio de {person.name}: <strong>{timeZoneLabel(person.timeZone)}</strong>.
+          </p>
+          {canEdit && (
+            <div className="se-actions">
+              <ButtonLink href="/family/time-zone" variant="secondary">
+                Mudar o horário do lugar
+              </ButtonLink>
+            </div>
+          )}
+        </div>
+      )}
 
       {sorted.length > 0 && (
         <ul className="se-list">

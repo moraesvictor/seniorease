@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/Button";
+import { ButtonLink } from "@/components/ui/ButtonLink";
 import { Card } from "@/components/ui/Card";
 import { PageContainer } from "@/components/ui/PageContainer";
 import { careClient } from "@/modules/care/care-client";
@@ -14,12 +15,12 @@ import {
   matchesFilter,
   type HistoryFilter,
 } from "@/modules/care/family/history";
-import { ClockIcon, ErrorNote, LoadError, PageTitle } from "@/modules/care/family/ui";
+import { AttentionIcon, ClockIcon, ErrorNote, LoadError, PageTitle } from "@/modules/care/family/ui";
 import { useLoaded } from "@/modules/care/family/use-loaded";
 
 async function loadHistory(personId: string) {
-  const [{ date, timeZone }, page] = await Promise.all([careClient.day(personId), careClient.history(personId)]);
-  return { ...page, today: date, timeZone };
+  const [{ date }, page] = await Promise.all([careClient.day(personId), careClient.history(personId)]);
+  return { ...page, today: date };
 }
 
 export default function FamilyHistoryPage() {
@@ -56,13 +57,13 @@ export default function FamilyHistoryPage() {
   }
 
   const events = history?.events.filter((event) => matchesFilter(event, filter)) ?? [];
-  const days = history ? groupByDay(events, history.today, history.timeZone) : [];
+  const days = history ? groupByDay(events, history.today) : [];
 
   return (
     <PageContainer>
       <div className="se-page-intro">
         <PageTitle>Histórico de {person.name}</PageTitle>
-        <p className="se-lead">O que cada pessoa fez, do mais novo para o mais antigo.</p>
+        <p className="se-lead">O que cada pessoa fez, do mais novo para o mais antigo. Mostra também os remédios que ficaram sem confirmação.</p>
       </div>
 
       {error && <LoadError message={error} onRetry={reload} />}
@@ -93,9 +94,9 @@ export default function FamilyHistoryPage() {
             <p>{history.nextCursor ? "Nada deste tipo nas ações mais novas." : "Nada deste tipo no histórico."}</p>
           )}
 
-          {days.map((day) => (
-            <section key={day.date} className="se-section" aria-labelledby={`day-${day.date}`}>
-              <h2 id={`day-${day.date}`}>{day.title}</h2>
+          {days.map((day, index) => (
+            <section key={`${index}-${day.date}`} className="se-section" aria-labelledby={`day-${index}`}>
+              <h2 id={`day-${index}`}>{day.title}</h2>
               <Card>
                 <ol className="fam-doses">
                   {day.events.map((event) => (
@@ -105,10 +106,11 @@ export default function FamilyHistoryPage() {
                       tabIndex={event.id === firstNewId ? -1 : undefined}
                       ref={event.id === firstNewId ? firstNew : undefined}
                     >
-                      <strong className="fam-dose-time">{formatInstant(event.at, history.timeZone)}</strong>
+                      <strong className="fam-dose-time">{formatInstant(event.at, event.timeZone)}</strong>
                       <p>
                         {event.type === "dose_snoozed" && <ClockIcon />}
-                        <span>{describeEvent(event, person.name, history.timeZone)}</span>
+                        {event.type === "dose_unconfirmed" && <AttentionIcon />}
+                        <span>{describeEvent(event, person.name)}</span>
                       </p>
                     </li>
                   ))}
@@ -126,6 +128,11 @@ export default function FamilyHistoryPage() {
               </Button>
             </div>
           )}
+          <div className="se-actions">
+            <ButtonLink href="/family/days" variant="secondary">
+              Ver um dia de cada vez
+            </ButtonLink>
+          </div>
           {!history.nextCursor && <p className="se-muted">Este é o começo do histórico.</p>}
         </>
       )}

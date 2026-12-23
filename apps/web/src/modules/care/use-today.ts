@@ -1,13 +1,11 @@
 "use client";
 
-import type { CareDay, Dose, DoseKey } from "@seniorease/domain";
+import type { CareDay, Dose } from "@seniorease/domain";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError } from "@/lib/api-client";
 import { careClient } from "./care-client";
 import { errorText } from "./care-text";
-
-export const isSameDose = (a: DoseKey, b: DoseKey) =>
-  a.medicationId === b.medicationId && a.scheduledFor === b.scheduledFor;
+import { checkDay, isDone, isSameDose } from "./dose-outcome";
 
 type DoseAction = "confirm" | "undo" | "snooze";
 type DoseResult = "saved" | "outdated" | "failed";
@@ -18,15 +16,17 @@ const ACTIONS = {
   snooze: { send: careClient.snoozeDose, failed: "Não foi possível avisar a sua rede agora. Tente de novo." },
 };
 
-export function splitDoses(doses: Dose[]) {
-  const ordered = [...doses].sort((a, b) => a.scheduledFor.localeCompare(b.scheduledFor));
-  const current =
-    ordered.find((dose) => dose.status === "now") ?? ordered.find((dose) => dose.status === "unconfirmed") ?? null;
+const isPending = (dose: Dose) => dose.status === "now" || dose.status === "unconfirmed";
+
+export const allDoses = ({ doses, fromYesterday = [] }: CareDay) =>
+  [...fromYesterday, ...doses].sort((a, b) => a.scheduledFor.localeCompare(b.scheduledFor));
+
+export function splitDoses(day: CareDay) {
+  const doses = allDoses(day);
   return {
-    current,
-    waiting: ordered.filter((dose) => dose !== current && (dose.status === "now" || dose.status === "unconfirmed")),
-    later: ordered.filter((dose) => dose.status === "later"),
-    confirmed: ordered.filter((dose) => dose.status === "confirmed"),
+    pending: doses.filter(isPending),
+    later: doses.filter((dose) => dose.status === "later"),
+    confirmed: doses.filter((dose) => dose.status === "confirmed"),
   };
 }
 
@@ -34,7 +34,7 @@ export function useToday(personId: string | undefined, onUnauthorized: () => Pro
   const [day, setDay] = useState<CareDay | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
-  const [saving, setSaving] = useState<DoseAction | null>(null);
+  const [saving, setSaving] = useState<{ action: DoseAction; dose: Dose } | null>(null);
   const latest = useRef(0);
   const busy = useRef(false);
 
@@ -60,24 +60,28 @@ export function useToday(personId: string | undefined, onUnauthorized: () => Pro
     };
   }, [load]);
 
-  async function change(action: DoseAction, dose: DoseKey): Promise<DoseResult> {
+  async function change(action: DoseAction, dose: Dose): Promise<DoseResult> {
     if (!personId || busy.current) return "failed";
     busy.current = true;
     latest.current += 1;
-    setSaving(action);
+    setSaving({ action, dose });
     setActionError(null);
     try {
       setDay(await ACTIONS[action].send(personId, { medicationId: dose.medicationId, scheduledFor: dose.scheduledFor }));
       return "saved";
     } catch (failure) {
-      if (failure instanceof ApiError && failure.status === 409) {
-        const updated = await careClient.day(personId).catch(() => null);
+      if (failure instanceof ApiError && failure.status === 401) {
+        await onUnauthorized();
+      } else {
+        const updated = await checkDay(personId);
         if (updated) {
+          const after = allDoses(updated).find((candidate) => isSameDose(candidate, dose));
           setDay(updated);
-          return "outdated";
+          setLoadError(null);
+          if (isDone(action, dose, after)) return "saved";
+          if (action === "snooze" && after?.status === "confirmed") return "outdated";
         }
       }
-      if (failure instanceof ApiError && failure.status === 401) await onUnauthorized();
       setActionError(errorText(failure, ACTIONS[action].failed));
       return "failed";
     } finally {
@@ -92,8 +96,8 @@ export function useToday(personId: string | undefined, onUnauthorized: () => Pro
     actionError,
     saving,
     load,
-    confirm: (dose: DoseKey) => change("confirm", dose),
-    undo: (dose: DoseKey) => change("undo", dose),
-    snooze: (dose: DoseKey) => change("snooze", dose),
+    confirm: (dose: Dose) => change("confirm", dose),
+    undo: (dose: Dose) => change("undo", dose),
+    snooze: (dose: Dose) => change("snooze", dose),
   };
 }

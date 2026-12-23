@@ -9,6 +9,7 @@ import { PageContainer } from "@/components/ui/PageContainer";
 import { careClient } from "@/modules/care/care-client";
 import { useFamily } from "@/modules/care/family/family-context";
 import { LinkPhone, requestPairingCode, type PairingCode } from "@/modules/care/family/link-phone";
+import { browserTimeZone, TimeZoneField } from "@/modules/care/family/time-zone-field";
 import { ErrorNote, focusMainHeading, PageTitle } from "@/modules/care/family/ui";
 
 interface CreatedPerson {
@@ -21,6 +22,7 @@ export default function NewPersonPage() {
   const { overview, applyOverview, selectPerson, explain } = useFamily();
   const [name, setName] = useState("");
   const [relationship, setRelationship] = useState("");
+  const [timeZone, setTimeZone] = useState(browserTimeZone);
   const [hasConsent, setHasConsent] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
@@ -45,6 +47,7 @@ export default function NewPersonPage() {
         name: name.trim(),
         relationship: relationship.trim(),
         consentConfirmed: true,
+        timeZone,
       });
       applyOverview({ ...overview, caringFor: [...overview.caringFor, person] });
       selectPerson(person.personId);
@@ -101,6 +104,7 @@ export default function NewPersonPage() {
           value={relationship}
           onChange={(event) => setRelationship(event.target.value)}
         />
+        <TimeZoneField label="Horário do lugar onde a pessoa mora" value={timeZone} onChange={setTimeZone} />
         <label className="fam-check">
           <input type="checkbox" checked={hasConsent} onChange={(event) => setHasConsent(event.target.checked)} />
           <span>A pessoa sabe que a rede de apoio vai ver e organizar os remédios e as atividades dela, e concorda.</span>

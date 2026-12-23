@@ -16,7 +16,7 @@ export const DEFAULT_REMINDER_PREFERENCES: ReminderPreferences = {
 export interface UserProfile {
   id: string;
   name: string;
-  email: string;
+  email: string | null;
   accessibilitySettings: AccessibilitySettings;
   reminderPreferences: ReminderPreferences;
   createdAt: Date;

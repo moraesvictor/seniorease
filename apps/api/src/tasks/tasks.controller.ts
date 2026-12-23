@@ -1,7 +1,9 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, UseGuards } from "@nestjs/common";
-import { CompleteTaskStep, CreateTask, DeleteTask, ListTasks } from "@seniorease/domain";
+import { ListTasks } from "@seniorease/domain";
 import { CurrentUser } from "../auth/current-user.decorator";
+import { DeviceAllowed } from "../auth/device-allowed.decorator";
 import { JwtAuthGuard } from "../auth/jwt-auth.guard";
+import { CareTasksService } from "../care/care-tasks.service";
 import { CreateTaskDto } from "./dto/create-task.dto";
 import { PrismaTasksRepository } from "./prisma-tasks.repository";
 
@@ -9,25 +11,23 @@ import { PrismaTasksRepository } from "./prisma-tasks.repository";
 @UseGuards(JwtAuthGuard)
 export class TasksController {
   private readonly listTasks: ListTasks;
-  private readonly createTask: CreateTask;
-  private readonly completeTaskStep: CompleteTaskStep;
-  private readonly deleteTask: DeleteTask;
 
-  constructor(tasksRepository: PrismaTasksRepository) {
+  constructor(
+    tasksRepository: PrismaTasksRepository,
+    private readonly careTasks: CareTasksService,
+  ) {
     this.listTasks = new ListTasks(tasksRepository);
-    this.createTask = new CreateTask(tasksRepository);
-    this.completeTaskStep = new CompleteTaskStep(tasksRepository);
-    this.deleteTask = new DeleteTask(tasksRepository);
   }
 
   @Get()
+  @DeviceAllowed()
   list(@CurrentUser() user: { userId: string }) {
     return this.listTasks.execute(user.userId);
   }
 
   @Post()
   create(@CurrentUser() user: { userId: string }, @Body() dto: CreateTaskDto) {
-    return this.createTask.execute({
+    return this.careTasks.create(user.userId, {
       ownerId: user.userId,
       title: dto.title,
       stepInstructions: dto.stepInstructions,
@@ -36,17 +36,18 @@ export class TasksController {
   }
 
   @Patch(":taskId/steps/:stepId/complete")
+  @DeviceAllowed()
   completeStep(
     @CurrentUser() user: { userId: string },
     @Param("taskId") taskId: string,
     @Param("stepId") stepId: string,
   ) {
-    return this.completeTaskStep.execute(user.userId, taskId, stepId);
+    return this.careTasks.completeStep(user.userId, taskId, stepId);
   }
 
   @Delete(":taskId")
   @HttpCode(204)
   async remove(@CurrentUser() user: { userId: string }, @Param("taskId") taskId: string) {
-    await this.deleteTask.execute(user.userId, taskId);
+    await this.careTasks.remove(user.userId, user.userId, taskId);
   }
 }

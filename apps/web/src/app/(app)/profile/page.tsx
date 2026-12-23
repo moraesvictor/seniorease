@@ -1,15 +1,13 @@
 "use client";
 
 import { CONTRAST_LABELS, FONT_SCALE_LABELS, INTERFACE_MODE_LABELS } from "@/accessibility/labels";
-import { FeedbackBanner } from "@/components/feedback-banner";
 import { Card } from "@/components/ui/Card";
 import { PageContainer } from "@/components/ui/PageContainer";
 import { ButtonLink } from "@/components/ui/ButtonLink";
-import { ToggleButton } from "@/components/ui/ToggleButton";
 import { useProfile } from "@/modules/profile/use-profile";
 
 export default function ProfilePage() {
-  const { profile, feedback, dismissFeedback, reinforcedFeedback, isSaving, toggleReminder } = useProfile();
+  const { profile } = useProfile();
 
   if (!profile) {
     return (
@@ -19,13 +17,11 @@ export default function ProfilePage() {
     );
   }
 
-  const { accessibilitySettings, reminderPreferences } = profile;
+  const { accessibilitySettings } = profile;
 
   return (
     <PageContainer>
       <h1>Meu Perfil</h1>
-
-      {feedback && <FeedbackBanner message={feedback} reinforced={reinforcedFeedback} onDismiss={dismissFeedback} />}
 
       <Card as="section" aria-label="Dados da conta">
         <dl className="se-details">
@@ -61,29 +57,6 @@ export default function ProfilePage() {
           </div>
         </dl>
         <p className="se-muted">Para ajustar isso, vá até o Painel.</p>
-      </Card>
-
-      <Card as="section" className="se-section" aria-labelledby="reminders-heading">
-        <h2 id="reminders-heading">Lembretes e notificações</h2>
-        <div className="se-stack">
-          <ToggleButton pressed={reminderPreferences.enabled} disabled={isSaving} onClick={() => toggleReminder("enabled")}>
-            Lembretes: {reminderPreferences.enabled ? "ativados" : "desativados"}
-          </ToggleButton>
-          <ToggleButton
-            pressed={reminderPreferences.dailySummary}
-            disabled={isSaving}
-            onClick={() => toggleReminder("dailySummary")}
-          >
-            Resumo diário de atividades: {reminderPreferences.dailySummary ? "ativado" : "desativado"}
-          </ToggleButton>
-          <ToggleButton
-            pressed={reminderPreferences.beforeEachStep}
-            disabled={isSaving}
-            onClick={() => toggleReminder("beforeEachStep")}
-          >
-            Avisar antes de cada etapa: {reminderPreferences.beforeEachStep ? "ativado" : "desativado"}
-          </ToggleButton>
-        </div>
       </Card>
 
       <section className="se-section se-apart" aria-labelledby="delete-heading">

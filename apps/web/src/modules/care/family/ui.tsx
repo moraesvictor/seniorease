@@ -1,15 +1,16 @@
 "use client";
 
-import type { CareRole } from "@seniorease/domain";
+import type { CareMember, CareRole } from "@seniorease/domain";
 import { useEffect, useState, type ReactNode } from "react";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { Button } from "@/components/ui/Button";
+import { joinNames, responsibleNames } from "../care-text";
 
 export const ROLES: { value: CareRole; label: string; description: string }[] = [
   {
     value: "responsible",
     label: "Responsável",
-    description: "Cadastra e muda remédios, atividades e a rede de apoio.",
+    description: "Cadastra e muda remédios, atividades e a rede de apoio. Também pode excluir a pessoa.",
   },
   {
     value: "supporter",
@@ -20,6 +21,10 @@ export const ROLES: { value: CareRole; label: string; description: string }[] = 
 
 export function roleLabel(role: CareRole) {
   return ROLES.find((option) => option.value === role)?.label ?? "";
+}
+
+export function whoCanDelete(members: CareMember[], name: string) {
+  return `Só quem é responsável pode excluir ${name}: ${joinNames(responsibleNames(members))}.`;
 }
 
 export function focusMainHeading(options?: FocusOptions) {

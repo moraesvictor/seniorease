@@ -3,14 +3,16 @@
 import type { CareMember, CareRole, CreatedCode } from "@seniorease/domain";
 import { useCallback, useRef, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/Button";
+import { ButtonLink } from "@/components/ui/ButtonLink";
 import { Card } from "@/components/ui/Card";
+import { TrashIcon } from "@/components/ui/icons";
 import { Input } from "@/components/ui/Input";
 import { PageContainer } from "@/components/ui/PageContainer";
 import { careClient } from "@/modules/care/care-client";
 import { useCaredPerson } from "@/modules/care/family/family-context";
 import { InviteCode } from "@/modules/care/family/invite-code";
 import { MemberCard, type MemberChanges } from "@/modules/care/family/member-card";
-import { ConfirmAction, ErrorNote, focusMainHeading, LoadError, PageTitle, RoleField } from "@/modules/care/family/ui";
+import { ConfirmAction, ErrorNote, focusMainHeading, LoadError, PageTitle, RoleField, whoCanDelete } from "@/modules/care/family/ui";
 import { useLoaded } from "@/modules/care/family/use-loaded";
 
 function InviteMember() {
@@ -170,6 +172,24 @@ export default function FamilyNetworkPage() {
       )}
 
       {members && canEdit && <InviteMember />}
+
+      {members && (
+        <section className="se-section se-apart" aria-labelledby="delete-heading">
+          <h2 id="delete-heading">Excluir {person.name}</h2>
+          <p>{whoCanDelete(members, person.name)}</p>
+          {canEdit && (
+            <>
+              <p>Apaga remédios, atividades e histórico para toda a rede. A próxima tela explica antes de excluir.</p>
+              <div className="se-actions">
+                <ButtonLink href="/family/delete-person" className="se-button-danger-quiet">
+                  <TrashIcon />
+                  Excluir pessoa
+                </ButtonLink>
+              </div>
+            </>
+          )}
+        </section>
+      )}
 
       {toRemove && (
         <ConfirmAction

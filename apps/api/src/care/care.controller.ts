@@ -55,6 +55,12 @@ export class CareController {
     return this.network.createPerson(actor.userId, dto);
   }
 
+  @Delete("people/:personId")
+  @HttpCode(204)
+  async deletePerson(@CurrentUser() actor: Actor, @Param("personId", CareIdPipe) personId: string) {
+    await this.network.deletePerson(actor.userId, personId);
+  }
+
   @Post("people/:personId/devices/pairing")
   createPairingCode(@CurrentUser() actor: Actor, @Param("personId", CareIdPipe) personId: string) {
     return this.devices.createCode(actor.userId, personId);

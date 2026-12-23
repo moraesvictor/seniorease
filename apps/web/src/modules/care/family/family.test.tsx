@@ -13,6 +13,7 @@ import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AccessibilityContext } from "@/accessibility/accessibility-provider";
 import ActivitiesPage from "@/app/(app)/family/activities/page";
+import DeletePersonPage from "@/app/(app)/family/delete-person/page";
 import DevicePage from "@/app/(app)/family/device/page";
 import HistoryPage from "@/app/(app)/family/history/page";
 import JoinPage from "@/app/(app)/family/join/page";
@@ -37,6 +38,7 @@ vi.mock("../care-client", () => ({
   careClient: {
     overview: vi.fn(),
     createPerson: vi.fn(),
+    deletePerson: vi.fn(),
     createPairingCode: vi.fn(),
     devices: vi.fn(),
     removeDevice: vi.fn(),
@@ -607,6 +609,73 @@ describe("Cadastro da pessoa e do celular", () => {
   });
 });
 
+describe("Excluir a pessoa", () => {
+  const DELETE_PATH = "/family/delete-person";
+  const openForm = async () => {
+    renderPage(<DeletePersonPage />, DELETE_PATH);
+    return screen.findByLabelText("Para confirmar, digite o nome: Lúcia");
+  };
+
+  it("diz o que se perde e quem perde o acesso, e exige o nome", async () => {
+    await openForm();
+    expect(screen.getByText("Todo o histórico")).toBeInTheDocument();
+    expect(screen.getByText("Paulo também perde o acesso.")).toBeInTheDocument();
+    expect(screen.getByText("Não dá para desfazer.")).toBeInTheDocument();
+    for (const wrong of ["", "Jorge"]) {
+      type(/Para confirmar/, wrong);
+      click("Excluir Lúcia");
+      expect(screen.getByRole("alert")).toHaveTextContent("O nome não confere.");
+    }
+    expect(client.deletePerson).not.toHaveBeenCalled();
+  });
+
+  it("exclui, mostra a confirmação e não volta para a tela anterior", async () => {
+    client.deletePerson.mockResolvedValue(undefined);
+    client.overview.mockResolvedValue({ ...overview, caringFor: [lucia] });
+    await openForm();
+    type(/Para confirmar/, " lucia ");
+    click("Excluir Lúcia");
+    await waitFor(() => expect(screen.getByRole("heading", { level: 1, name: "Lúcia não está mais no SeniorEase" })).toHaveFocus());
+    expect(client.deletePerson).toHaveBeenCalledWith("lucia");
+    expect(screen.getByRole("link", { name: "Voltar para Família" })).toHaveAttribute("href", "/family");
+    expect(navigation.replace).not.toHaveBeenCalled();
+  });
+
+  it("explica quando outra pessoa excluiu antes", async () => {
+    client.deletePerson.mockRejectedValue(new ApiError(404, "Pessoa não encontrada."));
+    await openForm();
+    client.overview.mockResolvedValue({ ...overview, caringFor: [jorge] });
+    type(/Para confirmar/, "Lúcia");
+    click("Excluir Lúcia");
+    expect(await screen.findByRole("heading", { level: 1, name: "Lúcia não aparece mais para você" })).toBeInTheDocument();
+  });
+
+  it("mantém a pessoa e deixa tentar de novo quando falha", async () => {
+    client.deletePerson.mockRejectedValue(new TypeError("fetch"));
+    await openForm();
+    type(/Para confirmar/, "Lúcia");
+    click("Excluir Lúcia");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Não foi possível conectar");
+    expect(screen.getByRole("button", { name: "Excluir Lúcia" })).toHaveAttribute("aria-disabled", "false");
+  });
+
+  it("apoio vê quem pode excluir, sem o botão", async () => {
+    window.localStorage.setItem("seniorease:family-person", "jorge");
+    const view = renderPage(<NetworkPage />, "/family/network");
+    expect(await screen.findByText("Só quem é responsável pode excluir Jorge: Ana.")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Excluir pessoa" })).not.toBeInTheDocument();
+    view.unmount();
+    renderPage(<DeletePersonPage />, DELETE_PATH);
+    expect(await screen.findByText("Só quem é responsável pode excluir Jorge: Ana.")).toBeInTheDocument();
+    expect(screen.queryByLabelText(/Para confirmar/)).not.toBeInTheDocument();
+  });
+
+  it("responsável chega pela rede de apoio", async () => {
+    renderPage(<NetworkPage />, "/family/network");
+    expect(await screen.findByRole("link", { name: "Excluir pessoa" })).toHaveAttribute("href", DELETE_PATH);
+  });
+});
+
 describe("Entrar em uma rede", () => {
   it("mostra o convite antes e só entra depois de aceitar", async () => {
     client.overview.mockResolvedValue(caringForNobody);
@@ -623,7 +692,7 @@ describe("Entrar em uma rede", () => {
 
     type("Código do convite", "k7mp-4xq9");
     click("Ver convite");
-    expect(await screen.findByRole("heading", { name: "Ajudar Lúcia?" })).toHaveFocus();
+    await waitFor(() => expect(screen.getByRole("heading", { name: "Ajudar Lúcia?" })).toHaveFocus());
     expect(client.previewInvite).toHaveBeenCalledWith("K7MP4XQ9");
     expect(client.acceptInvite).not.toHaveBeenCalled();
 

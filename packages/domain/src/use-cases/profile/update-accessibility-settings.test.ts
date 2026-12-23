@@ -9,6 +9,7 @@ function makeProfile(overrides: Partial<UserProfile> = {}): UserProfile {
     id: "user-1",
     name: "Maria",
     email: "maria@example.com",
+    hasPassword: true,
     accessibilitySettings: DEFAULT_ACCESSIBILITY_SETTINGS,
     reminderPreferences: DEFAULT_REMINDER_PREFERENCES,
     createdAt: new Date(),

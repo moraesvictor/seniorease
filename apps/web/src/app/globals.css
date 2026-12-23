@@ -418,6 +418,21 @@ button:focus-visible,
   gap: var(--space-1);
 }
 
+.se-plain-list {
+  margin: 0;
+  padding-left: 1.4em;
+}
+
+.se-plain-list li + li {
+  margin-top: var(--space-1);
+}
+
+.se-apart {
+  margin-top: calc(var(--space-2) * 2);
+  padding-top: calc(var(--space-2) * 1.5);
+  border-top: 2px dashed var(--color-border-strong);
+}
+
 .se-lead,
 .se-muted {
   color: var(--color-text-muted);

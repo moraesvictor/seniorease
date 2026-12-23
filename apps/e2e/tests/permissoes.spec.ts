@@ -188,7 +188,7 @@ test("a tela de quem é apoio não oferece o que ela não pode fazer", async ({ 
   ] as const) {
     await page.goto(path);
     await settled(page);
-    await expect(page.getByText(/Só quem é responsável pode/)).toBeVisible();
+    await expect(page.getByText(/Só quem é responsável pode/).first()).toBeVisible();
     await expect(button(page, hidden)).toHaveCount(0);
   }
 });

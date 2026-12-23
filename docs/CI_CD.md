@@ -18,6 +18,8 @@ Roda em qualquer branch/PR. Usa Turborepo para executar, com cache, apenas o que
 1. `pnpm install --frozen-lockfile`
 2. `pnpm turbo run lint typecheck test build`
 
+Em paralelo, o job `e2e` sobe um Postgres temporário, a API e o Web já construídos e roda os testes de ponta a ponta de `apps/e2e` no Chromium. Quando falha, o relatório fica nos artefatos da execução por 7 dias. O deploy de Web e API espera os dois jobs. Na máquina, `pnpm e2e` faz o mesmo com Docker e limpa tudo no fim.
+
 Isso cobre os três apps e os dois pacotes num único job matricial por padrão; falha aqui **bloqueia o merge** (branch protection recomendada em `main`).
 
 ## 2. `cd-web-api.yml` — Entrega Contínua de Web + API (push em `main`)

@@ -33,6 +33,14 @@ jobs:
           repo-token: ${{ secrets.GITHUB_TOKEN }}
           wait-interval: 15
 
+      - name: Aguardar os testes de ponta a ponta
+        uses: lewagon/wait-on-check-action@v1.3.4
+        with:
+          ref: ${{ github.sha }}
+          check-name: e2e
+          repo-token: ${{ secrets.GITHUB_TOKEN }}
+          wait-interval: 15
+
   build-and-push:
     needs: wait-for-ci
     runs-on: ubuntu-latest

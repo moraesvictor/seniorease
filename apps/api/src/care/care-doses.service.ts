@@ -1,27 +1,28 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
 import type { CareDoseRecord, Prisma } from "@prisma/client";
 import {
+  addDays,
   canUndoConfirmation,
-  dayBounds,
+  DOSE_CARRY_HOURS,
   doseStatus,
   isCalendarDate,
+  isDoseCarried,
   isDoseOpen,
   localDate,
-  scheduledTimes,
   type CareDay,
   type Dose,
   type DoseActor,
   type DoseSnooze,
+  type PlannedDose,
 } from "@seniorease/domain";
 import { PrismaService } from "../prisma/prisma.service";
 import { CareAccessService, type CareContext } from "./care-access.service";
 import { CareEventsService } from "./care-events.service";
+import { CareScheduleService, type CarePlan, type CareSchedule } from "./care-schedule.service";
 import type { DoseKeyDto } from "./dto/dose.dto";
 
 const SNOOZE_REPEAT_MS = 60_000;
 const SNOOZE_MS = 10 * 60_000;
-
-type PlannedDose = Pick<CareDoseRecord, "medicationId" | "scheduledFor" | "time" | "name" | "instructions">;
 
 @Injectable()
 export class CareDosesService {
@@ -29,6 +30,7 @@ export class CareDosesService {
     private readonly prisma: PrismaService,
     private readonly access: CareAccessService,
     private readonly events: CareEventsService,
+    private readonly schedule: CareScheduleService,
   ) {}
 
   async day(actorId: string, personId: string, date?: string): Promise<CareDay> {
@@ -41,7 +43,7 @@ export class CareDosesService {
 
   async confirm(actorId: string, personId: string, key: DoseKeyDto): Promise<CareDay> {
     return this.access.change(actorId, personId, "confirm", async (tx, context) => {
-      const { where, date, name } = await this.openDose(tx, context, key);
+      const { where, dose, shownDate, name } = await this.openDose(tx, context, key);
       const actor = await this.actor(tx, actorId);
       const { count } = await tx.careDoseRecord.updateMany({
         where: { ...where, confirmedAt: null },
@@ -54,45 +56,45 @@ export class CareDosesService {
         },
       });
       if (count > 0) {
-        await this.events.record(tx, { personId, actorId }, "dose_confirmed", name, where.scheduledFor);
+        await this.events.record(tx, { personId, actorId }, "dose_confirmed", name, dose);
       }
-      return this.buildDay(tx, context.person, date);
+      return this.buildDay(tx, context.person, shownDate);
     });
   }
 
   async claim(actorId: string, personId: string, key: DoseKeyDto): Promise<CareDay> {
     return this.access.change(actorId, personId, "claim", async (tx, context) => {
-      const { where, date, name } = await this.openDose(tx, context, key);
+      const { where, dose, shownDate, name } = await this.openDose(tx, context, key);
       const actor = await this.actor(tx, actorId);
       const { count } = await tx.careDoseRecord.updateMany({
         where: { ...where, confirmedAt: null, claimedAt: null },
         data: { claimedById: actor.userId, claimedByName: actor.name, claimedAt: new Date() },
       });
       if (count > 0) {
-        await this.events.record(tx, { personId, actorId }, "dose_claimed", name, where.scheduledFor);
+        await this.events.record(tx, { personId, actorId }, "dose_claimed", name, dose);
       }
-      return this.buildDay(tx, context.person, date);
+      return this.buildDay(tx, context.person, shownDate);
     });
   }
 
   async snooze(actorId: string, personId: string, key: DoseKeyDto): Promise<CareDay> {
     return this.access.change(actorId, personId, "snooze", async (tx, context) => {
-      const { where, date, name } = await this.openDose(tx, context, key);
+      const { where, dose, shownDate, name } = await this.openDose(tx, context, key);
       const now = new Date();
       if (where.scheduledFor > now) throw new BadRequestException("Ainda não chegou a hora deste remédio.");
       const record = await tx.careDoseRecord.findFirst({ where });
       if (record?.confirmedAt) throw new ConflictException("Este remédio já está confirmado.");
       if (!record?.snoozedAt || now.getTime() - record.snoozedAt.getTime() >= SNOOZE_REPEAT_MS) {
         await tx.careDoseRecord.updateMany({ where, data: { snoozeCount: { increment: 1 }, snoozedAt: now } });
-        await this.events.record(tx, { personId, actorId }, "dose_snoozed", name, where.scheduledFor);
+        await this.events.record(tx, { personId, actorId }, "dose_snoozed", name, dose);
       }
-      return this.buildDay(tx, context.person, date);
+      return this.buildDay(tx, context.person, shownDate);
     });
   }
 
   async undo(actorId: string, personId: string, key: DoseKeyDto): Promise<CareDay> {
     return this.access.change(actorId, personId, "confirm", async (tx, context) => {
-      const { where, date } = await this.openDose(tx, context, key);
+      const { where, dose, shownDate } = await this.openDose(tx, context, key);
       const record = await tx.careDoseRecord.findFirst({ where });
       if (record?.confirmedAt) {
         if (!canUndoConfirmation(context.relation, record.confirmedById === actorId)) {
@@ -102,57 +104,50 @@ export class CareDosesService {
           where,
           data: { confirmedById: null, confirmedByName: null, confirmedAt: null },
         });
-        await this.events.record(tx, { personId, actorId }, "dose_undone", record.name, where.scheduledFor);
+        await this.events.record(tx, { personId, actorId }, "dose_undone", record.name, dose);
       }
-      return this.buildDay(tx, context.person, date);
+      return this.buildDay(tx, context.person, shownDate);
     });
   }
 
-  private async openDose(tx: Prisma.TransactionClient, { person }: CareContext, key: DoseKeyDto) {
+  private async openDose(tx: Prisma.TransactionClient, { person, relation }: CareContext, key: DoseKeyDto) {
+    const now = new Date();
     const scheduledFor = new Date(key.scheduledFor);
-    const where = { medicationId: key.medicationId, scheduledFor };
-    const date = localDate(scheduledFor, person.timeZone);
-    const planned = (await this.planned(tx, person, date, key.medicationId)).find(
-      (dose) => dose.scheduledFor.getTime() === scheduledFor.getTime(),
-    );
-    const known =
-      planned ?? (await tx.careDoseRecord.findFirst({ where: { ...where, medication: { personId: person.id } } }));
+    const { medicationId } = key;
+    const near = localDate(scheduledFor, person.timeZone);
+    const dates = [near, addDays(near, -1), addDays(near, 1)];
+    const plan = await this.schedule.plan(tx, person.id, [dates[1]!, dates[2]!], medicationId);
+    const isAsked = (dose: { scheduledFor: Date }) => dose.scheduledFor.getTime() === scheduledFor.getTime();
+    const planned = dates.flatMap((date) => plan.dosesOf(date).pending).find(isAsked);
+    const confirmed = dates.flatMap((date) => plan.dosesOf(date).confirmed).find(isAsked);
+    const known = confirmed ?? (planned && this.toPlanned(planned));
     if (!known) throw new NotFoundException("Não encontramos este horário de remédio.");
-    if (!isDoseOpen(scheduledFor, new Date(), person.timeZone)) {
-      throw new BadRequestException(
-        scheduledFor > new Date()
-          ? "Ainda é cedo para mexer neste horário."
-          : "Só dá para mexer nos horários de hoje e de ontem.",
-      );
+
+    const today = localDate(now, person.timeZone);
+    const date = localDate(scheduledFor, known.timeZone);
+    const forPerson = relation.kind === "self";
+    const isOpen = isDoseOpen({ date, scheduledFor }, { now, today }, forPerson);
+    if (!isOpen || (forPerson && date !== today && planned?.schedule.medication.removedAt)) {
+      throw new BadRequestException(this.explainClosed(scheduledFor > now, forPerson));
     }
-    if (planned) await tx.careDoseRecord.createMany({ data: [planned], skipDuplicates: true });
-    return { where, date, name: known.name };
+    if (!confirmed) await tx.careDoseRecord.createMany({ data: [known], skipDuplicates: true });
+    return {
+      where: { medicationId, scheduledFor },
+      name: known.name,
+      dose: { scheduledFor, timeZone: known.timeZone },
+      shownDate: forPerson ? today : date,
+    };
   }
 
-  private async planned(
-    client: Prisma.TransactionClient,
-    person: CareContext["person"],
-    date: string,
-    medicationId?: string,
-  ): Promise<PlannedDose[]> {
-    const { start, end } = dayBounds(date, person.timeZone);
-    const versions = await client.careMedicationVersion.findMany({
-      where: {
-        medicationId,
-        medication: { personId: person.id },
-        effectiveFrom: { lt: end },
-        OR: [{ effectiveUntil: null }, { effectiveUntil: { gt: start } }],
-      },
-    });
-    return versions.flatMap((version) =>
-      scheduledTimes(version, date, person.timeZone).map(({ time, scheduledFor }) => ({
-        medicationId: version.medicationId,
-        scheduledFor,
-        time,
-        name: version.name,
-        instructions: version.instructions,
-      })),
-    );
+  private explainClosed(isEarly: boolean, forPerson: boolean): string {
+    if (isEarly) return "Ainda é cedo para mexer neste horário.";
+    if (forPerson) return `Já passaram mais de ${DOSE_CARRY_HOURS} horas deste remédio. Fale com a sua rede de apoio.`;
+    return "Só dá para mexer nos horários de hoje e de ontem.";
+  }
+
+  private toPlanned({ scheduledFor, time, schedule }: PlannedDose<CareSchedule>) {
+    const { medicationId, name, instructions, timeZone } = schedule;
+    return { medicationId, scheduledFor, time, timeZone, name, instructions };
   }
 
   private async buildDay(
@@ -160,27 +155,42 @@ export class CareDosesService {
     person: CareContext["person"],
     date: string,
   ): Promise<CareDay> {
-    const { start, end } = dayBounds(date, person.timeZone);
     const now = new Date();
-    const planned = await this.planned(client, person, date);
-    const records = await client.careDoseRecord.findMany({
-      where: { medication: { personId: person.id }, scheduledFor: { gte: start, lt: end } },
-    });
-    const keyOf = (dose: PlannedDose) => `${dose.medicationId}:${dose.scheduledFor.getTime()}`;
-    const recordByKey = new Map(records.map((record) => [keyOf(record), record]));
-    const plannedKeys = new Set(planned.map(keyOf));
-    const kept = records.filter((record) => record.confirmedAt && !plannedKeys.has(keyOf(record)));
+    const yesterday = addDays(date, -1);
+    const plan = await this.schedule.plan(client, person.id, [yesterday, date]);
+    const isToday = date === localDate(now, person.timeZone);
+    return {
+      personId: person.id,
+      date,
+      timeZone: person.timeZone,
+      doses: this.toDoses(plan, date, now),
+      fromYesterday: isToday
+        ? this.toDoses(plan, yesterday, now, ({ scheduledFor, removedAt }) => !removedAt && isDoseCarried(scheduledFor, now))
+        : [],
+    };
+  }
 
-    const doses = [...planned, ...kept]
+  private toDoses(
+    plan: CarePlan,
+    date: string,
+    now: Date,
+    isShown: (dose: { scheduledFor: Date; removedAt: Date | null }) => boolean = () => true,
+  ): Dose[] {
+    const { pending, confirmed } = plan.dosesOf(date);
+    const planned = pending
+      .filter(({ scheduledFor, schedule }) => isShown({ scheduledFor, removedAt: schedule.medication.removedAt }))
+      .map((dose) => this.toPlanned(dose));
+    const kept = confirmed.filter(({ scheduledFor }) => isShown({ scheduledFor, removedAt: null }));
+    return [...planned, ...kept]
       .map((dose): Dose => {
-        const record = recordByKey.get(keyOf(dose));
-        const shown = record?.confirmedAt ? record : dose;
+        const record = plan.recordOf(dose.medicationId, dose.scheduledFor);
         return {
           medicationId: dose.medicationId,
           scheduledFor: dose.scheduledFor.toISOString(),
-          name: shown.name,
-          instructions: shown.instructions,
-          time: shown.time,
+          name: dose.name,
+          instructions: dose.instructions,
+          time: dose.time,
+          timeZone: dose.timeZone,
           status: doseStatus(dose.scheduledFor, now, Boolean(record?.confirmedAt)),
           confirmedBy: this.toActor(record?.confirmedById, record?.confirmedByName, record?.confirmedAt),
           claimedBy: this.toActor(record?.claimedById, record?.claimedByName, record?.claimedAt),
@@ -188,7 +198,6 @@ export class CareDosesService {
         };
       })
       .sort((a, b) => a.scheduledFor.localeCompare(b.scheduledFor) || a.name.localeCompare(b.name, "pt-BR"));
-    return { personId: person.id, date, timeZone: person.timeZone, doses };
   }
 
   private async actor(tx: Prisma.TransactionClient, actorId: string) {

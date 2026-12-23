@@ -4,6 +4,7 @@ import {
   canRemoveMember,
   DEFAULT_ACCESSIBILITY_SETTINGS,
   DEFAULT_REMINDER_PREFERENCES,
+  timeZoneLabel,
   type CaredPerson,
   type CareMember,
   type CareOverview,
@@ -11,14 +12,16 @@ import {
 } from "@seniorease/domain";
 import { CareAccessService } from "./care-access.service";
 import { CareEventsService } from "./care-events.service";
+import { CareMedicationsService } from "./care-medications.service";
 import type { UpdateMemberDto } from "./dto/network.dto";
-import type { CreatePersonDto } from "./dto/person.dto";
+import type { ChangeTimeZoneDto, CreatePersonDto } from "./dto/person.dto";
 
 @Injectable()
 export class CareNetworkService {
   constructor(
     private readonly access: CareAccessService,
     private readonly events: CareEventsService,
+    private readonly medications: CareMedicationsService,
   ) {}
 
   async overview(userId: string, access: CareOverview["access"] = "account"): Promise<CareOverview> {
@@ -27,7 +30,7 @@ export class CareNetworkService {
       network: await this.list(tx, userId),
       caringFor: await tx.careMembership.findMany({
         where: { userId },
-        include: { person: { select: { name: true } } },
+        include: { person: { select: { name: true, timeZone: true } } },
         orderBy: [{ createdAt: "asc" }, { id: "asc" }],
       }),
     }));
@@ -42,6 +45,7 @@ export class CareNetworkService {
         name: membership.person.name,
         relationship: membership.relationship,
         role: membership.role as CareRole,
+        timeZone: membership.person.timeZone,
       })),
     };
   }
@@ -51,6 +55,7 @@ export class CareNetworkService {
       const created = await tx.user.create({
         data: {
           name: input.name,
+          timeZone: input.timeZone,
           careConsentAt: new Date(),
           accessibilitySettings: { create: DEFAULT_ACCESSIBILITY_SETTINGS },
           reminderPreferences: { create: DEFAULT_REMINDER_PREFERENCES },
@@ -62,7 +67,18 @@ export class CareNetworkService {
       await this.events.record(tx, { personId: created.id, actorId }, "member_joined", actor.name);
       return created;
     });
-    return { personId: person.id, name: person.name, relationship: input.relationship, role: "responsible" };
+    const { id, name, timeZone } = person;
+    return { personId: id, name, relationship: input.relationship, role: "responsible", timeZone };
+  }
+
+  async changeTimeZone(actorId: string, personId: string, { timeZone }: ChangeTimeZoneDto): Promise<CareOverview> {
+    await this.access.change(actorId, personId, "administer", async (tx, { person }) => {
+      if (person.timeZone === timeZone) return;
+      await this.medications.moveToTimeZone(tx, personId, timeZone);
+      await tx.user.update({ where: { id: personId }, data: { timeZone } });
+      await this.events.record(tx, { personId, actorId }, "time_zone_changed", timeZoneLabel(timeZone));
+    });
+    return this.overview(actorId);
   }
 
   async deletePerson(actorId: string, personId: string): Promise<void> {

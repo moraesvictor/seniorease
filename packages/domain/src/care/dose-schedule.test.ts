@@ -5,8 +5,13 @@ import {
   isCalendarDate,
   isDoseOpen,
   localDate,
+  missedDoses,
+  plannedDoses,
+  resumeInTimeZone,
   scheduledTimes,
+  slotKey,
   zonedInstant,
+  type MedicationSchedule,
 } from "./dose-schedule";
 
 const SP = "America/Sao_Paulo";
@@ -81,18 +86,155 @@ describe("doseStatus", () => {
 
 describe("isDoseOpen", () => {
   const now = new Date("2026-12-22T15:00:00Z");
+  const present = { now, today: "2026-12-22" };
 
   it.each([
-    ["2026-12-22T16:00:00Z", true],
-    ["2026-12-22T16:00:01Z", false],
-    ["2026-12-21T03:00:00Z", true],
-    ["2026-12-21T02:59:00Z", false],
-  ])("%s", (scheduledFor, expected) => {
-    expect(isDoseOpen(new Date(scheduledFor), now, SP)).toBe(expected);
+    ["2026-12-22", "2026-12-22T16:00:00Z", true, true],
+    ["2026-12-22", "2026-12-22T16:00:01Z", false, false],
+    ["2026-12-22", "2026-12-22T03:00:00Z", true, true],
+    ["2026-12-21", "2026-12-22T02:59:00Z", true, false],
+    ["2026-12-21", "2026-12-21T03:00:00Z", true, false],
+    ["2026-12-20", "2026-12-21T02:59:00Z", false, false],
+  ])("%s %s", (date, scheduledFor, family, person) => {
+    const dose = { date, scheduledFor: new Date(scheduledFor) };
+    expect(isDoseOpen(dose, present)).toBe(family);
+    expect(isDoseOpen(dose, present, true)).toBe(person);
+  });
+
+  it("deixa a pessoa confirmar a dose de ontem até 12 horas depois", () => {
+    const dose = { date: "2026-12-21", scheduledFor: new Date("2026-12-22T02:50:00Z") };
+    const at = (instant: string) => isDoseOpen(dose, { now: new Date(instant), today: "2026-12-22" }, true);
+    expect(at("2026-12-22T14:50:00.000Z")).toBe(true);
+    expect(at("2026-12-22T14:50:00.001Z")).toBe(false);
   });
 
   it("não abre a dose de amanhã perto da meia-noite", () => {
-    expect(isDoseOpen(new Date("2026-12-23T03:10:00Z"), new Date("2026-12-23T02:40:00Z"), SP)).toBe(false);
+    const dose = { date: "2026-12-23", scheduledFor: new Date("2026-12-23T03:10:00Z") };
+    expect(isDoseOpen(dose, { now: new Date("2026-12-23T02:40:00Z"), today: "2026-12-22" })).toBe(false);
+  });
+});
+
+const MANAUS = "America/Manaus";
+const medication = (changes: Partial<MedicationSchedule> = {}): MedicationSchedule => ({
+  ...always,
+  medicationId: "losartana",
+  times: ["08:00", "10:00", "20:00"],
+  weekdays: everyDay,
+  timeZone: SP,
+  ...changes,
+});
+
+function moved(schedule: MedicationSchedule, now: string, timeZone: string): MedicationSchedule[] {
+  const at = new Date(now);
+  return [
+    { ...schedule, effectiveUntil: at },
+    { ...schedule, timeZone, effectiveFrom: resumeInTimeZone(at, schedule.timeZone, timeZone, schedule.effectiveFrom) },
+  ];
+}
+
+const slots = (schedules: MedicationSchedule[], date: string, confirmed: string[] = []) =>
+  plannedDoses(schedules, date, new Set(confirmed))
+    .sort((a, b) => a.time.localeCompare(b.time))
+    .map(({ time, scheduledFor, schedule }) => [time, schedule.timeZone, scheduledFor.toISOString().slice(0, 16)]);
+
+describe("mudança de fuso", () => {
+  const toManaus = moved(medication(), "2026-12-22T13:05:00Z", MANAUS);
+
+  it("mantém os dias anteriores no fuso em que aconteceram", () => {
+    expect(slots(toManaus, "2026-12-21")).toEqual(slots([medication()], "2026-12-21"));
+    expect(slots(toManaus, "2026-12-23").every(([, zone]) => zone === MANAUS)).toBe(true);
+  });
+
+  it("não repete nem perde uma dose que esperava confirmação", () => {
+    expect(slots(toManaus, "2026-12-22")).toEqual([
+      ["08:00", SP, "2026-12-22T11:00"],
+      ["10:00", MANAUS, "2026-12-22T14:00"],
+      ["20:00", MANAUS, "2026-12-23T00:00"],
+    ]);
+  });
+
+  it("não pede de novo a dose que já foi confirmada", () => {
+    const confirmed = [slotKey("losartana", "2026-12-22", "10:00")];
+    expect(slots(toManaus, "2026-12-22", confirmed).map(([time]) => time)).toEqual(["08:00", "20:00"]);
+  });
+
+  it("mostra a dose que o relógio pulou ao ir para um fuso adiantado", () => {
+    const toBrasilia = moved(medication({ times: ["10:00", "10:30"], timeZone: MANAUS }), "2026-12-22T14:05:00Z", SP);
+    expect(slots(toBrasilia, "2026-12-22")).toEqual([
+      ["10:00", MANAUS, "2026-12-22T14:00"],
+      ["10:30", SP, "2026-12-22T13:30"],
+    ]);
+  });
+
+  it("volta ao normal quando o fuso errado é corrigido em seguida", () => {
+    const [first, wrong] = moved(medication(), "2026-12-22T13:05:00Z", "Asia/Tokyo");
+    const back = [first!, ...moved(wrong!, "2026-12-22T13:06:00Z", SP)];
+    expect(slots(back, "2026-12-22")).toEqual(slots([medication()], "2026-12-22"));
+  });
+
+  it("não cobra horário de antes do cadastro do remédio", () => {
+    const recent = medication({ times: ["10:30"], timeZone: MANAUS, effectiveFrom: new Date("2026-12-22T13:45:00Z") });
+    expect(slots(moved(recent, "2026-12-22T14:01:00Z", SP), "2026-12-22")).toEqual([]);
+  });
+
+  it("acerta o relógio no dia da mudança para o horário de verão", () => {
+    const toNewYork = moved(medication({ times: ["02:30", "08:00"] }), "2026-03-08T04:00:00Z", NY);
+    expect(slots(toNewYork, "2026-03-08")).toEqual([
+      ["02:30", NY, "2026-03-08T07:30"],
+      ["08:00", NY, "2026-03-08T12:00"],
+    ]);
+  });
+});
+
+describe("missedDoses", () => {
+  const now = new Date("2026-12-22T15:00:00Z");
+  const query = { now, timeZone: SP, limit: 100, until: now, since: null, after: null };
+  const started = medication({ times: ["08:00", "23:50"], effectiveFrom: new Date("2026-12-19T12:00:00Z") });
+  const list = (schedules: MedicationSchedule[], changes = {}, confirmed: string[] = []) =>
+    missedDoses(schedules, new Set(confirmed), { ...query, ...changes }).map(({ date, time }) => `${date} ${time}`);
+
+  it("traz só o que terminou sem confirmação, do mais novo para o mais antigo", () => {
+    const confirmed = [slotKey("losartana", "2026-12-20", "23:50")];
+    expect(list([started], {}, confirmed)).toEqual([
+      "2026-12-21 23:50",
+      "2026-12-21 08:00",
+      "2026-12-20 08:00",
+      "2026-12-19 23:50",
+    ]);
+  });
+
+  it("espera a pessoa ter a chance de confirmar a dose da noite", () => {
+    expect(list([started], { now: new Date("2026-12-22T14:00:00Z") })[0]).toBe("2026-12-21 08:00");
+  });
+
+  it("divide em páginas sem repetir nem pular, mesmo no mesmo horário", () => {
+    const schedules = [started, { ...started, medicationId: "metformina" }, { ...started, medicationId: "aspirina" }];
+    const all = missedDoses(schedules, new Set(), query);
+    const pages: typeof all = [];
+    let position: { until: Date; after: string | null } = { until: now, after: null };
+    for (let page = missedDoses(schedules, new Set(), { ...query, limit: 2 }); page.length > 0; ) {
+      pages.push(...page);
+      const last = page[page.length - 1]!;
+      position = { until: last.scheduledFor, after: last.schedule.medicationId };
+      page = missedDoses(schedules, new Set(), { ...query, ...position, limit: 2 });
+    }
+    expect(all).toHaveLength(15);
+    expect(pages).toEqual(all);
+  });
+
+  it("para no evento mais antigo da página", () => {
+    expect(list([started], { since: new Date("2026-12-21T11:00:00Z") })).toEqual(["2026-12-21 23:50", "2026-12-21 08:00"]);
+  });
+
+  it("conta certo nos dias de mudança de horário", () => {
+    const schedule = medication({ times: ["01:30", "02:30"], timeZone: NY, effectiveFrom: new Date("2026-10-31T12:00:00Z") });
+    const later = new Date("2026-11-03T12:00:00Z");
+    expect(list([schedule], { now: later, until: later, timeZone: NY })).toEqual([
+      "2026-11-02 02:30",
+      "2026-11-02 01:30",
+      "2026-11-01 02:30",
+      "2026-11-01 01:30",
+    ]);
   });
 });
 

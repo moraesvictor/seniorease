@@ -4,6 +4,7 @@ import {
   dayBounds,
   DOSE_NOW_MINUTES,
   localDate,
+  resumeInTimeZone,
   type Medication,
   type MedicationInput,
 } from "@seniorease/domain";
@@ -29,16 +30,16 @@ export class CareMedicationsService {
   }
 
   async create(actorId: string, personId: string, input: MedicationInput): Promise<Medication> {
-    return this.access.change(actorId, personId, "manage", async (tx) => {
+    return this.access.change(actorId, personId, "manage", async (tx, { person }) => {
       const { id } = await tx.careMedication.create({ data: { personId } });
       const effectiveFrom = new Date(Date.now() - DOSE_NOW_MINUTES * 60_000);
       await this.events.record(tx, { personId, actorId }, "medication_created", input.name);
-      return this.toMedication(personId, await this.addVersion(tx, id, input, effectiveFrom));
+      return this.toMedication(personId, await this.addVersion(tx, id, input, person.timeZone, effectiveFrom));
     });
   }
 
   async update(actorId: string, personId: string, id: string, input: MedicationInput): Promise<Medication> {
-    return this.access.change(actorId, personId, "manage", async (tx) => {
+    return this.access.change(actorId, personId, "manage", async (tx, { person }) => {
       const current = await this.current(tx, personId, id);
       const { name, instructions, times, weekdays } = this.normalize(input);
       const unchanged =
@@ -51,7 +52,7 @@ export class CareMedicationsService {
       const now = new Date();
       await tx.careMedicationVersion.update({ where: { id: current.id }, data: { effectiveUntil: now } });
       await this.events.record(tx, { personId, actorId }, "medication_updated", name);
-      return this.toMedication(personId, await this.addVersion(tx, id, input, now));
+      return this.toMedication(personId, await this.addVersion(tx, id, input, person.timeZone, now));
     });
   }
 
@@ -59,14 +60,28 @@ export class CareMedicationsService {
     await this.access.change(actorId, personId, "manage", async (tx, { person }) => {
       const current = await this.current(tx, personId, id);
       const now = new Date();
-      const { start } = dayBounds(localDate(now, person.timeZone), person.timeZone);
+      const today = localDate(now, person.timeZone);
       await tx.careMedication.update({ where: { id }, data: { removedAt: now } });
-      await tx.careMedicationVersion.updateMany({
-        where: { medicationId: id, OR: [{ id: current.id }, { effectiveUntil: { gt: start } }] },
-        data: { effectiveUntil: start },
-      });
+      const versions = await tx.careMedicationVersion.findMany({ where: { medicationId: id } });
+      for (const { id: versionId, timeZone, effectiveUntil } of versions) {
+        const { start } = dayBounds(today, timeZone);
+        if (effectiveUntil && effectiveUntil <= start) continue;
+        await tx.careMedicationVersion.update({ where: { id: versionId }, data: { effectiveUntil: start } });
+      }
       await this.events.record(tx, { personId, actorId }, "medication_removed", current.name);
     });
+  }
+
+  async moveToTimeZone(tx: Prisma.TransactionClient, personId: string, timeZone: string): Promise<void> {
+    const now = new Date();
+    const versions = await tx.careMedicationVersion.findMany({
+      where: { effectiveUntil: null, medication: { personId, removedAt: null } },
+    });
+    for (const { id, ...version } of versions) {
+      const effectiveFrom = resumeInTimeZone(now, version.timeZone, timeZone, version.effectiveFrom);
+      await tx.careMedicationVersion.update({ where: { id }, data: { effectiveUntil: now } });
+      await tx.careMedicationVersion.create({ data: { ...version, timeZone, effectiveFrom } });
+    }
   }
 
   private async current(tx: Prisma.TransactionClient, personId: string, medicationId: string) {
@@ -81,10 +96,11 @@ export class CareMedicationsService {
     tx: Prisma.TransactionClient,
     medicationId: string,
     input: MedicationInput,
+    timeZone: string,
     effectiveFrom: Date,
   ): Promise<CareMedicationVersion> {
     return tx.careMedicationVersion.create({
-      data: { medicationId, ...this.normalize(input), effectiveFrom },
+      data: { medicationId, ...this.normalize(input), timeZone, effectiveFrom },
     });
   }
 

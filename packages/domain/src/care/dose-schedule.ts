@@ -5,6 +5,7 @@ const DAY = 24 * 60 * MINUTE;
 
 export const DOSE_NOW_MINUTES = 15;
 export const DOSE_EARLY_MINUTES = 60;
+export const DOSE_CARRY_HOURS = 12;
 
 export interface ScheduledTime {
   time: string;
@@ -16,6 +17,25 @@ export interface DoseSchedule {
   weekdays: number[];
   effectiveFrom: Date;
   effectiveUntil: Date | null;
+}
+
+export interface MedicationSchedule extends DoseSchedule {
+  medicationId: string;
+  timeZone: string;
+}
+
+export interface PlannedDose<T extends MedicationSchedule> extends ScheduledTime {
+  date: string;
+  schedule: T;
+}
+
+export interface MissedDosesQuery {
+  now: Date;
+  timeZone: string;
+  limit: number;
+  until: Date;
+  since: Date | null;
+  after: string | null;
 }
 
 const formatters = new Map<string, Intl.DateTimeFormat>();
@@ -62,6 +82,10 @@ export function localDate(instant: Date, timeZone: string): string {
   return new Date(localAsUtc(instant.getTime(), timeZone)).toISOString().slice(0, 10);
 }
 
+export function localTime(instant: Date, timeZone: string): string {
+  return new Date(localAsUtc(instant.getTime(), timeZone)).toISOString().slice(11, 16);
+}
+
 export function zonedInstant(date: string, time: string, timeZone: string): Date {
   const local = Date.parse(`${date}T${time}:00Z`);
   const before = offsetAt(local - DAY, timeZone);
@@ -98,9 +122,92 @@ export function doseStatus(scheduledFor: Date, now: Date, confirmed: boolean): D
   return elapsed <= DOSE_NOW_MINUTES * MINUTE ? "now" : "unconfirmed";
 }
 
-export function isDoseOpen(scheduledFor: Date, now: Date, timeZone: string): boolean {
+export function isDoseCarried(scheduledFor: Date, now: Date): boolean {
+  return now.getTime() - scheduledFor.getTime() <= DOSE_CARRY_HOURS * 60 * MINUTE;
+}
+
+export function isDoseOpen(
+  { date, scheduledFor }: { date: string; scheduledFor: Date },
+  { now, today }: { now: Date; today: string },
+  forPerson = false,
+): boolean {
   if (scheduledFor.getTime() - now.getTime() > DOSE_EARLY_MINUTES * MINUTE) return false;
-  const today = localDate(now, timeZone);
-  const date = localDate(scheduledFor, timeZone);
-  return date === today || date === addDays(today, -1);
+  if (date === today) return true;
+  return date === addDays(today, -1) && (!forPerson || isDoseCarried(scheduledFor, now));
+}
+
+export function slotKey(medicationId: string, date: string, time: string): string {
+  return `${medicationId}|${date}|${time}`;
+}
+
+function byAge(a: DoseSchedule, b: DoseSchedule): number {
+  const end = (schedule: DoseSchedule) => schedule.effectiveUntil?.getTime() ?? Infinity;
+  if (a.effectiveFrom.getTime() !== b.effectiveFrom.getTime()) {
+    return a.effectiveFrom.getTime() - b.effectiveFrom.getTime();
+  }
+  return end(a) === end(b) ? 0 : end(a) - end(b);
+}
+
+export function plannedDoses<T extends MedicationSchedule>(
+  schedules: T[],
+  date: string,
+  confirmedSlots: ReadonlySet<string> = new Set(),
+): PlannedDose<T>[] {
+  const start = Date.parse(`${date}T00:00:00Z`);
+  const bySlot = new Map<string, PlannedDose<T>>();
+  for (const schedule of [...schedules].sort(byAge)) {
+    if (schedule.effectiveFrom.getTime() > start + 2 * DAY) continue;
+    if (schedule.effectiveUntil && schedule.effectiveUntil.getTime() < start - DAY) continue;
+    for (const item of scheduledTimes(schedule, date, schedule.timeZone)) {
+      const slot = slotKey(schedule.medicationId, date, item.time);
+      if (!confirmedSlots.has(slot)) bySlot.set(slot, { ...item, date, schedule });
+    }
+  }
+  return [...bySlot.values()];
+}
+
+export function resumeInTimeZone(now: Date, from: string, to: string, effectiveFrom: Date): Date {
+  const sameClock = zonedInstant(localDate(now, from), localTime(now, from), to);
+  return new Date(Math.max(Math.min(now.getTime(), sameClock.getTime()), effectiveFrom.getTime()));
+}
+
+function follows({ schedule }: PlannedDose<MedicationSchedule>, medicationId: string | null): boolean {
+  return medicationId === null || schedule.medicationId < medicationId;
+}
+
+export function missedDoses<T extends MedicationSchedule>(
+  schedules: T[],
+  confirmedSlots: ReadonlySet<string>,
+  { now, timeZone, limit, until, since, after }: MissedDosesQuery,
+): PlannedDose<T>[] {
+  if (schedules.length === 0) return [];
+  const first = Math.min(...schedules.map(({ effectiveFrom }) => effectiveFrom.getTime()));
+  const oldest = Math.max(first, since?.getTime() ?? 0);
+  const lastDate = new Date(oldest - DAY).toISOString().slice(0, 10);
+  const present = { now, today: localDate(now, timeZone) };
+  const missed: PlannedDose<T>[] = [];
+  let extraDays = 2;
+  for (
+    let date = new Date(until.getTime() + DAY).toISOString().slice(0, 10);
+    date >= lastDate && extraDays > 0;
+    date = addDays(date, -1)
+  ) {
+    if (missed.length >= limit) extraDays -= 1;
+    missed.push(
+      ...plannedDoses(schedules, date, confirmedSlots).filter(
+        (dose) =>
+          (dose.scheduledFor < until || (dose.scheduledFor.getTime() === until.getTime() && follows(dose, after))) &&
+          dose.scheduledFor.getTime() >= oldest &&
+          dose.scheduledFor < now &&
+          !isDoseOpen(dose, present, true),
+      ),
+    );
+  }
+  return missed
+    .sort(
+      (a, b) =>
+        b.scheduledFor.getTime() - a.scheduledFor.getTime() ||
+        (a.schedule.medicationId < b.schedule.medicationId ? 1 : -1),
+    )
+    .slice(0, limit);
 }

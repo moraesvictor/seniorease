@@ -1,5 +1,17 @@
-import { Equals, Length } from "class-validator";
+import { DEFAULT_TIME_ZONE, isTimeZone } from "@seniorease/domain";
+import { Equals, Length, ValidateBy } from "class-validator";
 import { Trimmed } from "./text";
+
+const IsTimeZone = () =>
+  ValidateBy(
+    { name: "isTimeZone", validator: { validate: isTimeZone } },
+    { message: "Escolha o horário do lugar onde a pessoa mora." },
+  );
+
+export class ChangeTimeZoneDto {
+  @IsTimeZone()
+  timeZone!: string;
+}
 
 export class CreatePersonDto {
   @Trimmed()
@@ -12,4 +24,7 @@ export class CreatePersonDto {
 
   @Equals(true, { message: "Confirme que a pessoa sabe e concorda." })
   consentConfirmed!: true;
+
+  @IsTimeZone()
+  timeZone: string = DEFAULT_TIME_ZONE;
 }

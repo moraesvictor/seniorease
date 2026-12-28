@@ -10,7 +10,7 @@ import { careClient } from "@/modules/care/care-client";
 import { useFamily } from "@/modules/care/family/family-context";
 import { LinkPhone, requestPairingCode, type PairingCode } from "@/modules/care/family/link-phone";
 import { forgetPersonDraft, readPersonDraft, savePersonDraft, type PersonDraft } from "@/modules/care/family/person-draft";
-import { browserTimeZone, TimeZoneField } from "@/modules/care/family/time-zone-field";
+import { browserTimeZone, CHOOSE_PLACE, TimeZoneField } from "@/modules/care/family/time-zone-field";
 import { ErrorNote, focusMainHeading, PageTitle } from "@/modules/care/family/ui";
 import { hasToken } from "@/modules/care/session";
 
@@ -28,6 +28,8 @@ export default function NewPersonPage() {
   const [restored, setRestored] = useState(() => readPersonDraft(accountId));
   const [draft, setDraft] = useState(() => restored ?? emptyDraft());
   const { name, relationship, timeZone } = draft;
+  const [isChoosingPlace, setIsChoosingPlace] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const [hasConsent, setHasConsent] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
@@ -47,6 +49,8 @@ export default function NewPersonPage() {
   function startOver() {
     forgetPersonDraft(accountId);
     setDraft(emptyDraft());
+    setIsChoosingPlace(false);
+    setAttempt((current) => current + 1);
     setHasConsent(false);
     setError(null);
     setRestored(null);
@@ -58,6 +62,7 @@ export default function NewPersonPage() {
     if (isSaving || !overview) return;
     if (!name.trim()) return setError("Escreva o nome da pessoa.");
     if (!relationship.trim()) return setError("Escreva o que você é dela, como filha ou vizinha.");
+    if (isChoosingPlace) return setError(CHOOSE_PLACE);
     if (!hasConsent) return setError("Converse com a pessoa e marque que ela sabe e concorda.");
 
     setError(null);
@@ -150,7 +155,14 @@ export default function NewPersonPage() {
           value={relationship}
           onChange={(event) => change({ relationship: event.target.value })}
         />
-        <TimeZoneField label="Horário do lugar onde a pessoa mora" value={timeZone} onChange={(next) => change({ timeZone: next })} />
+        <TimeZoneField
+          key={attempt}
+          question="A pessoa está no mesmo horário que você?"
+          value={timeZone}
+          isChoosing={isChoosingPlace}
+          onChange={(next) => change({ timeZone: next })}
+          onChoosingChange={setIsChoosingPlace}
+        />
         <label className="fam-check">
           <input type="checkbox" checked={hasConsent} onChange={(event) => setHasConsent(event.target.checked)} />
           <span>A pessoa sabe que a rede de apoio vai ver e organizar os remédios e as atividades dela, e concorda.</span>

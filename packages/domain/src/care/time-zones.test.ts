@@ -14,6 +14,7 @@ describe("fusos", () => {
 
   it("mostra o fuso em palavras, mesmo fora da lista", () => {
     expect(timeZoneLabel("America/Manaus")).toBe("Horário de Manaus");
-    expect(timeZoneLabel("Pacific/Auckland")).toBe("Horário de Auckland");
+    expect(timeZoneLabel("America/Eirunepe")).toBe("Horário de Eirunepé");
+    expect(timeZoneLabel("Pacific/Fiji")).toBe("Horário de Fiji");
   });
 });

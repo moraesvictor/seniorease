@@ -1,6 +1,6 @@
-import { alert, button, region } from "./support/screens";
+import { addOtherTime, alert, button, region } from "./support/screens";
 import { expect, test } from "./support/test";
-import { DAY, settled } from "./support/world";
+import { DAY, MINUTE, settled } from "./support/world";
 
 test("a família cria, a pessoa conclui por etapas e a família acompanha", async ({ world }) => {
   const { ana, lucia } = await world.family();
@@ -29,6 +29,46 @@ test("a família cria, a pessoa conclui por etapas e a família acompanha", asyn
   await expect(region(family, "Concluídas")).toContainText("Caminhar");
   await family.goto("/family/history");
   await expect(family.getByText("Lúcia concluiu um passo de Caminhar")).toHaveCount(2);
+});
+
+test.describe("perto da meia-noite", () => {
+  test.use({ startAt: "2027-03-10T23:50:00-03:00" });
+
+  test("hoje e amanhã seguem o relógio do aparelho e não mudam quando o dia vira", async ({ world }) => {
+    const { ana, lucia } = await world.family();
+    const page = await world.open(ana, { path: "/family/activities" });
+    await page.getByLabel("Título").fill("Consulta");
+    await page.getByRole("textbox", { name: "Passo 1" }).fill("Levar os exames");
+    await button(page, "Hoje").click();
+    await expect(page.getByText("Quarta-feira, 10 de março. Falta escolher a hora.")).toBeVisible();
+    await button(page, "Amanhã").click();
+    await button(page, "8h").click();
+    await expect(page.getByText("Marcado para quinta-feira, 11 de março, às 8h da manhã.")).toBeVisible();
+    await world.travel(20 * MINUTE);
+    await page.getByLabel("Título").fill("Consulta médica");
+    await expect(page.getByRole("button", { name: "Hoje", pressed: true })).toBeVisible();
+    await button(page, "Criar atividade").click();
+    await expect(page.getByText("Para quinta-feira, 11 de março, às 8h")).toBeVisible();
+    const [task] = await ana.ok<{ reminderAt: string }[]>("GET", `${lucia.path}/tasks`);
+    expect(task!.reminderAt).toBe("2027-03-11T11:00:00.000Z");
+  });
+});
+
+test("quem cuida de si marca o lembrete com os mesmos botões", async ({ world }) => {
+  const ana = await world.account("Ana");
+  const { accessibilitySettings } = await ana.ok<{ accessibilitySettings: object }>("GET", "/profile");
+  await ana.ok("PATCH", "/profile/settings", { ...accessibilitySettings, interfaceMode: "advanced" });
+  const page = await world.open(ana, { path: "/tasks" });
+  await page.getByLabel("Título").fill("Dentista");
+  await page.getByRole("textbox", { name: "Etapa 1" }).fill("Levar a carteirinha");
+  await button(page, "Hoje").click();
+  await button(page, "Criar atividade").click();
+  await expect(alert(page)).toHaveText('Escolha a hora ou toque em "Sem data".');
+  await addOtherTime(page, "15:20");
+  await button(page, "Criar atividade").click();
+  await expect(page.getByText(/^Lembrete: 10 de março de 2027 às 15:20/)).toBeVisible();
+  const [task] = await ana.ok<{ reminderAt: string }[]>("GET", "/tasks");
+  expect(task!.reminderAt).toBe("2027-03-10T18:20:00.000Z");
 });
 
 test("toque duplo conclui só uma etapa", async ({ world }) => {

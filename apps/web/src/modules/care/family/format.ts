@@ -5,7 +5,7 @@ export const WEEKDAYS = ["Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Se
 const ALL_DAYS = [0, 1, 2, 3, 4, 5, 6];
 const TWELVE_HOURS = 12 * 60 * 60 * 1000;
 
-function plainName(name: string) {
+export function plainName(name: string) {
   return name.normalize("NFD").replace(/\p{M}/gu, "").trim().replace(/\s+/g, " ").toLowerCase();
 }
 
@@ -76,9 +76,8 @@ export function isRecent(instant: string, now = Date.now()) {
 export function validateMedication(input: MedicationInput) {
   if (!input.name.trim()) return "Escreva o nome do remédio.";
   if (!input.instructions.trim()) return "Escreva quanto tomar, como está na receita.";
-  if (input.times.length === 0 || input.times.some((time) => !time)) {
-    return "Preencha todos os horários ou remova os que estão vazios.";
-  }
+  if (input.times.length === 0) return "Escolha pelo menos um horário.";
+  if (input.times.length > 12) return "Escolha até 12 horários por dia.";
   if (input.weekdays.length === 0) return "Escolha pelo menos um dia da semana.";
   return null;
 }

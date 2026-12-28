@@ -1,3 +1,5 @@
+import { forgetPersonDrafts } from "./family/person-draft";
+
 export type Access = "account" | "device";
 
 const TOKEN_KEY = "seniorease:token";
@@ -56,8 +58,13 @@ export const readChosenPerson = () => window.localStorage.getItem(PERSON_KEY);
 
 export const chooseFamilyPerson = (personId: string) => window.localStorage.setItem(PERSON_KEY, personId);
 
-export function forgetAccount() {
+export function signOut() {
   endSession();
+  forgetPersonDrafts();
+}
+
+export function forgetAccount() {
+  signOut();
   window.localStorage.removeItem(PERSON_KEY);
 }
 

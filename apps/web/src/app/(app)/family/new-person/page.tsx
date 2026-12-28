@@ -9,8 +9,10 @@ import { PageContainer } from "@/components/ui/PageContainer";
 import { careClient } from "@/modules/care/care-client";
 import { useFamily } from "@/modules/care/family/family-context";
 import { LinkPhone, requestPairingCode, type PairingCode } from "@/modules/care/family/link-phone";
+import { forgetPersonDraft, readPersonDraft, savePersonDraft, type PersonDraft } from "@/modules/care/family/person-draft";
 import { browserTimeZone, TimeZoneField } from "@/modules/care/family/time-zone-field";
 import { ErrorNote, focusMainHeading, PageTitle } from "@/modules/care/family/ui";
+import { hasToken } from "@/modules/care/session";
 
 interface CreatedPerson {
   person: CaredPerson;
@@ -18,11 +20,14 @@ interface CreatedPerson {
   codeError: string | null;
 }
 
+const emptyDraft = (): PersonDraft => ({ name: "", relationship: "", timeZone: browserTimeZone() });
+
 export default function NewPersonPage() {
   const { overview, applyOverview, selectPerson, explain } = useFamily();
-  const [name, setName] = useState("");
-  const [relationship, setRelationship] = useState("");
-  const [timeZone, setTimeZone] = useState(browserTimeZone);
+  const accountId = overview?.personId ?? "";
+  const [restored, setRestored] = useState(() => readPersonDraft(accountId));
+  const [draft, setDraft] = useState(() => restored ?? emptyDraft());
+  const { name, relationship, timeZone } = draft;
   const [hasConsent, setHasConsent] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
@@ -32,6 +37,21 @@ export default function NewPersonPage() {
   useEffect(() => {
     if (created) focusMainHeading();
   }, [created]);
+
+  function change(changes: Partial<PersonDraft>) {
+    const next = { ...draft, ...changes };
+    setDraft(next);
+    if (hasToken()) savePersonDraft(accountId, next);
+  }
+
+  function startOver() {
+    forgetPersonDraft(accountId);
+    setDraft(emptyDraft());
+    setHasConsent(false);
+    setError(null);
+    setRestored(null);
+    focusMainHeading();
+  }
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
@@ -49,6 +69,7 @@ export default function NewPersonPage() {
         consentConfirmed: true,
         timeZone,
       });
+      forgetPersonDraft(accountId);
       applyOverview({ ...overview, caringFor: [...overview.caringFor, person] });
       selectPerson(person.personId);
       const result = await requestPairingCode(person.personId).then(
@@ -101,16 +122,35 @@ export default function NewPersonPage() {
         <PageTitle>Cadastrar uma pessoa</PageTitle>
         <p className="se-lead">Você faz tudo por aqui. A pessoa não precisa de conta nem de senha.</p>
       </div>
+      {restored && (
+        <section className="fam-notice" aria-labelledby="restored-heading">
+          <h2 id="restored-heading" className="fam-notice-title">
+            Guardamos o que você já escreveu
+          </h2>
+          <p role="status">Confira os dados abaixo e continue. Falta marcar que a pessoa sabe e concorda.</p>
+          <div className="se-actions">
+            <Button variant="secondary" onClick={startOver}>
+              Começar de novo
+            </Button>
+          </div>
+        </section>
+      )}
       <form onSubmit={handleSubmit} className="se-form" noValidate>
-        <Input label="Nome da pessoa" type="text" autoComplete="off" value={name} onChange={(event) => setName(event.target.value)} />
+        <Input
+          label="Nome da pessoa"
+          type="text"
+          autoComplete="off"
+          value={name}
+          onChange={(event) => change({ name: event.target.value })}
+        />
         <Input
           label="Você é o quê dela? Por exemplo: filha, neto, vizinha"
           type="text"
           autoComplete="off"
           value={relationship}
-          onChange={(event) => setRelationship(event.target.value)}
+          onChange={(event) => change({ relationship: event.target.value })}
         />
-        <TimeZoneField label="Horário do lugar onde a pessoa mora" value={timeZone} onChange={setTimeZone} />
+        <TimeZoneField label="Horário do lugar onde a pessoa mora" value={timeZone} onChange={(next) => change({ timeZone: next })} />
         <label className="fam-check">
           <input type="checkbox" checked={hasConsent} onChange={(event) => setHasConsent(event.target.checked)} />
           <span>A pessoa sabe que a rede de apoio vai ver e organizar os remédios e as atividades dela, e concorda.</span>
@@ -120,7 +160,7 @@ export default function NewPersonPage() {
           <Button type="submit" aria-disabled={isSaving}>
             {isSaving ? "Cadastrando..." : "Cadastrar e conectar o celular"}
           </Button>
-          <ButtonLink href="/family" variant="secondary">
+          <ButtonLink href="/family" variant="secondary" onClick={() => forgetPersonDraft(accountId)}>
             Cancelar
           </ButtonLink>
         </div>

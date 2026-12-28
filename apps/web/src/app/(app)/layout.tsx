@@ -10,7 +10,7 @@ import { SlidersIcon, UserIcon } from "@/components/ui/icons";
 import { HeartIcon } from "@/components/ui/nav-icons";
 import { PageContainer } from "@/components/ui/PageContainer";
 import { CareProvider, useCare } from "@/modules/care/care-provider";
-import { endSession } from "@/modules/care/session";
+import { signOut } from "@/modules/care/session";
 
 const NAV_ITEMS = [
   { href: "/family", label: "Família", Icon: HeartIcon },
@@ -25,7 +25,7 @@ function AccountHeader() {
   const router = useRouter();
 
   function handleLogout() {
-    endSession();
+    signOut();
     router.replace("/login");
   }
 

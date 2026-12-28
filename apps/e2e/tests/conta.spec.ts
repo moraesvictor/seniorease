@@ -217,3 +217,48 @@ test("fechar a janela do Google deixa tentar de novo", async ({ world }) => {
   await expect(button(page, "Continuar com o Google")).toBeEnabled();
   await expect(alert(page)).toHaveCount(0);
 });
+
+test("o cadastro começado volta preenchido, sem a concordância, até sair da conta", async ({ world }) => {
+  const ana = await world.account("Ana");
+  const page = await world.open(ana, { path: "/family/new-person" });
+  const name = page.getByLabel("Nome da pessoa");
+  await name.fill("Lúcia");
+  await page.getByLabel(/^Você é o quê dela/).fill("Filha");
+  await page.getByLabel("Horário do lugar onde a pessoa mora").selectOption("America/Manaus");
+  await page.getByRole("checkbox").check();
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Guardamos o que você já escreveu" })).toBeVisible();
+  await expect(name).toHaveValue("Lúcia");
+  await expect(page.getByLabel(/^Você é o quê dela/)).toHaveValue("Filha");
+  await expect(page.getByLabel("Horário do lugar onde a pessoa mora")).toHaveValue("America/Manaus");
+  await expect(page.getByRole("checkbox")).not.toBeChecked();
+
+  await button(page, "Começar de novo").click();
+  await expect(name).toHaveValue("");
+  await name.fill("Joana");
+  await button(page, "Sair").click();
+  await logIn(page, ana.email, ana.password);
+  await expect(page).toHaveURL("/family");
+  await link(page, "Cadastrar uma pessoa").click();
+  await expect(name).toHaveValue("");
+});
+
+test("o rascunho do cadastro continua depois que a sessão vence e some em 7 dias", async ({ world }) => {
+  const ana = await world.account("Ana");
+  const page = await world.open(ana, { path: "/family/new-person" });
+  const name = page.getByLabel("Nome da pessoa");
+  await expect(name).toBeVisible();
+  await page.waitForLoadState("networkidle");
+  await world.travel(3 * DAY);
+  await name.fill("Lúcia");
+  await world.travel(5 * DAY);
+  await page.reload();
+  await expect(page).toHaveURL("/login");
+  await logIn(page, ana.email, ana.password);
+  await expect(page).toHaveURL("/family/new-person");
+  await expect(name).toHaveValue("Lúcia");
+  await world.travel(3 * DAY);
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Cadastrar uma pessoa" })).toBeVisible();
+  await expect(name).toHaveValue("");
+});

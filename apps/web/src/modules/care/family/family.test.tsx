@@ -810,6 +810,77 @@ describe("Cadastro da pessoa e do celular", () => {
   });
 });
 
+describe("Rascunho do cadastro", () => {
+  const DRAFT_KEY = "seniorease:new-person-draft:ana";
+  const open = async () => {
+    const view = renderPage(<NewPersonPage />, "/family/new-person");
+    await screen.findByRole("heading", { name: "Cadastrar uma pessoa" });
+    return view;
+  };
+  const write = async () => {
+    const view = await open();
+    type("Nome da pessoa", "Lúcia");
+    type(/Você é o quê dela/, "filha");
+    type("Horário do lugar onde a pessoa mora", "America/Manaus");
+    fireEvent.click(screen.getByRole("checkbox"));
+    return view;
+  };
+
+  it("volta preenchido, sem a concordância, e deixa começar de novo", async () => {
+    const view = await write();
+    expect(screen.queryByText("Guardamos o que você já escreveu")).not.toBeInTheDocument();
+    expect(JSON.parse(window.localStorage.getItem(DRAFT_KEY)!)).toEqual({
+      name: "Lúcia",
+      relationship: "filha",
+      timeZone: "America/Manaus",
+      savedAt: expect.any(Number),
+    });
+    view.unmount();
+
+    await open();
+    expect(screen.getByRole("heading", { name: "Guardamos o que você já escreveu" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Nome da pessoa")).toHaveValue("Lúcia");
+    expect(screen.getByLabelText(/Você é o quê dela/)).toHaveValue("filha");
+    expect(screen.getByLabelText("Horário do lugar onde a pessoa mora")).toHaveValue("America/Manaus");
+    expect(screen.getByRole("checkbox")).not.toBeChecked();
+
+    click("Começar de novo");
+    expect(screen.getByLabelText("Nome da pessoa")).toHaveValue("");
+    expect(screen.queryByRole("button", { name: "Começar de novo" })).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1 })).toHaveFocus();
+    expect(window.localStorage.getItem(DRAFT_KEY)).toBeNull();
+  });
+
+  it("Cancelar e concluir apagam o rascunho", async () => {
+    const view = await write();
+    fireEvent.click(screen.getByRole("link", { name: "Cancelar" }));
+    expect(window.localStorage.getItem(DRAFT_KEY)).toBeNull();
+    view.unmount();
+
+    client.createPerson.mockResolvedValue(lucia);
+    client.createPairingCode.mockResolvedValue(code);
+    await write();
+    click("Cadastrar e conectar o celular");
+    expect(await screen.findByText("K7MP")).toBeInTheDocument();
+    expect(window.localStorage.getItem(DRAFT_KEY)).toBeNull();
+  });
+
+  it("não mostra o rascunho para outra conta", async () => {
+    (await write()).unmount();
+    client.overview.mockResolvedValue({ ...overview, personId: "paulo" });
+    await open();
+    expect(screen.getByLabelText("Nome da pessoa")).toHaveValue("");
+    expect(screen.queryByText("Guardamos o que você já escreveu")).not.toBeInTheDocument();
+  });
+
+  it("não guarda nada depois que a conta saiu em outra aba", async () => {
+    await open();
+    window.localStorage.clear();
+    type("Nome da pessoa", "Lúcia");
+    expect(window.localStorage.getItem(DRAFT_KEY)).toBeNull();
+  });
+});
+
 describe("Excluir a pessoa", () => {
   const DELETE_PATH = "/family/delete-person";
   const openForm = async () => {

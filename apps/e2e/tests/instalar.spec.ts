@@ -2,9 +2,9 @@ import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 import jsQR from "jsqr";
 import { PNG } from "pngjs";
-import { button, link } from "./support/screens";
+import { button, link, pressUntilFocused, readCode } from "./support/screens";
 import { expect, test } from "./support/test";
-import { DESKTOP, settled, WEB_URL, type World } from "./support/world";
+import { DESKTOP, MINUTE, settled, WEB_URL, type World } from "./support/world";
 
 const ANDROID = "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko)";
 const IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko)";
@@ -42,6 +42,11 @@ const cases = [
   { name: "computador", viewport: DESKTOP, title: "A instalação é feita no celular" },
   { name: "aberto pelo ícone", userAgent: SAFARI, prepare: fromIcon, title: "O SeniorEase já está instalado" },
 ];
+
+async function readQr(page: Page, selector: string) {
+  const { data, width, height } = PNG.sync.read(await page.locator(selector).screenshot());
+  return jsQR(new Uint8ClampedArray(data), width, height)?.data;
+}
 
 async function expectAccessible(page: Page) {
   const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze();
@@ -96,8 +101,7 @@ test("instalar pelo botão mostra onde achar o ícone e encerra os convites", as
 
 test("o QR code do computador abre a mesma tela", async ({ world }) => {
   const page = await world.open(null, { path: "/install", viewport: DESKTOP });
-  const { data, width, height } = PNG.sync.read(await page.locator(".ins-qr svg").screenshot());
-  expect(jsQR(new Uint8ClampedArray(data), width, height)?.data).toBe(`${WEB_URL}/install`);
+  expect(await readQr(page, ".ins-qr svg")).toBe(`${WEB_URL}/install`);
 });
 
 test("o convite da primeira tela pode ser dispensado e não volta", async ({ world }) => {
@@ -160,4 +164,36 @@ test("no iPhone, dá para continuar no navegador com o QR code", async ({ world 
   await button(page, "Continuar no navegador").click();
   await button(page, "Sim, conectar").click();
   await expect(page).toHaveURL("/today");
+});
+
+test("a família escolhe Android ou iPhone sem perder o código", async ({ world }) => {
+  const { ana } = await world.family();
+  const page = await world.open(ana, { path: "/family/device" });
+  await button(page, "Criar código").click();
+  const code = await readCode(page);
+  await expect(button(page, "Android")).toHaveAttribute("aria-pressed", "true");
+  expect(await readQr(page, ".fam-qr svg")).toBe(`${WEB_URL}/pair#${code}`);
+
+  await pressUntilFocused(page, "iPhone");
+  await page.keyboard.press("Space");
+  await expect(button(page, "iPhone")).toHaveAttribute("aria-pressed", "true");
+  await expect(button(page, "iPhone")).toBeFocused();
+  await expect(heading(page, "Instale antes de digitar o código")).toBeVisible();
+  expect(await readQr(page, ".fam-qr svg")).toBe(`${WEB_URL}/install`);
+  expect(await readCode(page)).toBe(code);
+  await expectAccessible(page);
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.evaluate(() => {
+    document.documentElement.style.setProperty("--font-scale", "2");
+    document.documentElement.dataset.contrast = "maximum";
+  });
+  await expectAccessible(page);
+
+  const phone = await world.open(null, { userAgent: SAFARI, prepare: fromIcon, path: "/pair" });
+  await phone.getByLabel("Código de 8 letras e números").fill(code);
+  await button(phone, "Continuar").click();
+  await button(phone, "Sim, conectar").click();
+  await expect(phone).toHaveURL("/today");
+  await world.travel(MINUTE);
+  await expect(heading(page, "Celular conectado")).toBeVisible();
 });

@@ -1,3 +1,4 @@
+import { isInsideApp } from "@/modules/app-bridge/app-bridge";
 import { detectPlace, isApple, type InstallPlace } from "./detect";
 
 export interface InstallPromptEvent extends Event {
@@ -55,7 +56,7 @@ function mark(key: string) {
 
 function isOpenFromIcon() {
   const { standalone } = window.navigator as Navigator & { standalone?: boolean };
-  return standalone === true || Boolean(window.matchMedia?.(STANDALONE).matches);
+  return isInsideApp() || standalone === true || Boolean(window.matchMedia?.(STANDALONE).matches);
 }
 
 let current: InstallState | null = null;

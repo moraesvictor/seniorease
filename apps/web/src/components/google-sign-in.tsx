@@ -6,7 +6,8 @@ import { useAccessibility } from "@/accessibility/use-accessibility";
 import { HourglassIcon } from "@/components/ui/icons";
 import { WaitNotice } from "@/components/waiting";
 import { apiFetch, timeoutSignal, WAKE_TIMEOUT_MS } from "@/lib/api-client";
-import { isInsideApp, useInsideApp } from "@/modules/app-bridge/app-bridge";
+import { isInsideApp } from "@/modules/app-bridge/app-bridge";
+import { useInsideApp } from "@/modules/app-bridge/use-inside-app";
 import { entryError } from "@/modules/care/entry-error";
 import { startSession, takeReturnPath } from "@/modules/care/session";
 

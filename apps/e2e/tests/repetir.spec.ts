@@ -145,6 +145,7 @@ test("pessoa cadastrada de novo com o rascunho recarregado é uma só", async ({
 test("celular que não recebeu a resposta conecta na segunda vez, sem aparelho a mais", async ({ world }) => {
   const { ana, lucia } = await world.family();
   const page = await world.open(null, { path: `/pair#${await lucia.pairingCode()}` });
+  await expect(button(page, "Sim, conectar")).toBeVisible();
   await loseFirstReply(page, "**/devices/pair");
   await button(page, "Sim, conectar").click();
   await expect(alert(page)).toBeVisible();
@@ -161,6 +162,7 @@ test("convite aceito sem receber a resposta funciona na segunda vez", async ({ w
   const page = await world.open(bia, { path: "/family/join" });
   await page.getByLabel("Código do convite").fill(code);
   await button(page, "Ver convite").click();
+  await expect(button(page, "Aceitar convite")).toBeVisible();
   await loseFirstReply(page, "**/invites/accept");
   await button(page, "Aceitar convite").click();
   await expect(alert(page)).toBeVisible();

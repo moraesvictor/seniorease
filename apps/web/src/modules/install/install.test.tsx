@@ -133,6 +133,28 @@ describe("InstallGuide", () => {
   });
 });
 
+describe("dentro do aplicativo", () => {
+  afterEach(() => {
+    delete window.SeniorEaseApp;
+    delete window.ReactNativeWebView;
+  });
+
+  it("não convida nem ensina a instalar", () => {
+    pretendAgent("androidWindow");
+    window.SeniorEaseApp = { platform: "android", version: "1.0.0" };
+    window.ReactNativeWebView = { postMessage: vi.fn() };
+    render(<FirstPage />);
+    expect(see()).not.toBeInTheDocument();
+    cleanup();
+    renderWithCare(<DashboardPage />);
+    expect(see()).not.toBeInTheDocument();
+    cleanup();
+    render(<InstallGuide />);
+    expect(heading("O SeniorEase já está instalado")).toBeInTheDocument();
+    expect(screen.queryByText(/navegador|aplicativo antigo/)).not.toBeInTheDocument();
+  });
+});
+
 describe("convites", () => {
   it("o da primeira tela some para sempre quando dispensado", () => {
     pretendAgent("androidChrome");

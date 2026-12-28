@@ -34,3 +34,5 @@ export const useAlarmStatus = () =>
     () => status,
     () => null,
   );
+
+export const useAlarmProblem = () => useAlarmStatus()?.isReady === false;

@@ -9,6 +9,7 @@ import { Card } from "@/components/ui/Card";
 import { CheckCircleIcon } from "@/components/ui/icons";
 import { PageContainer } from "@/components/ui/PageContainer";
 import { AlarmNotice } from "@/modules/app-bridge/alarm-card";
+import { useAlarmProblem } from "@/modules/app-bridge/alarm-status";
 import { CarePending } from "@/modules/care/care-pending";
 import { useCare } from "@/modules/care/care-provider";
 import {
@@ -87,6 +88,7 @@ export default function TodayPage() {
   const { overview, refresh } = care;
   const today = useToday(overview?.personId, refresh);
   const tasks = useTasks();
+  const hasAlarmProblem = useAlarmProblem();
   const [justConfirmed, setJustConfirmed] = useState<DoseKey | null>(null);
   const [focusRequest, setFocusRequest] = useState(0);
   const [, setSnoozeEnded] = useState<string | null>(null);
@@ -158,6 +160,7 @@ export default function TodayPage() {
     today.loadError,
     today.actionError,
     tasks.feedback,
+    hasAlarmProblem,
   ].join("|");
   const isSettled = useSettled(day && overview ? layout : null);
 

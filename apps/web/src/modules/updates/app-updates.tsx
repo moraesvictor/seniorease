@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/Button";
+import { isInsideApp } from "@/modules/app-bridge/app-bridge";
 import { markOpened } from "./opening";
 import { useAppUpdate } from "./use-app-update";
 import { APP_VERSION } from "./version";
@@ -13,7 +14,7 @@ export function AppUpdates() {
   useEffect(markOpened, []);
 
   useEffect(() => {
-    if (process.env.NODE_ENV !== "production" || !("serviceWorker" in navigator)) return;
+    if (process.env.NODE_ENV !== "production" || !("serviceWorker" in navigator) || isInsideApp()) return;
     navigator.serviceWorker.register(`/sw.js?v=${APP_VERSION}`, { updateViaCache: "none" }).catch(() => undefined);
   }, []);
 

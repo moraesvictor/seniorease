@@ -1,5 +1,4 @@
 import type { CareDay, CareOverview } from "@seniorease/domain";
-import { useSyncExternalStore } from "react";
 
 type SiteMessage =
   | { type: "session"; access: "device"; token: string; personId: string }
@@ -27,10 +26,6 @@ let lastDay: string | null = null;
 
 export const isInsideApp = () =>
   typeof window !== "undefined" && Boolean(window.SeniorEaseApp && window.ReactNativeWebView);
-
-const neverChanges = () => () => undefined;
-
-export const useInsideApp = () => useSyncExternalStore(neverChanges, isInsideApp, () => false);
 
 function send(message: SiteMessage) {
   if (isInsideApp()) window.ReactNativeWebView?.postMessage(JSON.stringify(message));

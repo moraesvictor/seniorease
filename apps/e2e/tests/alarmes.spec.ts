@@ -101,6 +101,40 @@ test("o alarme mostra o que já foi confirmado e o que foi adiado", async ({ wor
   expect(confirmed).toMatchObject({ confirmed: true, snoozedUntil: null });
 });
 
+test("o alarme adiado só muda de hora quando um novo pedido conta", async ({ world }) => {
+  const { lucia } = await world.family();
+  await lucia.medication();
+  const phone = await lucia.phone();
+  const [dose] = (await phone.alarms(lucia)).body.alarms;
+  const snooze = async () => {
+    await phone.dose("snooze", lucia, dose!);
+    return Date.parse((await phone.alarms(lucia)).body.alarms[0]!.snoozedUntil!);
+  };
+  const first = await snooze();
+  await world.travel(8 * MINUTE);
+  expect(await snooze()).toBe(first);
+  await world.travel(MINUTE);
+  expect(await snooze()).toBeGreaterThanOrEqual(first + 9 * MINUTE);
+  await phone.taken(lucia, dose!, new Date(world.now()).toISOString());
+  expect((await phone.alarms(lucia)).body.alarms[0]).toMatchObject({ confirmed: true, snoozedUntil: null });
+});
+
+test("a confirmação que chegou do celular só é desfeita por quem é responsável, e não volta", async ({ world }) => {
+  const { ana, lucia } = await world.family();
+  await lucia.medication();
+  const bia = await (await world.account("Bia")).join(ana, lucia);
+  const phone = await lucia.phone();
+  const [dose] = (await phone.alarms(lucia)).body.alarms;
+  await phone.taken(lucia, dose!, TOUCH);
+  await world.travel(10 * MINUTE);
+  expect((await bia.dose("undo", lucia, dose!)).status).toBe(403);
+  expect((await phone.dose("undo", lucia, dose!)).status).toBe(403);
+  expect((await ana.day(lucia)).doses[0]!.confirmedBy).toMatchObject({ userId: lucia.id, at: TOUCH });
+  expect((await ana.dose("undo", lucia, dose!)).status).toBe(200);
+  expect((await phone.taken(lucia, dose!, TOUCH)).status).toBe(200);
+  expect((await ana.day(lucia)).doses[0]!.confirmedBy).toBeNull();
+});
+
 test("o toque sem internet chega dias depois com a hora certa, e a família vê que demorou", async ({ world }) => {
   const { ana, lucia } = await world.family();
   await lucia.medication();

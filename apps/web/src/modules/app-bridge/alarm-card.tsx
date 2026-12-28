@@ -4,8 +4,9 @@ import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { CheckCircleIcon } from "@/components/ui/icons";
 import { AttentionIcon } from "@/modules/care/family/ui";
-import { useAlarmStatus } from "./alarm-status";
-import { openAlarmSettings, useInsideApp } from "./app-bridge";
+import { useAlarmProblem, useAlarmStatus } from "./alarm-status";
+import { openAlarmSettings } from "./app-bridge";
+import { useInsideApp } from "./use-inside-app";
 import "./app-bridge.css";
 
 const SettingsButton = () => (
@@ -53,8 +54,8 @@ export function AlarmCard() {
 
 export function AlarmNotice() {
   const isInside = useInsideApp();
-  const status = useAlarmStatus();
-  if (!isInside || !status || status.isReady) return null;
+  const hasProblem = useAlarmProblem();
+  if (!isInside || !hasProblem) return null;
 
   return (
     <Card as="section" className="se-section" aria-labelledby="alarm-notice-heading">

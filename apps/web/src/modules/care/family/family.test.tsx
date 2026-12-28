@@ -897,7 +897,7 @@ describe("Cadastro da pessoa e do celular", () => {
     expect(screen.getByText(/Vale por 15 minutos/)).toBeInTheDocument();
     expect(screen.getByText('Toque em "Idoso".')).toBeInTheDocument();
     expect(screen.getByText(window.location.host)).toBeInTheDocument();
-    expect(screen.getByText(/aplicativo antigo do SeniorEase para Android não tem essa tela/)).toBeInTheDocument();
+    expect(screen.getByText(/O aplicativo antigo não recebe as telas novas/)).toBeInTheDocument();
     expect(screen.getByText(/toque em "Conectar agora" para criar outro código/)).toBeInTheDocument();
 
     client.devices.mockResolvedValue([phone]);
@@ -906,6 +906,35 @@ describe("Cadastro da pessoa e do celular", () => {
     expect(screen.getByRole("heading", { name: "Celular conectado" })).toHaveFocus();
     expect(screen.queryByText("K7MP")).not.toBeInTheDocument();
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
+  });
+
+  it("mostra só os passos do celular escolhido, sem trocar o código nem parar de conferir", async () => {
+    vi.useFakeTimers();
+    client.createPairingCode.mockResolvedValue(code);
+    renderPage(<DevicePage />, "/family/device");
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    click("Criar código");
+    await act(() => vi.advanceTimersByTimeAsync(0));
+
+    const choice = within(screen.getByRole("group", { name: "O celular de Lúcia é:" }));
+    expect(choice.getByRole("button", { name: "Android" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.queryByText(`${window.location.host}/install`)).not.toBeInTheDocument();
+
+    await act(() => vi.advanceTimersByTimeAsync(6_000));
+    fireEvent.click(choice.getByRole("button", { name: "iPhone" }));
+    expect(choice.getByRole("button", { name: "iPhone" })).toHaveAttribute("aria-pressed", "true");
+    expect(choice.getByRole("button", { name: "Android" })).toHaveAttribute("aria-pressed", "false");
+    expect(screen.getByText(`${window.location.host}/install`)).toBeInTheDocument();
+    expect(screen.queryByRole("img", { name: /leva ao código/ })).not.toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "QR code que abre a tela de instalar" })).toBeInTheDocument();
+    expect(screen.getByText(/serve só para instalar e não conecta/)).toBeInTheDocument();
+    expect(screen.queryByText(/aplicativo antigo/)).not.toBeInTheDocument();
+    expect(screen.getByText("K7MP")).toBeInTheDocument();
+    expect(client.createPairingCode).toHaveBeenCalledTimes(1);
+
+    client.devices.mockResolvedValue([phone]);
+    await act(() => vi.advanceTimersByTimeAsync(4_000));
+    expect(screen.getByRole("heading", { name: "Celular conectado" })).toBeInTheDocument();
   });
 
   it("não cadastra de novo quando só o código falha", async () => {

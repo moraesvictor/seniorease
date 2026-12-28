@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-function Icon({ children, strokeWidth = 2.25 }: { children: ReactNode; strokeWidth?: number }) {
+export function Icon({ children, strokeWidth = 2.25 }: { children: ReactNode; strokeWidth?: number }) {
   return (
     <svg
       className="se-icon"

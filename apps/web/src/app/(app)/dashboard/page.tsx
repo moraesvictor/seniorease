@@ -8,6 +8,7 @@ import { ToggleButton } from "@/components/ui/ToggleButton";
 import { CareContext } from "@/modules/care/care-provider";
 import { ProfileType } from "@/modules/care/profile-type";
 import { type DashboardOption, useDashboard } from "@/modules/dashboard/use-dashboard";
+import { InstallSection } from "@/modules/install/install-invite";
 
 function OptionSection({ id, title, options }: { id: string; title: string; options: DashboardOption[] }) {
   return (
@@ -81,6 +82,8 @@ export default function DashboardPage() {
           </dl>
         </Card>
       )}
+
+      {isDevice && <InstallSection />}
 
       {isSaving && (
         <p className="feedback-banner" role="status">

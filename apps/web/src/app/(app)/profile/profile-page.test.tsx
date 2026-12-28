@@ -39,6 +39,7 @@ describe("ProfilePage", () => {
   it("diz quando ainda não ajuda ninguém", async () => {
     open([]);
     expect(await values("Quem você ajuda")).toEqual(["Você ainda não ajuda ninguém."]);
+    expect(screen.getByRole("link", { name: "Ver como instalar" })).toHaveAttribute("href", "/install");
   });
 
   it("sem os dados da rede, mostra o resto do perfil e nenhum tipo", async () => {

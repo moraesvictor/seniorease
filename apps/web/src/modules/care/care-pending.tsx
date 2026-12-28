@@ -1,5 +1,6 @@
 import { Button } from "@/components/ui/Button";
 import { PageContainer } from "@/components/ui/PageContainer";
+import { Waiting } from "@/components/waiting";
 
 export function CarePending({ title, error, onRetry }: { title: string; error: string | null; onRetry: () => void }) {
   return (
@@ -15,7 +16,7 @@ export function CarePending({ title, error, onRetry }: { title: string; error: s
           </div>
         </>
       ) : (
-        <p role="status">Carregando...</p>
+        <Waiting label="Carregando o seu dia" shape="today" />
       )}
     </PageContainer>
   );

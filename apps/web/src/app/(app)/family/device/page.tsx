@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { TrashIcon } from "@/components/ui/icons";
 import { PageContainer } from "@/components/ui/PageContainer";
+import { Waiting } from "@/components/waiting";
 import { careClient } from "@/modules/care/care-client";
 import { useCaredPerson } from "@/modules/care/family/family-context";
 import { formatDateTime } from "@/modules/care/family/format";
@@ -37,7 +38,7 @@ function DeviceManager() {
     <>
       {error && <LoadError message={error} onRetry={reload} />}
       {actionError && <ErrorNote>{actionError}</ErrorNote>}
-      {!devices && !error && <p role="status">Carregando celulares...</p>}
+      {!devices && !error && <Waiting label="Carregando celulares" shape="list" />}
       {devices && (
         <section className="se-section" aria-labelledby="devices-heading">
           <h2 id="devices-heading">Celulares conectados</h2>

@@ -252,5 +252,6 @@ export class Person {
 }
 
 export async function settled(page: Page) {
+  await expect(page.locator("[data-waiting]")).toHaveCount(0);
   await expect(page.getByText(/^Carregando/)).toHaveCount(0);
 }

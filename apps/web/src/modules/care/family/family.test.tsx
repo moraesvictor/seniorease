@@ -785,6 +785,7 @@ describe("Entrar em uma rede", () => {
     click("Aceitar convite");
     await waitFor(() => expect(navigation.push).toHaveBeenCalledWith("/family"));
     expect(client.acceptInvite).toHaveBeenCalledWith("K7MP4XQ9");
+    expect(screen.getByRole("button", { name: "Entrando..." })).toHaveAttribute("aria-disabled", "true");
     expect(window.localStorage.getItem("seniorease:family-person")).toBe("lucia");
   });
 });

@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/Button";
 import { ButtonLink } from "@/components/ui/ButtonLink";
 import { Card } from "@/components/ui/Card";
 import { PageContainer } from "@/components/ui/PageContainer";
+import { Waiting } from "@/components/waiting";
 import { DoseStatus } from "@/modules/care/family/dose-status";
 import { useCaredPerson, useFamily } from "@/modules/care/family/family-context";
 import { describeActor, formatInstant, formatTime, spokenTime } from "@/modules/care/family/format";
@@ -141,7 +142,7 @@ function PersonDay() {
       </div>
 
       {loadError && <LoadError message={loadError} onRetry={refresh} />}
-      {!days && !loadError && <p role="status">Carregando o dia de {person.name}...</p>}
+      {!days && !loadError && <Waiting label={`Carregando o dia de ${person.name}`} shape="day" />}
       {actionError && <ErrorNote>{actionError}</ErrorNote>}
 
       {days && (

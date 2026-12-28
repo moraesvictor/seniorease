@@ -45,6 +45,14 @@ export function SlidersIcon() {
   );
 }
 
+export function HourglassIcon() {
+  return (
+    <Icon>
+      <path d="M6 3h12M6 21h12M8 3v3.500c0 2.500 4 3.500 4 5.500s-4 3-4 5.500V21M16 3v3.500c0 2.500-4 3.500-4 5.500s4 3 4 5.500V21" />
+    </Icon>
+  );
+}
+
 export function ListIcon() {
   return (
     <Icon>

@@ -3,6 +3,8 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useAccessibility } from "@/accessibility/use-accessibility";
+import { HourglassIcon } from "@/components/ui/icons";
+import { WaitNotice } from "@/components/waiting";
 import { apiFetch } from "@/lib/api-client";
 import { entryError } from "@/modules/care/entry-error";
 import { startSession, takeReturnPath } from "@/modules/care/session";
@@ -73,6 +75,7 @@ export function GoogleSignIn() {
   const { syncFromAccount } = useAccessibility();
   const google = useRef<GoogleApi | null>(null);
   const [isWaiting, setIsWaiting] = useState(false);
+  const [isEntering, setIsEntering] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -97,6 +100,7 @@ export function GoogleSignIn() {
       setIsWaiting(false);
       return;
     }
+    setIsEntering(true);
     try {
       const { accessToken } = await apiFetch<{ accessToken: string }>("/auth/google", {
         method: "POST",
@@ -107,6 +111,7 @@ export function GoogleSignIn() {
       router.push(takeReturnPath());
     } catch (failure) {
       setError(entryError(failure, GENERIC_ERROR));
+      setIsEntering(false);
       setIsWaiting(false);
     }
   }
@@ -147,10 +152,11 @@ export function GoogleSignIn() {
   return (
     <div className="se-social">
       <p className="se-divider">ou</p>
-      <button type="button" className="se-google-button" onClick={handleClick} disabled={isWaiting}>
-        <GoogleMark />
-        <span>{isWaiting ? "Aguardando o Google..." : "Continuar com o Google"}</span>
+      <button type="button" className="se-google-button" onClick={handleClick} disabled={isWaiting} data-busy={isWaiting || undefined}>
+        {isWaiting ? <HourglassIcon /> : <GoogleMark />}
+        <span>{isEntering ? "Entrando..." : isWaiting ? "Aguardando o Google..." : "Continuar com o Google"}</span>
       </button>
+      {isEntering && <WaitNotice label="Entrando com o Google" />}
       {error && (
         <p role="alert" className="se-alert">
           {error}

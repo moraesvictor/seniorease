@@ -9,6 +9,7 @@ import { AuthShell } from "@/components/auth-shell";
 import { GoogleSignIn } from "@/components/google-sign-in";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
+import { WaitNotice } from "@/components/waiting";
 import { apiFetch } from "@/lib/api-client";
 import { entryError } from "@/modules/care/entry-error";
 import { sessionExpired, startSession, takeReturnPath } from "@/modules/care/session";
@@ -26,6 +27,7 @@ export default function LoginPage() {
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
+    if (isSubmitting) return;
     setError(null);
     setIsSubmitting(true);
     try {
@@ -38,7 +40,6 @@ export default function LoginPage() {
       router.push(takeReturnPath());
     } catch (failure) {
       setError(entryError(failure, "Não foi possível entrar. Verifique seu email e senha e tente novamente."));
-    } finally {
       setIsSubmitting(false);
     }
   }
@@ -66,9 +67,10 @@ export default function LoginPage() {
             {error}
           </p>
         )}
-        <Button type="submit" disabled={isSubmitting}>
+        <Button type="submit" busy={isSubmitting}>
           {isSubmitting ? "Entrando..." : "Entrar"}
         </Button>
+        {isSubmitting && <WaitNotice label="Entrando" />}
       </form>
       <GoogleSignIn />
       <p className="se-auth-switch">

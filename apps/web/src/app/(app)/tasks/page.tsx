@@ -8,6 +8,7 @@ import { Card } from "@/components/ui/Card";
 import { CheckCircleIcon, PlusIcon, TrashIcon } from "@/components/ui/icons";
 import { Input } from "@/components/ui/Input";
 import { PageContainer } from "@/components/ui/PageContainer";
+import { Waiting } from "@/components/waiting";
 import { useCare } from "@/modules/care/care-provider";
 import { caretakerSentence } from "@/modules/care/care-text";
 import { useTaskForm } from "@/modules/tasks/use-task-form";
@@ -44,7 +45,8 @@ export default function TasksPage() {
   if (isLoading || (!overview && !careError)) {
     return (
       <PageContainer>
-        <p role="status">Carregando suas atividades...</p>
+        <h1>Minhas Atividades</h1>
+        <Waiting label="Carregando suas atividades" shape="list" />
       </PageContainer>
     );
   }

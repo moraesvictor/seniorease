@@ -8,6 +8,7 @@ import { Card } from "@/components/ui/Card";
 import { TrashIcon } from "@/components/ui/icons";
 import { Input } from "@/components/ui/Input";
 import { PageContainer } from "@/components/ui/PageContainer";
+import { Waiting } from "@/components/waiting";
 import { careClient } from "@/modules/care/care-client";
 import { useCaredPerson } from "@/modules/care/family/family-context";
 import { InviteCode } from "@/modules/care/family/invite-code";
@@ -149,7 +150,7 @@ export default function FamilyNetworkPage() {
 
       {error && <LoadError message={error} onRetry={reload} />}
       {actionError && <ErrorNote>{actionError}</ErrorNote>}
-      {!members && !error && <p role="status">Carregando a rede de apoio...</p>}
+      {!members && !error && <Waiting label="Carregando a rede de apoio" shape="list" />}
       {members?.length === 0 && <p>Ninguém na rede ainda.</p>}
       {members && !canEdit && <p>Só quem é responsável pode mudar a rede. Você pode sair quando quiser.</p>}
 

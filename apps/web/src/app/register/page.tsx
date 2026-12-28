@@ -9,6 +9,7 @@ import { AuthShell } from "@/components/auth-shell";
 import { GoogleSignIn } from "@/components/google-sign-in";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
+import { WaitNotice } from "@/components/waiting";
 import { apiFetch } from "@/lib/api-client";
 import { entryError } from "@/modules/care/entry-error";
 import { startSession, takeReturnPath } from "@/modules/care/session";
@@ -24,6 +25,7 @@ export default function RegisterPage() {
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
+    if (isSubmitting) return;
     setError(null);
 
     if (password.length < 8) {
@@ -43,7 +45,6 @@ export default function RegisterPage() {
       router.push("/family");
     } catch (failure) {
       setError(entryError(failure, "Não foi possível criar sua conta. Verifique os dados e tente novamente."));
-    } finally {
       setIsSubmitting(false);
     }
   }
@@ -70,9 +71,10 @@ export default function RegisterPage() {
             {error}
           </p>
         )}
-        <Button type="submit" disabled={isSubmitting}>
+        <Button type="submit" busy={isSubmitting}>
           {isSubmitting ? "Criando conta..." : "Criar conta"}
         </Button>
+        {isSubmitting && <WaitNotice label="Criando conta" />}
       </form>
       <GoogleSignIn />
       <p className="se-auth-switch">

@@ -849,3 +849,155 @@ button:focus-visible,
     justify-content: center;
   }
 }
+
+.se-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.se-button[data-busy] {
+  cursor: progress;
+}
+
+[data-busy] > .se-icon {
+  animation: se-turn 2s ease-in-out infinite;
+}
+
+.se-wait {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.se-wait-status:not([data-phase="slow"]) {
+  position: absolute;
+}
+
+.se-wait-shape[data-phase="quiet"] {
+  animation: se-appear 1ms 300ms both;
+}
+
+.se-bone {
+  display: block;
+  max-width: 100%;
+  border: 2px solid var(--color-border);
+  border-radius: 8px;
+  background: var(--color-border);
+  animation: se-breathe 1.8s ease-in-out infinite;
+}
+
+:root[data-contrast="high"] .se-bone,
+:root[data-contrast="maximum"] .se-bone {
+  background: transparent;
+}
+
+.se-bone-line,
+.se-bone-lead {
+  height: 0.9em;
+  margin-block: 0.3em;
+}
+
+.se-bone-lead {
+  margin-top: calc(var(--space-1) - var(--space-3) + 0.3em);
+}
+
+.se-wait-shape[data-phase="slow"] > .se-bone-lead {
+  margin-top: 0.3em;
+}
+
+.se-bone-title,
+.se-bone-page-title {
+  height: 1em;
+  margin-block: 0.1em;
+  font-size: max(1.05rem, min(1.25rem, 9.5vw));
+}
+
+.se-bone-page-title {
+  font-size: max(1.1rem, min(1.8rem, 10.5vw));
+}
+
+.se-bone-button,
+.se-bone-take,
+.se-bone-field {
+  border-radius: var(--radius);
+}
+
+.se-bone-button {
+  height: max(var(--min-touch-target), calc(var(--space-1) * 2.5 + 1.3em + 4px));
+}
+
+.fam-nav .se-bone-button {
+  flex: 1 1 auto;
+}
+
+.se-bone-take {
+  height: max(72px, 3em);
+}
+
+.se-bone-field {
+  height: 56px;
+}
+
+.se-bone-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-2);
+  padding-block: calc(var(--space-1) * 1.5);
+}
+
+.se-bone-row:first-child {
+  padding-top: 0;
+}
+
+.se-bone-row:last-child {
+  padding-bottom: 0;
+}
+
+.se-bone-row + .se-bone-row {
+  border-top: 2px solid var(--color-border);
+}
+
+.se-bone-row > div {
+  flex: 1 1 9em;
+}
+
+@keyframes se-appear {
+  from {
+    visibility: hidden;
+  }
+  to {
+    visibility: visible;
+  }
+}
+
+@keyframes se-breathe {
+  50% {
+    opacity: 0.5;
+  }
+}
+
+@keyframes se-turn {
+  0%,
+  50% {
+    transform: rotate(0);
+  }
+  100% {
+    transform: rotate(180deg);
+  }
+}
+
+:root[data-reduced-motion="true"] .se-bone,
+:root[data-reduced-motion="true"] [data-busy] > .se-icon {
+  animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .se-bone,
+  [data-busy] > .se-icon {
+    animation: none;
+  }
+}

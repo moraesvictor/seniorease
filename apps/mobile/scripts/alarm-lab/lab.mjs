@@ -1,0 +1,409 @@
+import { appendFileSync, writeFileSync } from "node:fs";
+import * as phone from "./phone.mjs";
+import { startServer, TOKEN } from "./server.mjs";
+
+const { adb, OUT, PKG, shell, shot, sleep, until } = phone;
+const LOSARTANA = ["0b6f7a52-0d53-4d0f-8a5c-111111111111", "Losartana 50 mg", "1 comprimido com água"];
+const METFORMINA = ["0b6f7a52-0d53-4d0f-8a5c-222222222222", "Metformina 850 mg", "Depois do café"];
+const VITAMINA = ["0b6f7a52-0d53-4d0f-8a5c-333333333333", "Vitamina D", ""];
+const MINUTE = 60_000;
+const HOUR = 60 * MINUTE;
+const STATE = `/data/user_de/0/${PKG}/shared_prefs/medication-alarm.xml`;
+const ACCESS = `/data/data/${PKG}/shared_prefs/seniorease-access.xml`;
+
+const results = [];
+let current = "";
+let failures = 0;
+const server = await startServer();
+
+function check(name, passed, detail = "") {
+  if (!passed) failures += 1;
+  results.push({ scenario: current, name, passed: Boolean(passed), detail: String(detail) });
+  console.log(`${passed ? "PASS" : "FAIL"} ${current}: ${name}${detail === "" ? "" : ` (${detail})`}`);
+  if (!passed) shot(`falha-${failures}`);
+}
+
+const note = (text) => check(text, true);
+
+function dose([medicationId, name, instructions], at, extra = {}) {
+  const time = new Date(at - 3 * HOUR).toISOString().slice(11, 16);
+  return { medicationId, name, instructions, time, scheduledFor: new Date(at).toISOString(), confirmed: false, snoozedUntil: null, ...extra };
+}
+
+const matchClocks = () => (server.clockOffset = phone.deviceNow() - Date.now());
+
+async function refresh() {
+  const { lists } = server;
+  phone.wake();
+  phone.openApp();
+  const updated = await until(() => server.lists > lists, 60);
+  await sleep(2);
+  return Boolean(updated);
+}
+
+async function plan(...alarms) {
+  server.alarms = alarms;
+  if (!(await refresh())) throw new Error("O aplicativo não buscou os alarmes");
+}
+
+async function ringsAt(at, extraSeconds = 25) {
+  const rang = await phone.waitRing((at - phone.deviceNow()) / 1000 + extraSeconds);
+  const delay = phone.deviceNow() - at;
+  check("toca", rang, rang ? `até ${Math.max(0, delay)} ms depois da hora` : "não tocou");
+  if (!rang) throw new Error("Não tocou");
+  await sleep(4);
+}
+
+async function answer(text) {
+  if (!phone.alarmOnTop()) {
+    shell("cmd statusbar expand-notifications");
+    await sleep(2);
+  }
+  await phone.tap(text);
+  await sleep(1);
+}
+
+const confirmed = (medicine, seconds = 30) =>
+  until(() => server.confirmations.find(({ medicationId }) => medicationId === medicine[0]), seconds);
+
+const scenarios = {
+  async "Site por dentro e ajustes"() {
+    server.webDelay = 9_000;
+    phone.openApp();
+    check("explica a demora", await phone.sees("Pode levar até 1 minuto", 20));
+    shot("01-esperando");
+    check("abre o site", await phone.sees("Conectar celular", 40));
+    check("SeniorEaseApp existe antes da página", await phone.sees('"platform":"android","version":"1.0.0"', 5));
+    await phone.tap("Conectar celular");
+    check("mostra os ajustes que faltam", await phone.sees("Funcionar com a tela apagada", 20));
+    shot("02-ajustes");
+    await sleep(2);
+    check("buscou os alarmes", server.lists > 0);
+    check("acesso cifrado no aparelho", !shell(`cat ${ACCESS} ${STATE}`).includes(TOKEN) && shell(`cat ${ACCESS}`).includes("access"));
+    shell("input keyevent KEYCODE_BACK");
+    check("voltar fecha os ajustes e o site sabe o que falta", await phone.sees("Situação: battery", 15));
+    shot("03-site");
+    await phone.tap("Outra página");
+    await phone.sees("Outra", 10);
+    shell("input keyevent KEYCODE_BACK");
+    check("voltar do Android volta a página", await phone.sees("Hoje", 10));
+    await phone.tap("Site de fora");
+    check("endereço de fora abre no navegador", await until(() => phone.topPackage() && phone.topPackage() !== PKG, 20), phone.topPackage());
+    shell(`am force-stop ${PKG}`);
+    phone.wake();
+    phone.openApp();
+    check("sessão continua depois de fechar", await phone.sees("Conectado", 40));
+  },
+
+  async "Teste do alarme"() {
+    await refresh();
+    await phone.tap("Abrir ajustes");
+    await phone.tap("Testar o alarme agora", { scroll: true });
+    phone.lock();
+    check("toca com a tela bloqueada", await phone.waitRing(25));
+    await sleep(4);
+    shot("04-teste-do-alarme");
+    await answer("Já tomei");
+    check("para e não manda nada ao servidor", (await phone.waitQuiet(8)) && server.confirmations.length === 0);
+    await sleep(6);
+    phone.wake();
+    shell("input keyevent KEYCODE_BACK");
+  },
+
+  async "Vários alarmes e o mesmo horário"() {
+    const at = phone.deviceNow() + 35_000;
+    const later = at + 100_000;
+    await plan(
+      dose(LOSARTANA, at),
+      dose(METFORMINA, at),
+      dose(VITAMINA, later),
+      ...Array.from({ length: 13 }, (_, day) => dose(LOSARTANA, at + (day + 1) * 24 * HOUR)),
+    );
+    check("marca todos os horários", phone.armed() === 15, `${phone.armed()} de 15`);
+    phone.lock();
+    await ringsAt(at);
+    check("som no canal de alarme", phone.hasSound());
+    check("tela cheia sobre o bloqueio", phone.alarmOnTop());
+    check("mostra os dois remédios", (await phone.sees(LOSARTANA[1], 10)) && (await phone.sees(METFORMINA[1], 5)));
+    shot("05-dois-remedios");
+    await phone.tap(`Já tomei ${LOSARTANA[1]}`);
+    check("confirma um", await confirmed(LOSARTANA));
+    check("não confirma o outro sozinho", !(await confirmed(METFORMINA, 3)));
+    check("para o som ao responder", await phone.waitQuiet(8));
+    shot("06-um-respondido");
+    await phone.tap(`Já tomei ${METFORMINA[1]}`);
+    check("confirma o segundo", await confirmed(METFORMINA));
+    await sleep(1);
+    shot("07-tudo-certo");
+    phone.lock();
+    await ringsAt(later);
+    await answer("Já tomei");
+    check("alarme seguinte também toca e confirma", await confirmed(VITAMINA));
+    check("uma confirmação por remédio", server.confirmations.length === 3, server.confirmations.length);
+    phone.openApp();
+    check("o site é avisado", await phone.sees("Recarregou 3", 15));
+  },
+
+  async "Sem internet, aplicativo fechado e sono profundo"() {
+    const at = phone.deviceNow() + 75_000;
+    await plan(dose(LOSARTANA, at), dose(VITAMINA, at + 6 * HOUR));
+    await phone.goOffline();
+    const closed = await phone.closeProcess();
+    check("aplicativo fechado de verdade", closed, closed);
+    const state = await phone.enterDeepIdle();
+    check("sono profundo (IDLE)", state === "IDLE", state);
+    await ringsAt(at);
+    check("som no canal de alarme", phone.hasSound());
+    check("tela cheia sobre o bloqueio", phone.alarmOnTop());
+    shot("08-sono-profundo");
+    check("faz uma pausa sem resposta", await phone.waitQuiet(75));
+    await phone.enterDeepIdle();
+    check("toca de novo depois da pausa", await phone.waitRing(150));
+    await sleep(3);
+    const tapped = phone.deviceNow();
+    await answer("Já tomei");
+    check("para ao responder sem internet", await phone.waitQuiet(8));
+    check("nada chegou ao servidor ainda", server.confirmations.length === 0);
+    check("guardou a resposta no aparelho", /takenAt/.test(shell(`cat ${STATE}`)));
+    phone.leaveDeepIdle();
+    await phone.closeProcess();
+    shell(`am start -n ${PKG}/.MainActivity`);
+    phone.wake();
+    check("sem internet mostra os guardados", (await phone.sees("Sem internet", 30)) && (await phone.sees(VITAMINA[1], 10)));
+    shot("09-sem-internet");
+    shell("input keyevent KEYCODE_HOME");
+    await phone.goOnline();
+    const sent = await confirmed(LOSARTANA, 150);
+    const drift = sent ? Math.abs(Date.parse(sent.takenAt) - tapped) : NaN;
+    check("entrega sozinho quando a internet volta, com a hora do toque", drift < 8_000, `${drift} ms de diferença`);
+    await sleep(5);
+    check("entrega uma vez só", server.confirmations.length === 1, server.confirmations.length);
+  },
+
+  async "Confirmar na lista sem internet"() {
+    const at = phone.deviceNow() + 25_000;
+    await plan(dose(METFORMINA, at));
+    await phone.goOffline();
+    await ringsAt(at);
+    shell("input keyevent KEYCODE_BACK");
+    shell(`am force-stop ${PKG}`);
+    phone.wake();
+    phone.openApp();
+    await phone.sees("Falta confirmar", 40);
+    shot("10-lista-sem-internet");
+    await phone.tap(`Já tomei ${METFORMINA[1]}`);
+    check("anota na hora", await phone.sees("Anotado!", 10));
+    shot("11-anotado");
+    await phone.goOnline();
+    check("entrega e reabre o site", (await confirmed(METFORMINA, 120)) && (await phone.sees("Conectado", 60)));
+  },
+
+  async "Lembrar daqui a pouco com prazo antigo do servidor"() {
+    const at = phone.deviceNow() + 25_000;
+    await plan(dose(LOSARTANA, at));
+    server.oldDeadline = phone.deviceNow() - 3 * MINUTE;
+    phone.lock();
+    await ringsAt(at);
+    const asked = phone.deviceNow();
+    await answer("Lembrar daqui a pouco");
+    check("para o som", await phone.waitQuiet(8));
+    check("a família fica sabendo", await until(() => server.snoozes.length === 1, 20));
+    await refresh();
+    check("prazo antigo não apaga o próximo toque", phone.armed() === 1, phone.armed());
+    phone.setClock(asked + 8.5 * MINUTE);
+    matchClocks();
+    await sleep(5);
+    phone.lock();
+    check("não toca antes de 10 minutos", !phone.isRinging());
+    const again = await phone.waitRing(120);
+    const minutes = (phone.deviceNow() - asked) / MINUTE;
+    check("toca 10 minutos depois do toque", again && minutes > 9.8 && minutes < 10.4, `${minutes.toFixed(1)} min, relógio adiantado no meio`);
+    await sleep(3);
+    await answer("Já tomei");
+    check("confirma", await confirmed(LOSARTANA));
+  },
+
+  async "Reiniciar com senha, sem desbloquear"() {
+    shell("locksettings set-pin 1234");
+    const at = phone.deviceNow() + 210_000;
+    await plan(dose(LOSARTANA, at), dose(VITAMINA, at + 24 * HOUR));
+    await phone.reboot();
+    check("ainda bloqueado por senha", !/RUNNING_UNLOCKED/.test(shell("dumpsys user").split("UserInfo{0")[1]?.slice(0, 400) ?? ""));
+    await ringsAt(at, 60);
+    check("som no canal de alarme", phone.hasSound());
+    check("tela cheia antes do desbloqueio", phone.alarmOnTop());
+    shot("12-reiniciado-com-senha");
+    await answer("Já tomei");
+    check("para ao responder", await phone.waitQuiet(8));
+    check("espera o desbloqueio para enviar", server.confirmations.length === 0);
+    await sleep(6);
+    shell("input keyevent KEYCODE_WAKEUP");
+    shell("input swipe 500 1800 500 300 200");
+    await sleep(2);
+    shell("input text 1234");
+    shell("input keyevent KEYCODE_ENTER");
+    check("entrega depois do desbloqueio", await confirmed(LOSARTANA, 150));
+    shell("locksettings clear --old 1234");
+    check("outros alarmes continuam marcados", phone.armed() === 1, phone.armed());
+  },
+
+  async "Confirmado pelo site ou pela família"() {
+    const at = phone.deviceNow() + 35_000;
+    await plan(dose(LOSARTANA, at));
+    server.alarms[0].confirmed = true;
+    await phone.tap("Dia mudou");
+    check("cancela ao confirmar no site", await until(() => phone.armed() === 0, 15));
+    await sleep(Math.max(0, (at - phone.deviceNow()) / 1000 + 5));
+    check("não toca", !phone.isRinging());
+    const next = phone.deviceNow() + 25_000;
+    await plan(dose(METFORMINA, next));
+    phone.lock();
+    server.alarms[0].confirmed = true;
+    await sleep((next - phone.deviceNow()) / 1000 + 1);
+    check("confirmado longe daqui: confere na hora e para", await phone.waitQuiet(8));
+    check("não toca de novo", phone.armed() === 0, phone.armed());
+  },
+
+  async "Servidor lento e fora do ar"() {
+    const at = phone.deviceNow() + 45_000;
+    await plan(dose(LOSARTANA, at), dose(VITAMINA, at + 24 * HOUR));
+    server.mode = "down";
+    phone.openApp();
+    await sleep(6);
+    check("fora do ar não apaga alarmes", phone.armed() === 2, phone.armed());
+    server.mode = "ok";
+    server.delay = 50_000;
+    phone.lock();
+    await ringsAt(at);
+    await answer("Já tomei");
+    check("servidor lento não segura a resposta", await phone.waitQuiet(5));
+    server.delay = 0;
+    check("entrega quando ele responde", await confirmed(LOSARTANA, 150));
+  },
+
+  async "Resposta recusada pelo servidor"() {
+    const at = phone.deviceNow() + 25_000;
+    await plan(dose(LOSARTANA, at));
+    server.refuse = 400;
+    phone.lock();
+    await ringsAt(at);
+    const { lists } = server;
+    await answer("Já tomei");
+    await confirmed(LOSARTANA);
+    check("avisa a pessoa", await until(() => phone.notices().includes("Avise sua família"), 15));
+    check("busca a lista de novo", await until(() => server.lists > lists, 15));
+    const attempts = server.confirmations.length;
+    await sleep(35);
+    check("não insiste", server.confirmations.length === attempts, attempts);
+    phone.wake();
+    shell("cmd statusbar expand-notifications");
+    await sleep(2);
+    shot("13-aviso-recusado");
+    shell("cmd statusbar collapse");
+  },
+
+  async "Mudança de fuso"() {
+    const at = phone.deviceNow() + 60_000;
+    await plan(dose(LOSARTANA, at));
+    const before = shell("date +%H").trim();
+    shell("cmd alarm set-timezone America/Manaus || true");
+    if (shell("getprop persist.sys.timezone").trim() !== "America/Manaus") shell("service call alarm 3 s16 America/Manaus");
+    await sleep(2);
+    check("fuso mudou", shell("date +%H").trim() !== before, shell("getprop persist.sys.timezone").trim());
+    check("alarme continua marcado", phone.armed() === 1, phone.armed());
+    phone.lock();
+    await ringsAt(at);
+    await answer("Já tomei");
+    check("toca no mesmo instante e confirma", await confirmed(LOSARTANA));
+    shell("cmd alarm set-timezone America/Sao_Paulo || service call alarm 3 s16 America/Sao_Paulo");
+  },
+
+  async "Lista antiga e muito tempo sem atualizar"() {
+    const start = phone.deviceNow();
+    const at = start + 25 * HOUR;
+    await plan(dose(LOSARTANA, at), dose(VITAMINA, start + 72 * HOUR));
+    await phone.goOffline();
+    phone.setClock(at - 25_000);
+    matchClocks();
+    phone.lock();
+    await ringsAt(at);
+    check("diz que a lista está antiga", await phone.sees("sem atualizar desde ontem", 10));
+    shot("14-lista-antiga");
+    await answer("Já tomei");
+    phone.setClock(start + 48 * HOUR + 2 * MINUTE);
+    matchClocks();
+    check("avisa depois de 2 dias", await until(() => phone.notices().includes("Alarmes sem atualizar"), 200, 3));
+    await phone.goOnline();
+    await refresh();
+    check("aviso some ao atualizar", await until(() => !/android.title=String \(Alarmes sem atualizar\)/.test(phone.notices().split("Archive")[0]), 30));
+    phone.setClock(Date.now());
+    matchClocks();
+  },
+
+  async "Família desconecta o celular (401)"() {
+    const at = phone.deviceNow() + 45_000;
+    await plan(dose(LOSARTANA, at), dose(VITAMINA, at + 24 * HOUR));
+    server.mode = "unauthorized";
+    phone.openApp();
+    check("cancela todos os alarmes", await until(() => phone.armed() === 0, 20));
+    check("apaga acesso e remédios", !shell(`cat ${ACCESS}`).includes('name="access"') && !shell(`cat ${STATE}`).includes("Losartana"));
+    check("avisa que os alarmes pararam", await until(() => phone.notices().includes("Os alarmes pararam"), 10));
+    await sleep((at - phone.deviceNow()) / 1000 + 5);
+    check("não toca", !phone.isRinging());
+  },
+
+  async "Sair pelo site"() {
+    server.mode = "ok";
+    shell(`am force-stop ${PKG}`);
+    phone.wake();
+    phone.openApp();
+    await phone.sees("Conectado", 40);
+    await plan(dose(LOSARTANA, phone.deviceNow() + HOUR));
+    check("volta a marcar depois de reconectar", phone.armed() === 1, phone.armed());
+    await phone.tap("Conta da família");
+    check("conta da família apaga alarmes e acesso", (await until(() => phone.armed() === 0, 10)) && !shell(`cat ${ACCESS}`).includes('name="access"'));
+  },
+};
+
+async function prepare() {
+  adb("install", "-r", "-g", process.argv[2]);
+  const isRoot = await phone.becomeRoot();
+  shell("cmd alarm set-timezone America/Sao_Paulo || service call alarm 3 s16 America/Sao_Paulo");
+  shell("settings put system time_12_24 24; settings put system screen_off_timeout 600000; svc power stayon false");
+  adb("logcat", "-G", "8M");
+  adb("logcat", "-c");
+  phone.wake();
+  current = "Preparo";
+  check("acesso de teste ao emulador", isRoot, `Android ${shell("getprop ro.build.version.release").trim()}, API ${phone.sdk()}`);
+}
+
+const wanted = (process.env.LAB_ONLY ?? "").split(",").filter(Boolean);
+await prepare();
+for (const [name, run] of Object.entries(scenarios)) {
+  if (wanted.length > 0 && !wanted.some((part) => name.includes(part))) continue;
+  current = name;
+  console.log(`\n== ${name}`);
+  server.reset();
+  await phone.goOnline();
+  matchClocks();
+  try {
+    await run();
+  } catch (error) {
+    check("chega ao fim", false, error.message);
+  }
+  phone.leaveDeepIdle();
+  shell("cmd statusbar collapse");
+}
+
+const crashes = adb("logcat", "-d", "-v", "time", "AndroidRuntime:E", "*:S").split("\n").filter((line) => line.includes("FATAL"));
+current = "Fim";
+check("nenhuma quebra do aplicativo", crashes.length === 0, crashes.length);
+note(`Falhas: ${failures}`);
+const header = `### Android ${shell("getprop ro.build.version.release").trim()} (API ${phone.sdk()})`;
+const rows = results.map(({ scenario, name, passed, detail }) => `| ${scenario} | ${name} | ${passed ? "passou" : "FALHOU"} | ${detail.replaceAll("|", "/")} |`);
+const summary = [header, "", "| Cenário | Conferência | Resultado | Detalhe |", "|---|---|---|---|", ...rows, ""].join("\n");
+writeFileSync(`${OUT}/summary.md`, summary);
+writeFileSync(`${OUT}/logcat.txt`, adb("logcat", "-d", "-v", "time"));
+if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary);
+server.close();
+process.exit(failures > 0 ? 1 : 0);

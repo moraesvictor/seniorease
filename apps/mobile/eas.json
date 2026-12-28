@@ -14,11 +14,17 @@
         "buildType": "apk"
       },
       "env": {
+        "EXPO_PUBLIC_WEB_URL": "https://seniorease-web.onrender.com",
         "EXPO_PUBLIC_API_URL": "https://seniorease-api.onrender.com"
-      }
+      },
+      "autoIncrement": true
     },
     "production": {
-      "autoIncrement": true
+      "autoIncrement": true,
+      "env": {
+        "EXPO_PUBLIC_WEB_URL": "https://seniorease-web.onrender.com",
+        "EXPO_PUBLIC_API_URL": "https://seniorease-api.onrender.com"
+      }
     }
   },
   "submit": {

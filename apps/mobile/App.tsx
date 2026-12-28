@@ -1,15 +1,15 @@
 import { StatusBar } from "expo-status-bar";
-import { SafeAreaProvider } from "react-native-safe-area-context";
-import { AccessibilityProvider } from "./src/accessibility/AccessibilityProvider";
-import { AppNavigator } from "./src/navigation/AppNavigator";
+import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
+import { SiteScreen } from "./src/screens/SiteScreen";
+import { colors } from "./src/theme";
 
 export default function App() {
   return (
     <SafeAreaProvider>
-      <AccessibilityProvider>
-        <StatusBar style="auto" />
-        <AppNavigator />
-      </AccessibilityProvider>
+      <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }}>
+        <StatusBar style="dark" />
+        <SiteScreen />
+      </SafeAreaView>
     </SafeAreaProvider>
   );
 }

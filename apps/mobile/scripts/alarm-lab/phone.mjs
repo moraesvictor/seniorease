@@ -1,0 +1,164 @@
+import { execFileSync } from "node:child_process";
+import { mkdirSync, writeFileSync } from "node:fs";
+
+export const PKG = "br.com.seniorease.app";
+export const OUT = process.env.LAB_OUT ?? "alarm-lab-results";
+mkdirSync(OUT, { recursive: true });
+
+export const sleep = (seconds) => new Promise((resolve) => setTimeout(resolve, seconds * 1000));
+
+export function adb(...args) {
+  try {
+    return execFileSync("adb", args, { encoding: "utf8", maxBuffer: 64e6, timeout: 120_000, stdio: ["ignore", "pipe", "pipe"] });
+  } catch (error) {
+    return `${error.stdout ?? ""}${error.stderr ?? ""}`;
+  }
+}
+
+export const shell = (command) => adb("shell", command).replaceAll("\r", "");
+
+export async function until(check, seconds, pause = 0.5) {
+  const limit = Date.now() + seconds * 1000;
+  for (;;) {
+    const found = await check();
+    if (found) return found;
+    if (Date.now() > limit) return null;
+    await sleep(pause);
+  }
+}
+
+export const sdk = () => Number(shell("getprop ro.build.version.sdk").trim());
+export const deviceNow = () => Number(shell("date +%s%3N").trim());
+
+const decode = (text) =>
+  text
+    .replace(/&#(\d+);/g, (_, code) => String.fromCodePoint(Number(code)))
+    .replaceAll("&quot;", '"')
+    .replaceAll("&lt;", "<")
+    .replaceAll("&gt;", ">")
+    .replaceAll("&amp;", "&");
+
+export function nodes() {
+  shell("rm -f /sdcard/ui.xml; uiautomator dump /sdcard/ui.xml");
+  const xml = shell("cat /sdcard/ui.xml");
+  return [...xml.matchAll(/<node [^>]*>/g)].map(([node]) => {
+    const read = (name) => decode(node.match(new RegExp(` ${name}="([^"]*)"`))?.[1] ?? "");
+    const [left, top, right, bottom] = (read("bounds").match(/-?\d+/g) ?? [0, 0, 0, 0]).map(Number);
+    return { text: read("text"), label: read("content-desc"), pkg: read("package"), left, top, right, bottom };
+  });
+}
+
+export const texts = () => nodes().flatMap(({ text, label }) => [text, label]).filter(Boolean);
+
+export const sees = (text, seconds = 20) => until(() => texts().some((item) => item.includes(text)), seconds);
+
+export async function tap(text, { seconds = 25, scroll = false } = {}) {
+  const found = await until(() => {
+    const matches = nodes().filter((node) => [node.text, node.label].some((item) => item.startsWith(text)));
+    const node = matches.find(({ bottom, top }) => bottom - top > 8);
+    if (!node && scroll) shell("input swipe 500 1500 500 700 300");
+    return node;
+  }, seconds);
+  if (!found) throw new Error(`Não achei "${text}". Na tela: ${texts().join(" | ").slice(0, 600)}`);
+  shell(`input tap ${(found.left + found.right) >> 1} ${(found.top + found.bottom) >> 1}`);
+}
+
+export function shot(name) {
+  const image = execFileSync("adb", ["exec-out", "screencap", "-p"], { maxBuffer: 64e6 });
+  writeFileSync(`${OUT}/${name}.png`, image);
+}
+
+export function wake() {
+  shell("input keyevent KEYCODE_WAKEUP");
+  shell("wm dismiss-keyguard");
+}
+
+export const lock = () => shell("input keyevent KEYCODE_SLEEP");
+
+export function openApp() {
+  shell("input keyevent KEYCODE_HOME");
+  shell(`am start -n ${PKG}/.MainActivity`);
+}
+
+export const isRinging = () => /isForeground=true/.test(shell(`dumpsys activity services ${PKG}`));
+export const waitRing = (seconds) => until(isRinging, seconds, 0.3);
+export const waitQuiet = (seconds) => until(() => !isRinging(), seconds, 0.3);
+export const hasSound = () => /USAGE_ALARM[^\n]*state:started|state:started[^\n]*USAGE_ALARM/.test(shell("dumpsys audio"));
+export const alarmOnTop = () =>
+  shell("dumpsys activity activities").split("\n").some((line) => /ResumedActivity/.test(line) && line.includes("AlarmActivity"));
+export const topPackage = () =>
+  shell("dumpsys activity activities").match(/ResumedActivity[^\n]*? ([\w.]+)\/[\w.]+/)?.[1];
+
+export const armed = () =>
+  shell("dumpsys alarm").split("\n").filter((line) => line.trim() === "tag=*walarm*:br.com.seniorease.alarm.RING").length;
+
+export const notices = () => shell("dumpsys notification --noredact");
+
+export function setNetwork(isOn) {
+  shell(`svc wifi ${isOn ? "enable" : "disable"}; svc data ${isOn ? "enable" : "disable"}`);
+}
+
+
+export async function goOnline() {
+  setNetwork(true);
+  await until(() => /1 received/.test(shell("ping -c 1 -W 2 10.0.2.2")), 90, 2);
+}
+
+export async function goOffline() {
+  setNetwork(false);
+  await until(() => !/1 received/.test(shell("ping -c 1 -W 1 10.0.2.2")), 60, 1);
+}
+
+export async function closeProcess() {
+  shell("input keyevent KEYCODE_HOME");
+  await sleep(3);
+  const closed = await until(() => {
+    shell(`am kill ${PKG}`);
+    return shell(`pidof ${PKG}`).trim() === "";
+  }, 30, 2);
+  if (closed) return "am kill";
+  shell(`kill -9 $(pidof ${PKG})`);
+  await sleep(2);
+  return shell(`pidof ${PKG}`).trim() === "" ? "kill -9" : null;
+}
+
+export async function enterDeepIdle() {
+  shell("device_config put device_idle min_time_to_alarm 1000");
+  shell("settings put global device_idle_constants min_time_to_alarm=1000");
+  shell("dumpsys battery unplug");
+  lock();
+  await sleep(3);
+  shell("dumpsys deviceidle enable all");
+  await until(() => {
+    shell("dumpsys deviceidle force-idle deep");
+    return deepState() === "IDLE";
+  }, 30, 1);
+  return deepState();
+}
+
+export const deepState = () => shell("dumpsys deviceidle get deep").trim();
+
+export function leaveDeepIdle() {
+  shell("dumpsys deviceidle unforce");
+  shell("dumpsys battery reset");
+}
+
+export async function becomeRoot() {
+  adb("root");
+  await sleep(2);
+  adb("wait-for-device");
+  return shell("id -u").trim() === "0";
+}
+
+export async function reboot() {
+  adb("reboot");
+  await sleep(12);
+  adb("wait-for-device");
+  await until(() => shell("getprop sys.boot_completed").trim() === "1", 240, 2);
+  await becomeRoot();
+}
+
+export function setClock(milliseconds) {
+  shell("settings put global auto_time 0");
+  shell(`date @${Math.floor(milliseconds / 1000)}`);
+}

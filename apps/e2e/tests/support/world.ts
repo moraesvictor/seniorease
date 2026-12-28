@@ -37,6 +37,8 @@ interface PhoneOptions {
   viewport?: { width: number; height: number };
   timezoneId?: string;
   path?: string;
+  userAgent?: string;
+  prepare?: () => void;
 }
 
 export class World {
@@ -72,9 +74,10 @@ export class World {
   }
 
   async open(session: Session | null, options: PhoneOptions = {}) {
-    const { viewport = PHONE, timezoneId = "America/Sao_Paulo", path = session?.home ?? "/" } = options;
+    const { viewport = PHONE, timezoneId = "America/Sao_Paulo", path = session?.home ?? "/", userAgent, prepare } = options;
     const context = await this.browser.newContext({
       viewport,
+      userAgent,
       timezoneId,
       locale: "pt-BR",
       reducedMotion: "reduce",
@@ -84,6 +87,7 @@ export class World {
     });
     this.contexts.push(context);
     await context.clock.install({ time: this.now() });
+    if (prepare) await context.addInitScript(prepare);
     const page = await context.newPage();
     page.on("pageerror", (error) => this.crashes.push(String(error)));
     page.on("console", (message) => {

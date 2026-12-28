@@ -83,7 +83,7 @@ for (const { name, viewport, large } of looks) {
           ),
         );
       }
-      for (const path of ["/", "/login", "/register", "/pair"]) {
+      for (const path of ["/", "/login", "/register", "/pair", "/install"]) {
         await page.goto(path);
         await check(page, path, large);
       }

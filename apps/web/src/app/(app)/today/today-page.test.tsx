@@ -326,6 +326,67 @@ describe("TodayPage", () => {
     expect(screen.queryByRole("link")).toBeNull();
   });
 
+  it("mostra a hora das atividades, em ordem, com as sem hora por último", async () => {
+    const at = (id: string, title: string, reminderAt: string | null) => ({ ...plants, id, title, reminderAt });
+    mockApi({
+      [DAY]: makeDay([]),
+      [TASKS]: [
+        plants,
+        at("t2", "Consulta", "2026-12-22T17:00:00.000Z"),
+        at("t3", "Caminhar", "2026-12-22T11:15:00.000Z"),
+        at("t4", "Ligar", "2026-12-22T02:30:00.000Z"),
+        at("t5", "Exame", "2026-12-20T12:00:00.000Z"),
+      ],
+    });
+    renderWithCare(<TodayPage />);
+    const activities = within(await screen.findByRole("region", { name: "Atividades de hoje" }));
+    const cards = activities.getAllByRole("listitem").map((card) => card.textContent!.split("Etapa")[0]);
+    expect(cards).toEqual(["Domingo, 20 de dezembro, 9hExame", "Ontem, 23h30Ligar", "8h15Caminhar", "14hConsulta", "Regar as plantas"]);
+  });
+
+  it("ignora o toque logo depois de a etapa mudar", async () => {
+    const [first] = plants.steps;
+    const steps = [first, { ...first, id: "s2", order: 1, instruction: "Regar" }, { ...first, id: "s3", order: 2 }];
+    const calls = mockApi({
+      [DAY]: makeDay([]),
+      [TASKS]: [{ ...plants, steps }],
+      "PATCH /tasks/t1/steps/s1/complete": {
+        ...plants,
+        steps: [{ ...first, completedAt: "2026-12-22T12:00:00.000Z" }, ...steps.slice(1)],
+      },
+    });
+    const patches = () => calls.filter((call) => call.route.startsWith("PATCH")).map((call) => call.route);
+    renderWithCare(<TodayPage />);
+    fireEvent.click(await screen.findByRole("button", { name: "Concluir esta etapa" }));
+    expect(await screen.findByText("Regar")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Concluir esta etapa" }));
+    expect(patches()).toEqual(["PATCH /tasks/t1/steps/s1/complete"]);
+    fireEvent.click(await ready("Concluir esta etapa"));
+    await waitFor(() => expect(patches()).toHaveLength(2));
+  });
+
+  it("ignora o toque no remédio logo depois de o aviso da atividade empurrar a tela", async () => {
+    const [step] = plants.steps;
+    const calls = mockApi({
+      [DAY]: makeDay([makeDose(), vitamin]),
+      [TASKS]: [plants],
+      "PATCH /tasks/t1/steps/s1/complete": {
+        ...plants,
+        steps: [{ ...step, completedAt: "2026-12-22T12:00:00.000Z" }],
+        status: "completed",
+      },
+      [CONFIRM]: makeDay([makeDose({ status: "confirmed", confirmedBy: mine }), vitamin]),
+    });
+    const confirmed = () => calls.filter((call) => call.route === CONFIRM);
+    renderWithCare(<TodayPage />);
+    fireEvent.click(await screen.findByRole("button", { name: "Concluir esta etapa" }));
+    await waitFor(() => expect(document.querySelector(".feedback-banner")).not.toBeNull());
+    fireEvent.click(screen.getByRole("button", { name: "Já tomei o das 8h" }));
+    expect(confirmed()).toHaveLength(0);
+    fireEvent.click(await ready("Já tomei o das 8h"));
+    await waitFor(() => expect(confirmed()).toHaveLength(1));
+  });
+
   it("deixa de fora a atividade de outro dia", async () => {
     mockApi({ [DAY]: makeDay([]), [TASKS]: [{ ...plants, reminderAt: "2026-12-24T12:00:00.000Z" }] });
     renderWithCare(<TodayPage />);

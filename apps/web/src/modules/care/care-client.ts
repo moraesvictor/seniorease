@@ -31,13 +31,13 @@ const person = (personId: string) => `/people/${encodeURIComponent(personId)}`;
 
 export const careClient = {
   overview: () => request<CareOverview>("/me"),
-  createPerson: (input: CreateCaredPersonInput) => request<CaredPerson>("/people", "POST", input),
+  createPerson: (input: CreateCaredPersonInput & { attemptId: string }) => request<CaredPerson>("/people", "POST", input),
   changeTimeZone: (personId: string, timeZone: string) =>
     request<CareOverview>(`${person(personId)}/time-zone`, "PATCH", { timeZone }),
   deletePerson: (personId: string) => request<void>(person(personId), "DELETE"),
   createPairingCode: (personId: string) => request<CreatedCode>(`${person(personId)}/devices/pairing`, "POST"),
   previewPairing: (code: string) => request<PairingPreview>("/devices/pair/preview", "POST", { code }, timeoutSignal(WAKE_TIMEOUT_MS)),
-  pairDevice: (code: string) => request<PairDeviceResult>("/devices/pair", "POST", { code }, timeoutSignal(WAKE_TIMEOUT_MS)),
+  pairDevice: (code: string, attemptId: string) => request<PairDeviceResult>("/devices/pair", "POST", { code, attemptId }, timeoutSignal(WAKE_TIMEOUT_MS)),
   devices: (personId: string) => request<PairedDevice[]>(`${person(personId)}/devices`),
   removeDevice: (personId: string, deviceId: string) =>
     request<void>(`${person(personId)}/devices/${deviceId}`, "DELETE"),
@@ -52,7 +52,7 @@ export const careClient = {
   removeMember: (personId: string, memberId: string) =>
     request<void>(`${person(personId)}/members/${memberId}`, "DELETE"),
   medications: (personId: string) => request<Medication[]>(`${person(personId)}/medications`),
-  createMedication: (personId: string, input: MedicationInput) =>
+  createMedication: (personId: string, input: MedicationInput & { attemptId: string }) =>
     request<Medication>(`${person(personId)}/medications`, "POST", input),
   updateMedication: (personId: string, medicationId: string, input: MedicationInput) =>
     request<Medication>(`${person(personId)}/medications/${medicationId}`, "PUT", input),
@@ -68,7 +68,7 @@ export const careClient = {
   history: (personId: string, cursor?: string) =>
     request<CareHistoryPage>(`${person(personId)}/history${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ""}`),
   tasks: (personId: string) => request<Task[]>(`${person(personId)}/tasks`),
-  createTask: (personId: string, input: { title: string; stepInstructions: string[]; reminderAt?: string }) =>
+  createTask: (personId: string, input: { title: string; stepInstructions: string[]; reminderAt?: string; attemptId: string }) =>
     request<Task>(`${person(personId)}/tasks`, "POST", input),
   removeTask: (personId: string, taskId: string) => request<void>(`${person(personId)}/tasks/${taskId}`, "DELETE"),
 };

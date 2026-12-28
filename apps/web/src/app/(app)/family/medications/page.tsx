@@ -8,6 +8,7 @@ import { Card } from "@/components/ui/Card";
 import { PlusIcon, TrashIcon } from "@/components/ui/icons";
 import { PageContainer } from "@/components/ui/PageContainer";
 import { Waiting } from "@/components/waiting";
+import { createOrReplace, newAttemptId } from "@/lib/attempt";
 import { careClient } from "@/modules/care/care-client";
 import { useCaredPerson } from "@/modules/care/family/family-context";
 import { formatTimes, formatWeekdays } from "@/modules/care/family/format";
@@ -15,7 +16,7 @@ import { MedicationForm } from "@/modules/care/family/medication-form";
 import { ConfirmAction, ErrorNote, focusMainHeading, LoadError, PageTitle } from "@/modules/care/family/ui";
 import { useLoaded } from "@/modules/care/family/use-loaded";
 
-type Editing = { medication: Medication | null };
+type Editing = { medication: Medication | null; attemptId: string; hasFailed?: boolean };
 
 export default function FamilyMedicationsPage() {
   const { person, canEdit, notify, explain } = useCaredPerson();
@@ -30,17 +31,28 @@ export default function FamilyMedicationsPage() {
     requestAnimationFrame(() => focusMainHeading());
   }
 
+  function cancelForm() {
+    if (editing?.hasFailed) {
+      setMedications(null);
+      void reload();
+    }
+    closeForm();
+  }
+
   async function save(input: MedicationInput) {
-    const current = editing?.medication;
+    if (!editing) return null;
+    const { medication: current, attemptId } = editing;
+    const update = (id: string) => careClient.updateMedication(person.personId, id, input);
     try {
       const saved = current
-        ? await careClient.updateMedication(person.personId, current.id, input)
-        : await careClient.createMedication(person.personId, input);
+        ? await update(current.id)
+        : await createOrReplace(() => careClient.createMedication(person.personId, { ...input, attemptId }), update);
       setMedications((list) => [...(list ?? []).filter(({ id }) => id !== current?.id && id !== saved.id), saved]);
       notify(`Remédio salvo: ${saved.name}.`);
       closeForm();
       return null;
     } catch (cause) {
+      setEditing({ ...editing, hasFailed: true });
       return explain(cause);
     }
   }
@@ -60,13 +72,13 @@ export default function FamilyMedicationsPage() {
 
   function openForm(medication: Medication | null) {
     setActionError(null);
-    setEditing({ medication });
+    setEditing({ medication, attemptId: newAttemptId() });
   }
 
   if (editing && canEdit) {
     return (
       <PageContainer>
-        <MedicationForm personName={person.name} medication={editing.medication} onSave={save} onCancel={closeForm} />
+        <MedicationForm personName={person.name} medication={editing.medication} onSave={save} onCancel={cancelForm} />
       </PageContainer>
     );
   }

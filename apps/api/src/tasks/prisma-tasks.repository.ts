@@ -19,9 +19,18 @@ export class PrismaTasksRepository implements TasksRepository {
     return tasks.map((task) => this.toDomain(task));
   }
 
+  async findOwned(ownerId: string, id: string): Promise<Task | null> {
+    const task = await this.prisma.task.findFirst({
+      where: { id, ownerId },
+      include: { steps: { orderBy: { order: "asc" } } },
+    });
+    return task && this.toDomain(task);
+  }
+
   async create(input: CreateTaskInput): Promise<Task> {
     const task = await this.prisma.task.create({
       data: {
+        id: input.id,
         ownerId: input.ownerId,
         title: input.title,
         reminderAt: input.reminderAt,
@@ -44,8 +53,8 @@ export class PrismaTasksRepository implements TasksRepository {
     });
     if (!owned) throw new NotFoundException("Tarefa não encontrada.");
 
-    await this.prisma.taskStep.update({
-      where: { id: stepId },
+    await this.prisma.taskStep.updateMany({
+      where: { id: stepId, completedAt: null },
       data: { completedAt: new Date() },
     });
 
@@ -57,7 +66,7 @@ export class PrismaTasksRepository implements TasksRepository {
     const status = computeTaskStatus(this.toDomain(task));
     const updated = await this.prisma.task.update({
       where: { id: taskId },
-      data: { status, completedAt: status === "completed" ? new Date() : null },
+      data: { status, completedAt: status === "completed" ? (task.completedAt ?? new Date()) : null },
       include: { steps: { orderBy: { order: "asc" } } },
     });
 

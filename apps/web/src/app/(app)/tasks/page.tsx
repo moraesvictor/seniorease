@@ -27,6 +27,7 @@ export default function TasksPage() {
     reload,
     actionError,
     completingTaskId,
+    isLocked,
     activeTasks,
     completedTasks,
     feedback,
@@ -159,7 +160,7 @@ export default function TasksPage() {
                 {step && <p className="se-next-step">Próximo passo: {step.instruction}</p>}
                 {task.reminderAt && <p>Lembrete: {formatDate(task.reminderAt)}</p>}
                 <div className="se-actions">
-                  <Button disabled={completingTaskId !== null} onClick={() => completeStep(task)}>
+                  <Button disabled={completingTaskId !== null} aria-disabled={isLocked} onClick={() => completeStep(task)}>
                     Concluir esta etapa
                   </Button>
                   {canChange && (

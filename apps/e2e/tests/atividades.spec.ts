@@ -1,6 +1,7 @@
+import type { Task } from "@seniorease/domain";
 import { addOtherTime, alert, button, region } from "./support/screens";
 import { expect, test } from "./support/test";
-import { DAY, MINUTE, settled } from "./support/world";
+import { DAY, HOUR, MINUTE, settled } from "./support/world";
 
 test("a família cria, a pessoa conclui por etapas e a família acompanha", async ({ world }) => {
   const { ana, lucia } = await world.family();
@@ -48,6 +49,7 @@ test.describe("perto da meia-noite", () => {
     await page.getByLabel("Título").fill("Consulta médica");
     await expect(page.getByRole("button", { name: "Hoje", pressed: true })).toBeVisible();
     await button(page, "Criar atividade").click();
+    await expect(page.getByRole("heading", { name: "Consulta médica" })).toBeVisible();
     await expect(page.getByText("Para quinta-feira, 11 de março, às 8h")).toBeVisible();
     const [task] = await ana.ok<{ reminderAt: string }[]>("GET", `${lucia.path}/tasks`);
     expect(task!.reminderAt).toBe("2027-03-11T11:00:00.000Z");
@@ -82,7 +84,6 @@ test("toque duplo conclui só uma etapa", async ({ world }) => {
   await page.mouse.click(x + 40, y + 20);
   await expect(button(page, "Concluir esta etapa")).toBeEnabled();
   const [task] = await ana.ok<{ steps: { completedAt: string | null }[] }[]>("GET", `${lucia.path}/tasks`);
-  test.fail();
   expect(task!.steps.filter(({ completedAt }) => completedAt)).toHaveLength(1);
 });
 
@@ -102,8 +103,35 @@ test("atividade com hora marcada mostra a hora no celular da pessoa", async ({ w
   const page = await world.open(await lucia.phone());
   const activities = region(page, "Atividades de hoje");
   await expect(activities).toContainText("Consulta");
-  test.fail();
-  await expect(activities).toContainText("14h", { timeout: 1_000 });
+  await expect(activities).toContainText("14h");
+});
+
+test("as atividades de hoje seguem a hora do lugar da pessoa, com as sem hora por último", async ({ world }) => {
+  const { ana, lucia } = await world.family();
+  await ana.ok("PATCH", `${lucia.path}/time-zone`, { timeZone: "America/Manaus" });
+  await lucia.activity("Regar as plantas", ["Encher o regador"]);
+  await lucia.activity("Consulta", ["Levar os exames"], "2027-03-10T15:00:00-03:00");
+  await lucia.activity("Caminhar", ["Calçar o tênis"], "2027-03-10T09:15:00-03:00");
+  await lucia.activity("Ligar para a Bia", ["Pegar o telefone"], "2027-03-09T17:00:00-03:00");
+  const page = await world.open(await lucia.phone(), { timezoneId: "America/Sao_Paulo" });
+  const cards = region(page, "Atividades de hoje").getByRole("listitem");
+  await expect(cards).toHaveText([/^Ontem, 16hLigar para a Bia/, /^8h15Caminhar/, /^14hConsulta/, /^Regar as plantas/]);
+});
+
+test("repetir o pedido da mesma etapa não conclui outra nem muda a hora", async ({ world }) => {
+  const { ana, lucia } = await world.family();
+  const { id, steps } = await lucia.activity("Caminhar", ["Calçar o tênis", "Dar uma volta"]);
+  const phone = await lucia.phone();
+  const complete = (step: number) => phone.ok<Task>("PATCH", `/tasks/${id}/steps/${steps[step]!.id}/complete`);
+  const [first] = await Promise.all([1, 2, 3].map(() => complete(0)));
+  await world.travel(HOUR);
+  const repeated = await complete(0);
+  expect(repeated.steps.map(({ completedAt }) => completedAt)).toEqual([first!.steps[0]!.completedAt, null]);
+  const done = await complete(1);
+  await world.travel(HOUR);
+  expect(await complete(1)).toEqual(done);
+  const { events } = await ana.history(lucia);
+  expect(events.filter(({ type }) => type === "task_step_completed")).toHaveLength(2);
 });
 
 test("excluir pede confirmação e some do celular", async ({ world }) => {

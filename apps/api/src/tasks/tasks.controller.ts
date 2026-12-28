@@ -33,6 +33,7 @@ export class TasksController {
       title: dto.title,
       stepInstructions: dto.stepInstructions,
       reminderAt: dto.reminderAt ? new Date(dto.reminderAt) : null,
+      attemptId: dto.attemptId,
     });
   }
 

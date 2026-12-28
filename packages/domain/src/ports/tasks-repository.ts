@@ -1,6 +1,7 @@
 import type { Task } from "../entities/task";
 
 export interface CreateTaskInput {
+  id?: string;
   ownerId: string;
   title: string;
   stepInstructions: string[];

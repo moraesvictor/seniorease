@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from "@nestjs/common";
+import { GoneException, Injectable, NotFoundException } from "@nestjs/common";
 import type { CareMedicationVersion, Prisma } from "@prisma/client";
 import {
   dayBounds,
@@ -9,6 +9,7 @@ import {
   type MedicationInput,
 } from "@seniorease/domain";
 import { PrismaService } from "../prisma/prisma.service";
+import { alreadySaved, recordId } from "./attempt";
 import { CareAccessService } from "./care-access.service";
 import { CareEventsService } from "./care-events.service";
 
@@ -29,9 +30,23 @@ export class CareMedicationsService {
     return versions.map((version) => this.toMedication(personId, version));
   }
 
-  async create(actorId: string, personId: string, input: MedicationInput): Promise<Medication> {
+  async create(
+    actorId: string,
+    personId: string,
+    { attemptId, ...input }: MedicationInput & { attemptId?: string },
+  ): Promise<Medication> {
     return this.access.change(actorId, personId, "manage", async (tx, { person }) => {
-      const { id } = await tx.careMedication.create({ data: { personId } });
+      const id = recordId(attemptId, "medication", personId, actorId);
+      const saved = attemptId ? await tx.careMedication.findFirst({ where: { id, personId } }) : null;
+      if (saved?.removedAt) {
+        throw new GoneException("Este remédio já tinha sido salvo e foi removido depois. Cancele e cadastre de novo.");
+      }
+      if (saved) {
+        const current = await this.current(tx, personId, id);
+        if (this.isSame(current, input)) return this.toMedication(personId, current);
+        throw alreadySaved("Este remédio já tinha sido salvo com outros dados.", { savedId: id });
+      }
+      await tx.careMedication.create({ data: { id, personId } });
       const effectiveFrom = new Date(Date.now() - DOSE_NOW_MINUTES * 60_000);
       await this.events.record(tx, { personId, actorId }, "medication_created", input.name);
       return this.toMedication(personId, await this.addVersion(tx, id, input, person.timeZone, effectiveFrom));
@@ -41,17 +56,11 @@ export class CareMedicationsService {
   async update(actorId: string, personId: string, id: string, input: MedicationInput): Promise<Medication> {
     return this.access.change(actorId, personId, "manage", async (tx, { person }) => {
       const current = await this.current(tx, personId, id);
-      const { name, instructions, times, weekdays } = this.normalize(input);
-      const unchanged =
-        current.name === name &&
-        current.instructions === instructions &&
-        current.times.join() === times.join() &&
-        current.weekdays.join() === weekdays.join();
-      if (unchanged) return this.toMedication(personId, current);
+      if (this.isSame(current, input)) return this.toMedication(personId, current);
 
       const now = new Date();
       await tx.careMedicationVersion.update({ where: { id: current.id }, data: { effectiveUntil: now } });
-      await this.events.record(tx, { personId, actorId }, "medication_updated", name);
+      await this.events.record(tx, { personId, actorId }, "medication_updated", input.name);
       return this.toMedication(personId, await this.addVersion(tx, id, input, person.timeZone, now));
     });
   }
@@ -102,6 +111,16 @@ export class CareMedicationsService {
     return tx.careMedicationVersion.create({
       data: { medicationId, ...this.normalize(input), timeZone, effectiveFrom },
     });
+  }
+
+  private isSame(current: CareMedicationVersion, input: MedicationInput): boolean {
+    const { name, instructions, times, weekdays } = this.normalize(input);
+    return (
+      current.name === name &&
+      current.instructions === instructions &&
+      current.times.join() === times.join() &&
+      current.weekdays.join() === weekdays.join()
+    );
   }
 
   private normalize({ name, instructions, times, weekdays }: MedicationInput): MedicationInput {

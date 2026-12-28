@@ -1,7 +1,7 @@
 import { Body, Controller, Headers, HttpCode, Post } from "@nestjs/common";
 import { ClientAddress } from "../auth/client-address";
 import { CareDevicesService } from "./care-devices.service";
-import { CodeDto } from "./dto/invite.dto";
+import { CodeDto, PairDto } from "./dto/invite.dto";
 
 @Controller("care/devices")
 export class CarePairingController {
@@ -18,8 +18,8 @@ export class CarePairingController {
   pair(
     @ClientAddress() client: string,
     @Headers("user-agent") userAgent: string | undefined,
-    @Body() dto: CodeDto,
+    @Body() dto: PairDto,
   ) {
-    return this.devices.pair(dto.code, client, userAgent);
+    return this.devices.pair(dto, client, userAgent);
   }
 }

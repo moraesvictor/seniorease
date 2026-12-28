@@ -1,6 +1,7 @@
 import { CARE_ROLES, type CareRole } from "@seniorease/domain";
 import { Transform } from "class-transformer";
 import { IsIn, IsUUID, Length, Matches } from "class-validator";
+import { IsAttempt } from "./is-attempt";
 import { Trimmed } from "./text";
 
 export class CreateInviteDto {
@@ -19,4 +20,9 @@ export class CodeDto {
   @Transform(({ value }) => (typeof value === "string" ? value.replace(/[\s-]/g, "").toUpperCase() : value))
   @Matches(/^[A-Z0-9]{8}$/, { message: "O código tem 8 letras e números." })
   code!: string;
+}
+
+export class PairDto extends CodeDto {
+  @IsAttempt()
+  attemptId?: string;
 }

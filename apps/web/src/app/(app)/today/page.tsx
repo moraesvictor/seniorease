@@ -1,6 +1,6 @@
 "use client";
 
-import { nextPendingStep, type Dose, type DoseKey, type Task } from "@seniorease/domain";
+import { addDays, nextPendingStep, type Dose, type DoseKey, type Task } from "@seniorease/domain";
 import { useEffect, useRef, useState } from "react";
 import { FeedbackBanner } from "@/components/feedback-banner";
 import { LoadButton } from "@/components/load-button";
@@ -66,6 +66,19 @@ function DoseRow({ dose, isYesterday, detail }: {
 
 function isForToday(task: Task, today: string, timeZone: string) {
   return task.reminderAt === null || dateKey(task.reminderAt, timeZone) <= today;
+}
+
+function taskMoment({ reminderAt }: Task, today: string, timeZone: string) {
+  if (reminderAt === null) return null;
+  const date = dateKey(reminderAt, timeZone);
+  const time = formatInstant(reminderAt, timeZone);
+  if (date >= today) return time;
+  return `${date === addDays(today, -1) ? "Ontem" : formatDate(date)}, ${time}`;
+}
+
+function byTime(a: Task, b: Task) {
+  const time = ({ reminderAt }: Task) => reminderAt?.getTime() ?? Number.MAX_SAFE_INTEGER;
+  return time(a) - time(b) || a.createdAt.getTime() - b.createdAt.getTime();
 }
 
 export default function TodayPage() {
@@ -143,6 +156,7 @@ export default function TodayPage() {
     done && doseKey(done),
     today.loadError,
     today.actionError,
+    tasks.feedback,
   ].join("|");
   const isSettled = useSettled(day && overview ? layout : null);
 
@@ -158,13 +172,14 @@ export default function TodayPage() {
 
   const waiting = pending.filter((dose) => dose !== main);
   const earlier = confirmed.filter((dose) => dose !== done);
-  const todayTasks = tasks.activeTasks.filter((task) => isForToday(task, day.date, day.timeZone));
+  const todayTasks = tasks.activeTasks.filter((task) => isForToday(task, day.date, day.timeZone)).sort(byTime);
   const helpers = overview.network.map((member) => firstName(member.name));
   const whoCanUndo = responsibleNames(overview.network).map(firstName);
   const isMine = (dose: Dose) => dose.confirmedBy?.userId === overview.personId;
   const mistakeHint = whoCanUndo.length > 0 && `Se tocou sem querer, avise ${joinNames(whoCanUndo, "ou")}.`;
   const isYesterday = (dose: Dose) => Boolean(day.fromYesterday?.includes(dose));
   const isLocked = today.saving !== null || !isSettled;
+  const areTasksLocked = tasks.isLocked || !isSettled;
 
   function takeLabel(dose: Dose) {
     if (today.saving?.action === "confirm" && isSameDose(today.saving.dose, dose)) return "Salvando...";
@@ -367,6 +382,7 @@ export default function TodayPage() {
         <ul className="se-list">
           {todayTasks.map((task) => (
             <Card as="li" key={task.id} className="se-section">
+              {task.reminderAt && <p className="pe-time">{taskMoment(task, day.date, day.timeZone)}</p>}
               <h3 id={`task-${task.id}`}>{task.title}</h3>
               <p className="se-muted">
                 Etapa {task.steps.filter((step) => step.completedAt !== null).length + 1} de {task.steps.length}
@@ -376,7 +392,8 @@ export default function TodayPage() {
                 variant="secondary"
                 aria-describedby={`task-${task.id}`}
                 disabled={tasks.completingTaskId !== null}
-                onClick={() => tasks.completeStep(task)}
+                aria-disabled={areTasksLocked}
+                onClick={() => !areTasksLocked && tasks.completeStep(task)}
               >
                 Concluir esta etapa
               </Button>

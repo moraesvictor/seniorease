@@ -11,6 +11,7 @@ import {
   MaxLength,
   Min,
 } from "class-validator";
+import { IsAttempt } from "./is-attempt";
 import { Trimmed } from "./text";
 
 export class MedicationDto {
@@ -37,4 +38,9 @@ export class MedicationDto {
   @Min(0, { each: true, message: "Escolha dias da semana válidos." })
   @Max(6, { each: true, message: "Escolha dias da semana válidos." })
   weekdays!: number[];
+}
+
+export class CreateMedicationDto extends MedicationDto {
+  @IsAttempt()
+  attemptId?: string;
 }

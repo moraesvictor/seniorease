@@ -21,7 +21,7 @@ describe("PrismaTasksRepository", () => {
       update: jest.fn(),
       deleteMany: jest.fn(),
     },
-    taskStep: { update: jest.fn() },
+    taskStep: { updateMany: jest.fn() },
   };
   const repository = new PrismaTasksRepository(prisma as unknown as PrismaService);
 
@@ -37,7 +37,7 @@ describe("PrismaTasksRepository", () => {
     expect(prisma.task.findFirst).toHaveBeenCalledWith(
       expect.objectContaining({ where: { id: "task-1", ownerId: "joao", steps: { some: { id: "step-1" } } } }),
     );
-    expect(prisma.taskStep.update).not.toHaveBeenCalled();
+    expect(prisma.taskStep.updateMany).not.toHaveBeenCalled();
     expect(prisma.task.update).not.toHaveBeenCalled();
   });
 
@@ -49,7 +49,23 @@ describe("PrismaTasksRepository", () => {
     const task = await repository.completeStep("maria", "task-1", "step-1");
 
     expect(task.status).toBe("completed");
-    expect(prisma.taskStep.update).toHaveBeenCalledTimes(1);
+    expect(prisma.taskStep.updateMany).toHaveBeenCalledTimes(1);
+  });
+
+  it("repetir a etapa já concluída não muda a hora em que ela foi concluída", async () => {
+    const completedAt = new Date("2027-03-10T13:00:00Z");
+    prisma.task.findFirst.mockResolvedValue({ id: "task-1" });
+    prisma.task.findUniqueOrThrow.mockResolvedValue({ ...storedTask, completedAt });
+    prisma.task.update.mockResolvedValue({ ...storedTask, status: "completed", completedAt });
+
+    await repository.completeStep("maria", "task-1", "step-1");
+
+    expect(prisma.taskStep.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { id: "step-1", completedAt: null } }),
+    );
+    expect(prisma.task.update).toHaveBeenCalledWith(
+      expect.objectContaining({ data: { status: "completed", completedAt } }),
+    );
   });
 
   it("não exclui tarefa de outro usuário", async () => {

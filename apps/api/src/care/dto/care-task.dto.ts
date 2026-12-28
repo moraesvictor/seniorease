@@ -1,4 +1,5 @@
 import { ArrayMaxSize, ArrayMinSize, IsArray, IsOptional, Length } from "class-validator";
+import { IsAttempt } from "./is-attempt";
 import { IsRealInstant } from "./is-real-instant";
 import { Trimmed, TrimmedList } from "./text";
 
@@ -17,4 +18,7 @@ export class CareTaskDto {
   @IsOptional()
   @IsRealInstant({ message: "Informe uma data de lembrete válida." })
   reminderAt?: string;
+
+  @IsAttempt()
+  attemptId?: string;
 }

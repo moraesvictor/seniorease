@@ -30,6 +30,8 @@ export async function until(check, seconds, pause = 0.5) {
 export const sdk = () => Number(shell("getprop ro.build.version.sdk").trim());
 export const deviceNow = () => Number(shell("date +%s%3N").trim());
 
+const SCREEN = "/data/local/tmp/ui.xml";
+
 const decode = (text) =>
   text
     .replace(/&#(\d+);/g, (_, code) => String.fromCodePoint(Number(code)))
@@ -39,8 +41,8 @@ const decode = (text) =>
     .replaceAll("&amp;", "&");
 
 export function nodes() {
-  shell("rm -f /sdcard/ui.xml; uiautomator dump /sdcard/ui.xml");
-  const xml = shell("cat /sdcard/ui.xml");
+  shell(`rm -f ${SCREEN}; uiautomator dump ${SCREEN}`);
+  const xml = shell(`cat ${SCREEN}`);
   return [...xml.matchAll(/<node [^>]*>/g)].map(([node]) => {
     const read = (name) => decode(node.match(new RegExp(` ${name}="([^"]*)"`))?.[1] ?? "");
     const [left, top, right, bottom] = (read("bounds").match(/-?\d+/g) ?? [0, 0, 0, 0]).map(Number);
@@ -75,9 +77,15 @@ export function wake() {
 
 export const lock = () => shell("input keyevent KEYCODE_SLEEP");
 
-export function openApp() {
-  shell("input keyevent KEYCODE_HOME");
-  shell(`am start -n ${PKG}/.MainActivity`);
+export async function goHome() {
+  shell("am start -W -a android.intent.action.MAIN -c android.intent.category.HOME");
+  await sleep(2);
+}
+
+export async function openApp() {
+  await goHome();
+  shell(`am start -W -n ${PKG}/.MainActivity`);
+  await sleep(1);
 }
 
 export const isRinging = () => /isForeground=true/.test(shell(`dumpsys activity services ${PKG}`));
@@ -89,8 +97,15 @@ export const alarmOnTop = () =>
 export const topPackage = () =>
   shell("dumpsys activity activities").match(/ResumedActivity[^\n]*? ([\w.]+)\/[\w.]+/)?.[1];
 
-export const armed = () =>
-  shell("dumpsys alarm").split("\n").filter((line) => line.trim() === "tag=*walarm*:br.com.seniorease.alarm.RING").length;
+export function armed() {
+  const alarms = new Set();
+  let alarm = "";
+  for (const line of shell("dumpsys alarm").split("\n")) {
+    alarm = line.match(/Alarm\{(\w+)/)?.[1] ?? alarm;
+    if (line.trim() === "tag=*walarm*:br.com.seniorease.alarm.RING") alarms.add(alarm);
+  }
+  return alarms.size;
+}
 
 export const notices = () => shell("dumpsys notification --noredact");
 
@@ -110,8 +125,7 @@ export async function goOffline() {
 }
 
 export async function closeProcess() {
-  shell("input keyevent KEYCODE_HOME");
-  await sleep(3);
+  await goHome();
   const closed = await until(() => {
     shell(`am kill ${PKG}`);
     return shell(`pidof ${PKG}`).trim() === "";
@@ -129,11 +143,13 @@ export async function enterDeepIdle() {
   lock();
   await sleep(3);
   shell("dumpsys deviceidle enable all");
-  await until(() => {
-    shell("dumpsys deviceidle force-idle deep");
+  let answer = "";
+  const isIdle = await until(async () => {
+    if (deepState() !== "IDLE") answer = shell("dumpsys deviceidle force-idle deep").trim();
+    await sleep(2);
     return deepState() === "IDLE";
-  }, 30, 1);
-  return deepState();
+  }, 45, 1);
+  return isIdle ? "IDLE" : `${deepState()}: ${answer}`;
 }
 
 export const deepState = () => shell("dumpsys deviceidle get deep").trim();

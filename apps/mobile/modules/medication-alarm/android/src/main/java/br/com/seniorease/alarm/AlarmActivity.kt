@@ -68,6 +68,7 @@ class AlarmActivity : Activity(), AlarmCenter.Listener {
     }
     setContentView(column().apply {
       setBackgroundColor(TEAL)
+      setPadding(dp(20), 0, dp(20), 0)
       addView(ScrollView(this@AlarmActivity).apply {
         isFillViewport = true
         addView(column().apply {

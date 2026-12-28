@@ -8,7 +8,7 @@ const page = (title) => `<!doctype html>
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${title}</title>
-<script>const early = JSON.stringify(window.SeniorEaseApp ?? null);</script>
+<script>const early = window.SeniorEaseApp ? SeniorEaseApp.platform + " " + SeniorEaseApp.version : "ausente";</script>
 <script src="/_next/lab.js" defer></script>
 <style>body{margin:0;padding:16px;background:#faf6ef;color:#2a2420;font:20px sans-serif}
 button,a{display:block;width:100%;box-sizing:border-box;margin:10px 0;padding:14px;border:2px solid #135a5b;border-radius:12px;background:#fffefb;color:#135a5b;font:inherit;text-align:center}</style>
@@ -21,6 +21,7 @@ button,a{display:block;width:100%;box-sizing:border-box;margin:10px 0;padding:14
 <button onclick="say({type:'open-alarm-settings'})">Abrir ajustes</button>
 <button onclick="leave('account')">Conta da família</button>
 <button onclick="leave(null)">Sair daqui</button>
+<button onclick="history.pushState({}, '', '/interna'); document.querySelector('h1').textContent = 'Tela interna'">Avançar por dentro</button>
 <a href="/outra">Outra página</a>
 <a href="https://example.com/">Site de fora</a>
 <script>
@@ -38,7 +39,8 @@ window.addEventListener("seniorease:app", ({ detail }) => {
   if (detail.type === "doses-changed") show("reloads", "Recarregou " + ++reloads);
   if (detail.type === "alarm-status") show("status", "Situação: " + (detail.ready ? "pronto" : detail.problems.join(" ")));
 });
-show("app", "Aplicativo: " + early);
+show("app", "Aplicativo " + early);
+addEventListener("popstate", () => { document.querySelector("h1").textContent = "Hoje"; });
 addEventListener("load", announce);
 </script>
 </body></html>`;
@@ -75,7 +77,7 @@ export async function startServer({ webPort = 8080, apiPort = 8081 } = {}) {
     const { webDelay } = server;
     server.webDelay = 0;
     await wait(webDelay);
-    response.writeHead(200, { "Content-Type": "text/html; charset=utf-8" }).end(page(request.url === "/outra" ? "Outra" : "Hoje"));
+    response.writeHead(200, { "Content-Type": "text/html; charset=utf-8" }).end(page(request.url === "/outra" ? "Segunda página" : "Hoje"));
   });
 
   const api = createServer(async (request, response) => {

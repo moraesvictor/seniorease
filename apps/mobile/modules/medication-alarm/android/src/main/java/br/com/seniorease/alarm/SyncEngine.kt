@@ -108,7 +108,7 @@ object SyncEngine {
         when {
           reply.status == 401 -> return stop(context, access)
           reply.accepted -> delivered = true
-          reply.refused -> Notices.refused(context, entry)
+          reply.refused -> AlarmCenter.refused(context, entry)
           else -> return Outcome.RETRY
         }
         AlarmCenter.removeFromQueue(context, entry)

@@ -196,6 +196,17 @@ class PlanTest {
   }
 
   @Test
+  fun `a refused answer leaves the queue and does not ring the same dose again`() {
+    val rung = AlarmState(personId = "p", doses = Plan.fire(listOf(dose("a"), dose("a", NOW + HOUR)), NOW)!!)
+    val answered = Plan.confirm(rung, DoseKey("a", NOW), NOW + 5_000)
+    val refused = Plan.refuse(answered, answered.queue.single())
+    assertTrue(refused.queue.isEmpty())
+    val merged = merge(refused.doses, listOf(dose("a"), dose("a", NOW + HOUR)), NOW + 10_000)
+    assertEquals(listOf(NOW + HOUR), Plan.alarmTimes(merged, NOW + 10_000))
+    assertTrue(merged.none { it.waiting })
+  }
+
+  @Test
   fun `only a refusal with an explanation is final`() {
     assertTrue(Reply(404, """{"statusCode":404}""", 0).refused)
     assertFalse(Reply(404, "<html>", 0).refused)

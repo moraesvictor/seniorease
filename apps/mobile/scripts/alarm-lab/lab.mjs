@@ -357,6 +357,7 @@ const scenarios = {
     const attempts = server.confirmations.length;
     await sleep(35);
     check("não insiste", server.confirmations.length === attempts, attempts);
+    check("não toca de novo a dose que a pessoa já marcou", !phone.isRinging() && phone.armed() === 0, phone.armed());
     phone.wake();
     shell("cmd statusbar expand-notifications");
     await sleep(2);

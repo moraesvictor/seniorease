@@ -126,6 +126,11 @@ object AlarmCenter {
   fun removeFromQueue(context: Context, entry: Confirmation) =
     change(context) { state, _ -> state.copy(queue = state.queue - entry) }
 
+  fun refused(context: Context, entry: Confirmation) {
+    change(context) { state, _ -> Plan.refuse(state, entry) }
+    Notices.refused(context, entry)
+  }
+
   fun warnIfStale(context: Context) = change(context) { state, now ->
     if (!Plan.isStale(state, now)) return@change state
     Notices.stale(context)

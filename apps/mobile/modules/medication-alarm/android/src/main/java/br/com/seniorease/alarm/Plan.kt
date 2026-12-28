@@ -104,6 +104,13 @@ object Plan {
     )
   }
 
+  fun refuse(state: AlarmState, entry: Confirmation) = state.copy(
+    doses = state.doses.map {
+      if (it.key == entry.key) it.copy(confirmed = false, closed = true, retryAt = null) else it
+    },
+    queue = state.queue - entry
+  )
+
   fun snooze(doses: List<Dose>, keys: Set<DoseKey>, now: Long) = doses.map { dose ->
     if (dose.key in keys && dose.waiting) dose.copy(snoozedUntil = now + SNOOZE_MS, rounds = 0, retryAt = null) else dose
   }

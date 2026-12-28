@@ -164,6 +164,8 @@ Fora disso aparece um aviso com o botão "Atualizar", que também não descarta 
 
 **Decisão sobre internet:** `public/sw.js` guarda só `offline.html`, `offline.js` e a fonte. Ele responde apenas quando a abertura de uma página falha. Não tem limite de tempo, porque o servidor gratuito pode levar 1 minuto para acordar. Chamadas à API e ao Google não passam por ele, e nenhuma página com dados é guardada.
 
+A tela sem internet volta sozinha para o endereço em que a pessoa estava. O evento `online` não basta: ele pode chegar antes de a rede funcionar, ou não chegar. Por isso a tela pergunta a `/version` e só recarrega se houver resposta. As tentativas começam em 1 segundo, dobram até 1 minuto e param com a tela escondida. Elas não mudam nada na tela, para o leitor de tela não repetir o aviso.
+
 **Como desligar o service worker:** publique `public/sw.js` com o conteúdo abaixo e tire o `register` de `modules/updates/app-updates.tsx`. O navegador confere esse arquivo a cada abertura, sem cache.
 
 ```js

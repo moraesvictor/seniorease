@@ -31,6 +31,115 @@ test("sem internet aparece uma tela própria e dá para voltar ao mesmo lugar", 
   await expect(page).toHaveURL("/pair");
 });
 
+async function openOffline(page: Page, path = "/pair") {
+  await page.goto(path);
+  await ready(page);
+  await page.context().setOffline(true);
+  await page.reload();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(OFFLINE);
+}
+
+async function setVisibility(page: Page, state: "visible" | "hidden") {
+  await page.evaluate((value) => {
+    Object.defineProperty(document, "visibilityState", { value, configurable: true });
+    document.dispatchEvent(new Event("visibilitychange"));
+  }, state);
+}
+
+test("a internet volta sem aviso do celular e a tela abre sozinha", async ({ page, context }) => {
+  await page.addInitScript(() => window.addEventListener("online", (event) => event.stopImmediatePropagation(), true));
+  await openOffline(page);
+  await context.setOffline(false);
+  await expect(page.getByLabel("Código de 8 letras e números")).toBeVisible();
+  await expect(page).toHaveURL("/pair");
+});
+
+test("o aviso de internet que chega cedo não recarrega a página nem encerra as tentativas", async ({ page, context }) => {
+  await openOffline(page);
+  let loads = 0;
+  page.on("load", () => (loads += 1));
+  const failed = page.waitForEvent("requestfailed", (request) => request.url().endsWith("/version"));
+  await page.evaluate(() => window.dispatchEvent(new Event("online")));
+  await failed;
+  expect(loads).toBe(0);
+  await context.setOffline(false);
+  await expect(page.getByLabel("Código de 8 letras e números")).toBeVisible();
+});
+
+test("quem volta para a tela pelo histórico também é levado de volta", async ({ page, context }) => {
+  await openOffline(page);
+  await page.evaluate(() => {
+    window.dispatchEvent(new PageTransitionEvent("pagehide", { persisted: true }));
+    window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }));
+  });
+  await context.setOffline(false);
+  await expect(page.getByLabel("Código de 8 letras e números")).toBeVisible();
+});
+
+test("sem internet as tentativas ficam mais raras, em silêncio, e param com a tela escondida", async ({ page }) => {
+  await page.clock.install();
+  await openOffline(page);
+  await page.clock.pauseAt(Date.now() + 5 * 60_000);
+  await setVisibility(page, "hidden");
+  let tries = 0;
+  await page.route("**/version", (route) => {
+    tries += 1;
+    return route.abort("internetdisconnected");
+  });
+  await page.evaluate(() => {
+    const changes = { total: 0 };
+    Object.assign(window, { changes });
+    new MutationObserver((records) => (changes.total += records.length)).observe(document.body, {
+      attributes: true,
+      characterData: true,
+      childList: true,
+      subtree: true,
+    });
+  });
+  const pass = async (seconds: number) => {
+    for (let second = 0; second < seconds; second += 1) await page.clock.runFor(1_000);
+  };
+
+  await setVisibility(page, "visible");
+  await expect.poll(() => tries).toBe(1);
+  await pass(35);
+  const early = tries;
+  expect(early).toBeGreaterThanOrEqual(4);
+  expect(early).toBeLessThanOrEqual(6);
+  await pass(180);
+  expect(tries - early).toBeGreaterThanOrEqual(2);
+  expect(tries - early).toBeLessThanOrEqual(4);
+
+  const beforeHiding = tries;
+  await setVisibility(page, "hidden");
+  await page.clock.runFor(30 * 60_000);
+  expect(tries).toBe(beforeHiding);
+  await setVisibility(page, "visible");
+  await expect.poll(() => tries).toBe(beforeHiding + 1);
+  expect(await page.evaluate(() => (window as unknown as { changes: { total: number } }).changes.total)).toBe(0);
+});
+
+test("se o servidor responde mas a página não abre, a recarga também fica mais rara", async ({ page }) => {
+  await page.clock.install();
+  await openOffline(page);
+  let loads = 0;
+  page.on("load", () => (loads += 1));
+  await page.route("**/version", (route) => route.fulfill({ json: { version: "x" } }));
+  await page.clock.fastForward(1_000);
+  await expect.poll(() => loads).toBe(1);
+  await expect(page.getByText("Ainda não deu certo.")).toHaveCount(0);
+  for (const wait of [2_000, 4_000, 8_000]) {
+    const before = loads;
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(OFFLINE);
+    const saved = await page.evaluate(() => sessionStorage.length);
+    expect(saved).toBe(0);
+    await page.clock.fastForward(wait - 1_500);
+    expect(loads).toBe(before);
+    await page.clock.fastForward(1_500);
+    await expect.poll(() => loads).toBe(before + 1);
+  }
+});
+
 test("a tela sem internet respeita letra e contraste e é acessível", async ({ world }) => {
   const page = await world.open(null, { viewport: { width: 320, height: 640 } });
   await ready(page);

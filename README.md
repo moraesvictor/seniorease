@@ -23,7 +23,7 @@ Fictional data.
 ## Main features
 
 - **No account for the older person.** A family member types a one-time code on their phone, or scans a QR code. No email, password or setup.
-- **One thing at a time.** The oldest pending dose comes first. Each dose has its own button with the hour, so it is hard to confirm the wrong one. Every confirmation can be undone.
+- **One thing at a time.** The oldest pending dose comes first. Each dose has its own button with the hour, so it is hard to confirm the wrong one. Only the family can undo a confirmation, so a stray tap on this phone cannot erase one.
 - **Family view.** Doses without confirmation come first. "Not confirmed" is never shown as "not taken", because the app cannot know that.
 - **Support network.** Responsible members change the routine; supporters follow it and help confirm. The server refuses changes from anyone else, including the older person's phone.
 - **History.** Who confirmed, postponed or changed something, and when. Events cannot be edited.

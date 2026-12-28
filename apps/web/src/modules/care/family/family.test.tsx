@@ -236,6 +236,16 @@ describe("Hoje da família", () => {
     renderPage(<FamilyPage />);
     expect(await screen.findByText("Confirmado por Paulo, 8h20")).toBeInTheDocument();
     expect(screen.getAllByRole("button", { name: /^Desfazer/ })).toHaveLength(1);
+    expect(screen.getAllByText("Só quem é responsável pode desfazer a confirmação de outra pessoa.")).toHaveLength(1);
+  });
+
+  it("quem é responsável desfaz a confirmação de outra pessoa, de hoje e de ontem", async () => {
+    client.day.mockImplementation(async (_personId, date) =>
+      day(date ?? "2026-12-22", [dose({ status: "confirmed", confirmedBy: byPaulo })]),
+    );
+    renderPage(<FamilyPage />);
+    expect(await screen.findAllByRole("button", { name: /^Desfazer/ })).toHaveLength(2);
+    expect(screen.queryByText(/Só quem é responsável pode desfazer/)).not.toBeInTheDocument();
   });
 
   it("assumir a dose mostra quem vai ver e continua não confirmado", async () => {
@@ -439,6 +449,7 @@ describe("Dias anteriores", () => {
     click("Dia anterior");
     expect(screen.getByRole("heading", { name: "Domingo, 20 de dezembro" })).toBeInTheDocument();
     expect(await screen.findByText("Não confirmado")).toBeInTheDocument();
+    expect(screen.getByText("Só dá para confirmar ou desfazer os remédios de hoje e de ontem.")).toBeInTheDocument();
     expect(screen.queryByText(/não tomou/i)).not.toBeInTheDocument();
     click("Dia seguinte");
     click("Dia seguinte");

@@ -1,0 +1,21 @@
+.app-alarm-state {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-1);
+}
+
+.app-alarm-state .se-icon {
+  flex: none;
+}
+
+.app-alarm-state > :last-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.app-alarm-missing {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding-left: 1.5em;
+}

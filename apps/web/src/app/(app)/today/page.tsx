@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { CheckCircleIcon } from "@/components/ui/icons";
 import { PageContainer } from "@/components/ui/PageContainer";
+import { AlarmNotice } from "@/modules/app-bridge/alarm-card";
 import { CarePending } from "@/modules/care/care-pending";
 import { useCare } from "@/modules/care/care-provider";
 import {
@@ -318,6 +319,8 @@ export default function TodayPage() {
           </ul>
         </section>
       )}
+
+      <AlarmNotice />
 
       {later.length > 0 && (
         <section className="se-section" aria-labelledby="later-heading">

@@ -3,6 +3,7 @@
 import type { CareDay, Dose } from "@seniorease/domain";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError } from "@/lib/api-client";
+import { announceDay, onAppMessage } from "@/modules/app-bridge/app-bridge";
 import { careClient } from "./care-client";
 import { errorText } from "./care-text";
 import { singleLoad } from "./single-load";
@@ -59,6 +60,19 @@ export function useToday(personId: string | undefined, onUnauthorized: () => Pro
     void load();
     return loads.cancel;
   }, [loads, load]);
+
+  useEffect(() => {
+    if (day) announceDay(day);
+  }, [day]);
+
+  useEffect(
+    () =>
+      onAppMessage("doses-changed", () => {
+        loads.cancel();
+        void load();
+      }),
+    [loads, load],
+  );
 
   async function change(action: DoseAction, dose: Dose): Promise<DoseResult> {
     if (!personId || busy.current) return "failed";

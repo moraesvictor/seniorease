@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { PageContainer } from "@/components/ui/PageContainer";
 import { ToggleButton } from "@/components/ui/ToggleButton";
+import { AlarmCard } from "@/modules/app-bridge/alarm-card";
 import { CareContext } from "@/modules/care/care-provider";
 import { ProfileType } from "@/modules/care/profile-type";
 import { type DashboardOption, useDashboard } from "@/modules/dashboard/use-dashboard";
@@ -48,6 +49,8 @@ export default function DashboardPage() {
           Ajuste a experiência do jeito que for mais confortável para você. As mudanças são aplicadas na hora.
         </p>
       </div>
+
+      {isDevice && <AlarmCard />}
 
       <OptionSection id="font-size-heading" title="Tamanho da fonte" options={fontOptions} />
       <OptionSection id="contrast-heading" title="Nível de contraste" options={contrastOptions} />

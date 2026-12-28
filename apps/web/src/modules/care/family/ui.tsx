@@ -3,6 +3,7 @@
 import type { CareMember, CareRole } from "@seniorease/domain";
 import type { ReactNode } from "react";
 import { ConfirmDialog } from "@/components/confirm-dialog";
+import { RetryButton } from "@/components/load-button";
 import { Button } from "@/components/ui/Button";
 import { joinNames, responsibleNames } from "../care-text";
 
@@ -23,8 +24,8 @@ export function roleLabel(role: CareRole) {
   return ROLES.find((option) => option.value === role)?.label ?? "";
 }
 
-export function whoCanDelete(members: CareMember[], name: string) {
-  return `Só quem é responsável pode excluir ${name}: ${joinNames(responsibleNames(members))}.`;
+export function whoIsResponsible(members: CareMember[], action: string) {
+  return `Só quem é responsável pode ${action}: ${joinNames(responsibleNames(members))}.`;
 }
 
 export function focusMainHeading(options?: FocusOptions) {
@@ -52,9 +53,7 @@ export function LoadError({ message, onRetry }: { message: string; onRetry: () =
     <div className="se-stack">
       <ErrorNote>{message}</ErrorNote>
       <div className="se-actions">
-        <Button variant="secondary" onClick={() => void onRetry()}>
-          Tentar de novo
-        </Button>
+        <RetryButton variant="secondary" onRetry={onRetry} />
       </div>
     </div>
   );

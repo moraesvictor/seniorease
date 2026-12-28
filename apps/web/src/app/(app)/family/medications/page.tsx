@@ -7,6 +7,7 @@ import { ButtonLink } from "@/components/ui/ButtonLink";
 import { Card } from "@/components/ui/Card";
 import { PlusIcon, TrashIcon } from "@/components/ui/icons";
 import { PageContainer } from "@/components/ui/PageContainer";
+import { Waiting } from "@/components/waiting";
 import { careClient } from "@/modules/care/care-client";
 import { useCaredPerson } from "@/modules/care/family/family-context";
 import { formatTimes, formatWeekdays } from "@/modules/care/family/format";
@@ -85,7 +86,7 @@ export default function FamilyMedicationsPage() {
 
       {error && <LoadError message={error} onRetry={reload} />}
       {actionError && <ErrorNote>{actionError}</ErrorNote>}
-      {!medications && !error && <p role="status">Carregando remédios...</p>}
+      {!medications && !error && <Waiting label="Carregando remédios" shape="list" />}
 
       {medications && canEdit && (
         <div className="se-actions">

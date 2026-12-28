@@ -3,16 +3,17 @@
 import type { CareMember, CareRole, CreatedCode } from "@seniorease/domain";
 import { useCallback, useRef, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/Button";
-import { ButtonLink } from "@/components/ui/ButtonLink";
 import { Card } from "@/components/ui/Card";
-import { TrashIcon } from "@/components/ui/icons";
 import { Input } from "@/components/ui/Input";
 import { PageContainer } from "@/components/ui/PageContainer";
+import { Waiting } from "@/components/waiting";
 import { careClient } from "@/modules/care/care-client";
+import { DeletePersonSection } from "@/modules/care/family/delete-person-section";
 import { useCaredPerson } from "@/modules/care/family/family-context";
 import { InviteCode } from "@/modules/care/family/invite-code";
+import { LeaveDialog, useLeaveNetwork } from "@/modules/care/family/leave-network";
 import { MemberCard, type MemberChanges } from "@/modules/care/family/member-card";
-import { ConfirmAction, ErrorNote, focusMainHeading, LoadError, PageTitle, RoleField, whoCanDelete } from "@/modules/care/family/ui";
+import { ConfirmAction, ErrorNote, focusMainHeading, LoadError, PageTitle, RoleField } from "@/modules/care/family/ui";
 import { useLoaded } from "@/modules/care/family/use-loaded";
 
 function InviteMember() {
@@ -80,6 +81,7 @@ function InviteMember() {
 export default function FamilyNetworkPage() {
   const { person, myUserId, canEdit, notify, explain, reload: reloadOverview } = useCaredPerson();
   const { data: members, setData: setMembers, error, reload } = useLoaded(careClient.network);
+  const leaveNetwork = useLeaveNetwork();
   const [toRemove, setToRemove] = useState<CareMember | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const isBusy = useRef(false);
@@ -123,19 +125,15 @@ export default function FamilyNetworkPage() {
   function remove(member: CareMember) {
     setToRemove(null);
     void run(async () => {
+      if (member.userId === myUserId) return leaveNetwork(member);
       await careClient.removeMember(person.personId, member.id);
-      if (member.userId === myUserId) {
-        notify(`Você saiu da rede de ${person.name}.`);
-        await reloadOverview();
-        return;
-      }
       setMembers((current) => current?.filter(({ id }) => id !== member.id) ?? null);
       notify(`${member.name} saiu da rede.`);
       focusMainHeading({ preventScroll: true });
     });
   }
 
-  const isLeaving = toRemove?.userId === myUserId;
+  const isLeaving = toRemove !== null && toRemove.userId === myUserId;
 
   return (
     <PageContainer>
@@ -149,7 +147,7 @@ export default function FamilyNetworkPage() {
 
       {error && <LoadError message={error} onRetry={reload} />}
       {actionError && <ErrorNote>{actionError}</ErrorNote>}
-      {!members && !error && <p role="status">Carregando a rede de apoio...</p>}
+      {!members && !error && <Waiting label="Carregando a rede de apoio" shape="list" />}
       {members?.length === 0 && <p>Ninguém na rede ainda.</p>}
       {members && !canEdit && <p>Só quem é responsável pode mudar a rede. Você pode sair quando quiser.</p>}
 
@@ -173,33 +171,14 @@ export default function FamilyNetworkPage() {
 
       {members && canEdit && <InviteMember />}
 
-      {members && (
-        <section className="se-section se-apart" aria-labelledby="delete-heading">
-          <h2 id="delete-heading">Excluir {person.name}</h2>
-          <p>{whoCanDelete(members, person.name)}</p>
-          {canEdit && (
-            <>
-              <p>Apaga remédios, atividades e histórico para toda a rede. A próxima tela explica antes de excluir.</p>
-              <div className="se-actions">
-                <ButtonLink href="/family/delete-person" className="se-button-danger-quiet">
-                  <TrashIcon />
-                  Excluir pessoa
-                </ButtonLink>
-              </div>
-            </>
-          )}
-        </section>
-      )}
+      {members && <DeletePersonSection members={members} />}
 
-      {toRemove && (
+      {isLeaving && <LeaveDialog onConfirm={() => remove(toRemove)} onCancel={cancelRemoval} />}
+      {toRemove && !isLeaving && (
         <ConfirmAction
-          title={isLeaving ? "Sair da rede" : "Remover da rede"}
-          description={
-            isLeaving
-              ? `Você deixa de ver o dia de ${person.name}. Para voltar, vai precisar de um novo convite.`
-              : `${toRemove.name} deixa de ver o dia de ${person.name}. Para voltar, vai precisar de um novo convite.`
-          }
-          confirmLabel={isLeaving ? "Sair" : "Remover"}
+          title="Remover da rede"
+          description={`${toRemove.name} deixa de ver o dia de ${person.name}. Para voltar, vai precisar de um novo convite.`}
+          confirmLabel="Remover"
           onConfirm={() => remove(toRemove)}
           onCancel={cancelRemoval}
         />

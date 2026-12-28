@@ -3,6 +3,7 @@
 import { CompleteTaskStep, CreateTask, DeleteTask, ListTasks, nextPendingStep, type Task } from "@seniorease/domain";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useAccessibility } from "@/accessibility/use-accessibility";
+import { singleLoad } from "@/modules/care/single-load";
 import { HttpTasksRepository } from "./http-tasks-repository";
 
 export interface CreateTaskFields {
@@ -23,9 +24,9 @@ export function useTasks() {
   const [actionError, setActionError] = useState<string | null>(null);
   const [completingTaskId, setCompletingTaskId] = useState<string | null>(null);
   const isCompleting = useRef(false);
-  const latestLoad = useRef(0);
+  const [loads] = useState(singleLoad);
 
-  const load = useCallback(() => {
+  const load = useCallback(async () => {
     if (isCompleting.current) return;
     const token = window.localStorage.getItem("seniorease:token");
     if (!token) {
@@ -34,21 +35,21 @@ export function useTasks() {
     }
     const repo = new HttpTasksRepository(token);
     setRepository(repo);
-    const request = ++latestLoad.current;
-    new ListTasks(repo)
-      .execute("me")
-      .then((loaded) => {
-        if (request !== latestLoad.current) return;
+    await loads.run(async (isCurrent) => {
+      try {
+        const loaded = await new ListTasks(repo).execute("me");
+        if (!isCurrent()) return;
         setTasks(loaded);
         setLoadError(false);
-      })
-      .catch(() => {
-        if (request === latestLoad.current) setLoadError(true);
-      })
-      .finally(() => setIsLoading(false));
-  }, []);
+      } catch {
+        if (isCurrent()) setLoadError(true);
+      } finally {
+        if (isCurrent()) setIsLoading(false);
+      }
+    });
+  }, [loads]);
 
-  useEffect(() => load(), [load]);
+  useEffect(() => void load(), [load]);
 
   async function createTask(fields: CreateTaskFields) {
     if (!repository) throw new Error("Sessão não iniciada.");
@@ -64,7 +65,7 @@ export function useTasks() {
     if (!step) return;
 
     isCompleting.current = true;
-    latestLoad.current += 1;
+    loads.cancel();
     setCompletingTaskId(task.id);
     setActionError(null);
     try {
@@ -110,6 +111,7 @@ export function useTasks() {
     isLoading,
     loadError,
     reload: load,
+    cancelLoad: loads.cancel,
     actionError,
     completingTaskId,
     activeTasks,

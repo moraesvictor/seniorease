@@ -60,6 +60,7 @@ describe("GoogleSignIn", () => {
     google.callback({ code: "code", state: google.state });
     await waitFor(() => expect(push).toHaveBeenCalledWith("/family"));
     expect(window.localStorage.getItem("seniorease:token")).toBe("abc");
+    expect(screen.getByRole("button", { name: "Entrando..." })).toBeDisabled();
   });
 
   it("recusa resposta que não veio deste pedido", async () => {
@@ -77,6 +78,7 @@ describe("GoogleSignIn", () => {
     const google = await openGoogle();
     google.callback({ code: "code", state: google.state });
     expect((await screen.findByRole("alert")).textContent).toBe(message);
+    expect(screen.getByRole("button", { name: "Continuar com o Google" })).toBeEnabled();
   });
 
   it("não mostra erro quando a pessoa fecha a janela", async () => {

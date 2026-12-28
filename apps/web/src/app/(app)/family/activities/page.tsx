@@ -7,6 +7,7 @@ import { Card } from "@/components/ui/Card";
 import { CheckCircleIcon, PlusIcon, TrashIcon } from "@/components/ui/icons";
 import { Input } from "@/components/ui/Input";
 import { PageContainer } from "@/components/ui/PageContainer";
+import { Waiting } from "@/components/waiting";
 import { careClient } from "@/modules/care/care-client";
 import { useCaredPerson } from "@/modules/care/family/family-context";
 import { formatDateTime } from "@/modules/care/family/format";
@@ -154,7 +155,7 @@ export default function FamilyActivitiesPage() {
 
       {error && <LoadError message={error} onRetry={reload} />}
       {actionError && <ErrorNote>{actionError}</ErrorNote>}
-      {!tasks && !error && <p role="status">Carregando atividades...</p>}
+      {!tasks && !error && <Waiting label="Carregando atividades" shape="list" />}
       {tasks && canEdit && <NewActivity onCreate={create} />}
       {tasks?.length === 0 && <p>Nenhuma atividade cadastrada.</p>}
 

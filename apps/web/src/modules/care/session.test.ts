@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { endSession, expireSession, internalPath, sessionExpired, startSession, takeReturnPath } from "./session";
+import { readPersonDraft, savePersonDraft } from "./family/person-draft";
+import { endSession, expireSession, forgetAccount, internalPath, sessionExpired, signOut, startSession, takeReturnPath } from "./session";
 
 describe("volta depois de entrar", () => {
   afterEach(() => {
@@ -21,6 +22,22 @@ describe("volta depois de entrar", () => {
     expireSession("/profile");
     endSession();
     expect(sessionExpired()).toBe(false);
+  });
+
+  it.each([
+    ["sair", signOut],
+    ["excluir a conta", forgetAccount],
+  ])("%s apaga o rascunho do cadastro", (_name, leave) => {
+    savePersonDraft("ana", { name: "Lúcia", relationship: "filha", timeZone: "America/Sao_Paulo" });
+    leave();
+    expect(readPersonDraft("ana")).toBeNull();
+  });
+
+  it("a sessão que venceu sozinha mantém o rascunho do cadastro", () => {
+    const draft = { name: "Lúcia", relationship: "filha", timeZone: "America/Sao_Paulo" };
+    savePersonDraft("ana", draft);
+    expireSession("/family/new-person");
+    expect(readPersonDraft("ana")).toEqual(draft);
   });
 
   it.each([

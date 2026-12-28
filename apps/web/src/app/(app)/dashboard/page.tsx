@@ -6,6 +6,7 @@ import { Card } from "@/components/ui/Card";
 import { PageContainer } from "@/components/ui/PageContainer";
 import { ToggleButton } from "@/components/ui/ToggleButton";
 import { CareContext } from "@/modules/care/care-provider";
+import { ProfileType } from "@/modules/care/profile-type";
 import { type DashboardOption, useDashboard } from "@/modules/dashboard/use-dashboard";
 
 function OptionSection({ id, title, options }: { id: string; title: string; options: DashboardOption[] }) {
@@ -35,7 +36,9 @@ export default function DashboardPage() {
     reducedMotion,
   } = useDashboard();
 
-  const isDevice = useContext(CareContext)?.access === "device";
+  const care = useContext(CareContext);
+  const isDevice = care?.access === "device";
+  const overview = care?.overview;
 
   return (
     <PageContainer>
@@ -64,6 +67,19 @@ export default function DashboardPage() {
             </div>
           </Card>
         </>
+      )}
+
+      {overview?.access === "device" && (
+        <Card as="section" className="se-section" aria-labelledby="phone-owner-heading">
+          <h2 id="phone-owner-heading">Sobre este celular</h2>
+          <dl className="se-details">
+            <ProfileType access={overview.access} />
+            <div>
+              <dt>Nome</dt>
+              <dd>{overview.name}</dd>
+            </div>
+          </dl>
+        </Card>
       )}
 
       {isSaving && (

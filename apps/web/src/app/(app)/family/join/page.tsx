@@ -8,6 +8,7 @@ import { ButtonLink } from "@/components/ui/ButtonLink";
 import { Card } from "@/components/ui/Card";
 import { Input } from "@/components/ui/Input";
 import { PageContainer } from "@/components/ui/PageContainer";
+import { WaitNotice } from "@/components/waiting";
 import { careClient } from "@/modules/care/care-client";
 import { useFamily } from "@/modules/care/family/family-context";
 import { ErrorNote, focusMainHeading, PageTitle, ROLES, roleLabel } from "@/modules/care/family/ui";
@@ -36,7 +37,6 @@ export default function FamilyJoinPage() {
       await action();
     } catch (cause) {
       setError(explain(cause));
-    } finally {
       setIsBusy(false);
     }
   }
@@ -47,7 +47,10 @@ export default function FamilyJoinPage() {
       setError("O código tem 8 letras e números. Confira e digite de novo.");
       return;
     }
-    void run(async () => setPreview(await careClient.previewInvite(cleanCode)));
+    void run(async () => {
+      setPreview(await careClient.previewInvite(cleanCode));
+      setIsBusy(false);
+    });
   }
 
   function accept(invite: InvitePreview) {
@@ -85,7 +88,7 @@ export default function FamilyJoinPage() {
         </Card>
         {error && <ErrorNote>{error}</ErrorNote>}
         <div className="se-actions">
-          <Button aria-disabled={isBusy} onClick={() => accept(preview)}>
+          <Button busy={isBusy} onClick={() => accept(preview)}>
             {isBusy ? "Entrando..." : "Aceitar convite"}
           </Button>
           <Button
@@ -99,6 +102,7 @@ export default function FamilyJoinPage() {
             Agora não
           </Button>
         </div>
+        {isBusy && <WaitNotice label="Entrando na rede" />}
       </PageContainer>
     );
   }
@@ -121,13 +125,14 @@ export default function FamilyJoinPage() {
         />
         {error && <ErrorNote>{error}</ErrorNote>}
         <div className="se-actions">
-          <Button type="submit" aria-disabled={isBusy}>
+          <Button type="submit" busy={isBusy}>
             {isBusy ? "Verificando..." : "Ver convite"}
           </Button>
           <ButtonLink href="/family" variant="secondary">
             Cancelar
           </ButtonLink>
         </div>
+        {isBusy && <WaitNotice label="Verificando o convite" />}
       </form>
     </PageContainer>
   );

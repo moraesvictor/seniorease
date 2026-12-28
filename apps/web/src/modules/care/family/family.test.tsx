@@ -21,6 +21,7 @@ import MedicationsPage from "@/app/(app)/family/medications/page";
 import NetworkPage from "@/app/(app)/family/network/page";
 import NewPersonPage from "@/app/(app)/family/new-person/page";
 import DaysPage from "@/app/(app)/family/days/page";
+import PersonPage from "@/app/(app)/family/person/page";
 import TimeZonePage from "@/app/(app)/family/time-zone/page";
 import FamilyPage from "@/app/(app)/family/page";
 import { ApiError } from "@/lib/api-client";
@@ -295,6 +296,23 @@ describe("Hoje da família", () => {
     visibility.mockRestore();
   });
 
+  it("não acumula atualizações e mostra que Atualizar agora está trabalhando", async () => {
+    vi.useFakeTimers();
+    renderPage(<FamilyPage />);
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    let answer: (value: CareDay) => void = () => undefined;
+    client.day.mockClear();
+    client.day.mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)));
+    await act(() => vi.advanceTimersByTimeAsync(70_000));
+    fireEvent(window, new Event("focus"));
+    click("Atualizar agora");
+    expect(screen.getByRole("button", { name: "Atualizando..." })).toHaveAttribute("aria-disabled", "true");
+    await act(() => vi.advanceTimersByTimeAsync(60_000));
+    expect(client.day).toHaveBeenCalledTimes(1);
+    await act(async () => answer(day("2026-12-22", [dose()])));
+    expect(screen.getByRole("button", { name: "Atualizar agora" })).toBeInTheDocument();
+  });
+
   it("mostra como confirmada a dose que chegou ao servidor sem resposta", async () => {
     requests.confirm.mockRejectedValue(new TypeError("fetch"));
     renderPage(<FamilyPage />);
@@ -340,6 +358,43 @@ describe("Hoje da família", () => {
     view.unmount();
     renderPage(<MedicationsPage />, "/family/medications");
     expect(await screen.findByRole("heading", { level: 1, name: "Remédios de Jorge" })).toBeInTheDocument();
+  });
+
+  const notice = () => screen.queryByRole("heading", { name: "O celular de Lúcia ainda não está conectado" });
+
+  it("avisa que falta conectar o celular e some quando ele é conectado", async () => {
+    renderPage(<FamilyPage />);
+    expect(await unconfirmed()).toBeInTheDocument();
+    await waitFor(() => expect(notice()).toBeInTheDocument());
+    expect(screen.getByRole("link", { name: "Conectar agora" })).toHaveAttribute("href", "/family/device");
+
+    client.devices.mockRejectedValueOnce(new TypeError("fetch"));
+    await act(async () => void fireEvent(window, new Event("focus")));
+    expect(notice()).toBeInTheDocument();
+
+    client.devices.mockResolvedValue([phone]);
+    fireEvent(window, new Event("focus"));
+    await waitFor(() => expect(notice()).not.toBeInTheDocument());
+  });
+
+  it("não avisa do celular enquanto a busca não termina nem quando ela falha", async () => {
+    let fail: (cause: Error) => void = () => undefined;
+    client.devices.mockImplementationOnce(() => new Promise((_resolve, reject) => (fail = reject)));
+    renderPage(<FamilyPage />);
+    expect(await unconfirmed()).toBeInTheDocument();
+    expect(notice()).not.toBeInTheDocument();
+    await act(async () => fail(new ApiError(500, "x")));
+    expect(notice()).not.toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(await unconfirmed()).toBeInTheDocument();
+  });
+
+  it("quem é apoio não recebe o aviso do celular", async () => {
+    window.localStorage.setItem("seniorease:family-person", "jorge");
+    renderPage(<FamilyPage />);
+    expect(await unconfirmed()).toBeInTheDocument();
+    expect(client.devices).not.toHaveBeenCalled();
+    expect(screen.queryByRole("link", { name: "Conectar agora" })).not.toBeInTheDocument();
   });
 
   it("oferece as duas formas de começar quando não cuida de ninguém", async () => {
@@ -613,6 +668,108 @@ describe("Rede de apoio da família", () => {
   });
 });
 
+describe("Cadastro e opções", () => {
+  const PERSON_PATH = "/family/person";
+  const section = async (name: string) => within(await screen.findByRole("region", { name }));
+
+  it("a tela da pessoa leva ao cadastro em qualquer papel", async () => {
+    renderPage(<FamilyPage />);
+    const entry = await screen.findByRole("link", { name: "Cadastro e opções" });
+    expect(entry).toHaveAttribute("href", PERSON_PATH);
+    click("Jorge");
+    await screen.findByRole("heading", { level: 1, name: "Jorge" });
+    expect(screen.getByRole("link", { name: "Cadastro e opções" })).toHaveAttribute("href", PERSON_PATH);
+  });
+
+  it("explica à única pessoa responsável o que fazer antes de sair", async () => {
+    client.devices.mockResolvedValue([phone]);
+    renderPage(<PersonPage />, PERSON_PATH);
+    const leaving = await section("Parar de acompanhar");
+    expect(leaving.getByText(/Você é a única pessoa responsável por Lúcia/)).toBeInTheDocument();
+    expect(leaving.getByRole("link", { name: "Escolher outra pessoa responsável" })).toHaveAttribute("href", "/family/network");
+    expect(screen.queryByRole("button", { name: "Sair da rede" })).not.toBeInTheDocument();
+
+    const phones = await section("Celular de Lúcia");
+    expect(await phones.findByText("Conectado: Celular Android.")).toBeInTheDocument();
+    expect(phones.getByRole("link", { name: "Desconectar celular" })).toHaveAttribute("href", "/family/device");
+    const deletion = await section("Excluir Lúcia");
+    expect(deletion.getByRole("link", { name: "Excluir pessoa" })).toHaveAttribute("href", "/family/delete-person");
+  });
+
+  it.each([
+    ["Conectar celular", "conecta o celular", []],
+    ["Desconectar celular", "desconecta o celular", [phone]],
+    ["Desconectar celulares", "desconecta os celulares", [phone, { ...phone, id: "d2", label: "iPhone" }]],
+  ])("oferece só %s", async (label, task, devices) => {
+    client.devices.mockResolvedValue(devices);
+    renderPage(<PersonPage />, PERSON_PATH);
+    const phones = await section("Celular de Lúcia");
+    const action = await phones.findByRole("link", { name: label });
+    expect(action).toHaveAttribute("href", "/family/device");
+    expect(phones.getAllByRole("link")).toEqual([action]);
+    expect(screen.getByText(new RegExp(`Aqui você ${task},`))).toBeInTheDocument();
+  });
+
+  it("não oferece ação errada enquanto a lista não chega nem quando ela falha", async () => {
+    let fail: (cause: Error) => void = () => undefined;
+    client.devices.mockImplementationOnce(() => new Promise((_resolve, reject) => (fail = reject)));
+    renderPage(<PersonPage />, PERSON_PATH);
+    await screen.findByRole("heading", { level: 1, name: "Cadastro de Lúcia" });
+    await waitFor(() => expect(client.network).toHaveBeenCalled());
+    expect(await screen.findByText("Carregando o cadastro")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /celular/i })).not.toBeInTheDocument();
+    await act(async () => fail(new TypeError("fetch")));
+    const phones = await section("Celular de Lúcia");
+    expect(phones.getByRole("link", { name: "Ver celular" })).toHaveAttribute("href", "/family/device");
+    fireEvent(window, new Event("focus"));
+    expect(await phones.findByRole("link", { name: "Conectar celular" })).toBeInTheDocument();
+  });
+
+  it("quem divide a responsabilidade sai depois de confirmar e volta para Família", async () => {
+    client.network.mockResolvedValue([ana, { ...paulo, role: "responsible" }]);
+    renderPage(<PersonPage />, PERSON_PATH);
+    fireEvent.click(await screen.findByRole("button", { name: "Sair da rede" }));
+    expect(client.removeMember).not.toHaveBeenCalled();
+    confirmDialog("Cancelar");
+    click("Sair da rede");
+    client.overview.mockResolvedValue({ ...overview, caringFor: [jorge] });
+    confirmDialog("Sair");
+    expect(await screen.findByText("Você saiu da rede de Lúcia.")).toBeInTheDocument();
+    await waitFor(() => expect(navigation.push).toHaveBeenCalledWith("/family"));
+    expect(client.removeMember).toHaveBeenCalledWith("lucia", "m1");
+  });
+
+  it("explica quando a outra pessoa responsável saiu antes", async () => {
+    client.network.mockResolvedValueOnce([ana, { ...paulo, role: "responsible" }]);
+    client.removeMember.mockRejectedValue(new ApiError(409, "Escolha outra pessoa responsável antes de fazer esta mudança."));
+    renderPage(<PersonPage />, PERSON_PATH);
+    fireEvent.click(await screen.findByRole("button", { name: "Sair da rede" }));
+    confirmDialog("Sair");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Escolha outra pessoa responsável");
+    expect(await screen.findByText(/Você é a única pessoa responsável por Lúcia/)).toBeInTheDocument();
+    expect(navigation.push).not.toHaveBeenCalled();
+  });
+
+  it("apoio pode sair e entende quem faz o resto", async () => {
+    window.localStorage.setItem("seniorease:family-person", "jorge");
+    client.network.mockResolvedValue([{ ...ana, role: "supporter" }, { ...paulo, role: "responsible" }]);
+    renderPage(<PersonPage />, PERSON_PATH);
+    expect(await screen.findByRole("button", { name: "Sair da rede" })).toBeInTheDocument();
+    expect(screen.getByText("Só quem é responsável pode conectar ou desconectar o celular: Paulo.")).toBeInTheDocument();
+    expect(screen.getByText("Só quem é responsável pode excluir Jorge: Paulo.")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /Excluir|desconectar/ })).not.toBeInTheDocument();
+    expect(client.devices).not.toHaveBeenCalled();
+  });
+
+  it("mostra erro com nova tentativa quando a rede não carrega", async () => {
+    client.network.mockRejectedValueOnce(new TypeError("fetch"));
+    renderPage(<PersonPage />, PERSON_PATH);
+    expect(await screen.findByRole("alert")).toHaveTextContent("Não foi possível conectar");
+    click("Tentar de novo");
+    expect(await screen.findByRole("heading", { name: "Parar de acompanhar" })).toBeInTheDocument();
+  });
+});
+
 describe("Cadastro da pessoa e do celular", () => {
   it("exige o consentimento, cadastra e reconhece o celular conectado", async () => {
     vi.useFakeTimers();
@@ -637,11 +794,16 @@ describe("Cadastro da pessoa e do celular", () => {
     expect(screen.getByRole("img", { name: "QR code que leva ao código K7MP4XQ9" })).toBeInTheDocument();
     expect(screen.getByText(/Vale por 15 minutos/)).toBeInTheDocument();
     expect(screen.getByText('Toque em "Idoso".')).toBeInTheDocument();
+    expect(screen.getByText(window.location.host)).toBeInTheDocument();
+    expect(screen.getByText(/aplicativo antigo do SeniorEase para Android não tem essa tela/)).toBeInTheDocument();
+    expect(screen.getByText(/toque em "Conectar agora" para criar outro código/)).toBeInTheDocument();
 
     client.devices.mockResolvedValue([phone]);
     await act(() => vi.advanceTimersByTimeAsync(10_000));
+    expect(screen.queryByText(/para criar outro código/)).not.toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Celular conectado" })).toHaveFocus();
     expect(screen.queryByText("K7MP")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
   });
 
   it("não cadastra de novo quando só o código falha", async () => {
@@ -676,15 +838,80 @@ describe("Cadastro da pessoa e do celular", () => {
     expect(screen.getByText("K7MP")).toBeInTheDocument();
   });
 
-  it("lista os celulares e remove só depois de confirmar", async () => {
+  it("com celular conectado só desconecta, depois de confirmar, e então oferece conectar", async () => {
     client.devices.mockResolvedValue([phone]);
     renderPage(<DevicePage />, "/family/device");
-    fireEvent.click(await screen.findByRole("button", { name: "Remover Celular Android" }));
+    const action = await screen.findByRole("button", { name: "Desconectar Celular Android" });
     expect(screen.getByText("Ainda não foi usado")).toBeInTheDocument();
+    expect(screen.getByText(/Para trocar de celular, desconecte este/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Criar código" })).not.toBeInTheDocument();
+    expect(screen.queryByText(/já mostra o dia/)).not.toBeInTheDocument();
+    fireEvent.click(action);
     expect(client.removeDevice).not.toHaveBeenCalled();
-    confirmDialog("Remover");
-    expect(await screen.findByText("Nenhum celular conectado ainda.")).toBeInTheDocument();
+    client.devices.mockResolvedValue([]);
+    confirmDialog("Desconectar");
+    expect(await screen.findByRole("button", { name: "Criar código" })).toBeInTheDocument();
     expect(client.removeDevice).toHaveBeenCalledWith("lucia", "d1");
+    expect(screen.getByText("Celular desconectado: Celular Android.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Desconectar/ })).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1 })).toHaveFocus();
+  });
+
+  it("quem tem dois celulares desconecta um de cada vez antes de conectar outro", async () => {
+    const second = { ...phone, id: "d2", label: "iPhone" };
+    client.devices.mockResolvedValue([phone, second]);
+    renderPage(<DevicePage />, "/family/device");
+    expect(await screen.findByRole("heading", { name: "Celulares conectados" })).toBeInTheDocument();
+    client.devices.mockResolvedValue([second]);
+    click("Desconectar Celular Android");
+    confirmDialog("Desconectar");
+    expect(await screen.findByRole("heading", { name: "Celular conectado" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Criar código" })).not.toBeInTheDocument();
+    client.devices.mockResolvedValue([]);
+    click("Desconectar iPhone");
+    confirmDialog("Desconectar");
+    expect(await screen.findByRole("button", { name: "Criar código" })).toBeInTheDocument();
+  });
+
+  it.each([
+    ["pela espera do código", () => act(() => vi.advanceTimersByTimeAsync(10_000))],
+    ["ao voltar para a aba", () => act(async () => void fireEvent(window, new Event("focus")))],
+  ])("reconhece o celular novo %s, confirma e leva o foco", async (_name, wait) => {
+    vi.useFakeTimers();
+    client.createPairingCode.mockResolvedValue(code);
+    renderPage(<DevicePage />, "/family/device");
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    click("Criar código");
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    client.devices.mockResolvedValue([phone]);
+    await wait();
+    expect(screen.getByRole("heading", { name: "Celular conectado" })).toHaveFocus();
+    expect(screen.getByText("Celular Android já mostra o dia de Lúcia.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Desconectar Celular Android" })).toBeInTheDocument();
+    expect(screen.queryByText("K7MP")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /código|Conectar/ })).not.toBeInTheDocument();
+  });
+
+  it("mantém o celular quando não consegue desconectar e atualiza quando outra pessoa desconecta", async () => {
+    client.devices.mockResolvedValue([phone]);
+    client.removeDevice.mockRejectedValueOnce(new TypeError("fetch"));
+    renderPage(<DevicePage />, "/family/device");
+    fireEvent.click(await screen.findByRole("button", { name: "Desconectar Celular Android" }));
+    confirmDialog("Desconectar");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Não foi possível conectar");
+    expect(screen.getByRole("button", { name: "Desconectar Celular Android" })).toBeInTheDocument();
+    client.devices.mockResolvedValue([]);
+    fireEvent(window, new Event("focus"));
+    expect(await screen.findByRole("button", { name: "Criar código" })).toBeInTheDocument();
+  });
+
+  it("mostra erro com nova tentativa quando a lista de celulares não carrega", async () => {
+    client.devices.mockRejectedValueOnce(new TypeError("fetch"));
+    renderPage(<DevicePage />, "/family/device");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Não foi possível conectar");
+    expect(screen.queryByRole("button", { name: "Criar código" })).not.toBeInTheDocument();
+    click("Tentar de novo");
+    expect(await screen.findByRole("button", { name: "Criar código" })).toBeInTheDocument();
   });
 
   it("apoio não mexe nos celulares", async () => {
@@ -692,6 +919,77 @@ describe("Cadastro da pessoa e do celular", () => {
     renderPage(<DevicePage />, "/family/device");
     expect(await screen.findByText(/Só quem é responsável/)).toBeInTheDocument();
     expect(client.devices).not.toHaveBeenCalled();
+  });
+});
+
+describe("Rascunho do cadastro", () => {
+  const DRAFT_KEY = "seniorease:new-person-draft:ana";
+  const open = async () => {
+    const view = renderPage(<NewPersonPage />, "/family/new-person");
+    await screen.findByRole("heading", { name: "Cadastrar uma pessoa" });
+    return view;
+  };
+  const write = async () => {
+    const view = await open();
+    type("Nome da pessoa", "Lúcia");
+    type(/Você é o quê dela/, "filha");
+    type("Horário do lugar onde a pessoa mora", "America/Manaus");
+    fireEvent.click(screen.getByRole("checkbox"));
+    return view;
+  };
+
+  it("volta preenchido, sem a concordância, e deixa começar de novo", async () => {
+    const view = await write();
+    expect(screen.queryByText("Guardamos o que você já escreveu")).not.toBeInTheDocument();
+    expect(JSON.parse(window.localStorage.getItem(DRAFT_KEY)!)).toEqual({
+      name: "Lúcia",
+      relationship: "filha",
+      timeZone: "America/Manaus",
+      savedAt: expect.any(Number),
+    });
+    view.unmount();
+
+    await open();
+    expect(screen.getByRole("heading", { name: "Guardamos o que você já escreveu" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Nome da pessoa")).toHaveValue("Lúcia");
+    expect(screen.getByLabelText(/Você é o quê dela/)).toHaveValue("filha");
+    expect(screen.getByLabelText("Horário do lugar onde a pessoa mora")).toHaveValue("America/Manaus");
+    expect(screen.getByRole("checkbox")).not.toBeChecked();
+
+    click("Começar de novo");
+    expect(screen.getByLabelText("Nome da pessoa")).toHaveValue("");
+    expect(screen.queryByRole("button", { name: "Começar de novo" })).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1 })).toHaveFocus();
+    expect(window.localStorage.getItem(DRAFT_KEY)).toBeNull();
+  });
+
+  it("Cancelar e concluir apagam o rascunho", async () => {
+    const view = await write();
+    fireEvent.click(screen.getByRole("link", { name: "Cancelar" }));
+    expect(window.localStorage.getItem(DRAFT_KEY)).toBeNull();
+    view.unmount();
+
+    client.createPerson.mockResolvedValue(lucia);
+    client.createPairingCode.mockResolvedValue(code);
+    await write();
+    click("Cadastrar e conectar o celular");
+    expect(await screen.findByText("K7MP")).toBeInTheDocument();
+    expect(window.localStorage.getItem(DRAFT_KEY)).toBeNull();
+  });
+
+  it("não mostra o rascunho para outra conta", async () => {
+    (await write()).unmount();
+    client.overview.mockResolvedValue({ ...overview, personId: "paulo" });
+    await open();
+    expect(screen.getByLabelText("Nome da pessoa")).toHaveValue("");
+    expect(screen.queryByText("Guardamos o que você já escreveu")).not.toBeInTheDocument();
+  });
+
+  it("não guarda nada depois que a conta saiu em outra aba", async () => {
+    await open();
+    window.localStorage.clear();
+    type("Nome da pessoa", "Lúcia");
+    expect(window.localStorage.getItem(DRAFT_KEY)).toBeNull();
   });
 });
 
@@ -785,6 +1083,7 @@ describe("Entrar em uma rede", () => {
     click("Aceitar convite");
     await waitFor(() => expect(navigation.push).toHaveBeenCalledWith("/family"));
     expect(client.acceptInvite).toHaveBeenCalledWith("K7MP4XQ9");
+    expect(screen.getByRole("button", { name: "Entrando..." })).toHaveAttribute("aria-disabled", "true");
     expect(window.localStorage.getItem("seniorease:family-person")).toBe("lucia");
   });
 });

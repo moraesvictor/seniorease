@@ -57,6 +57,41 @@
   outline-offset: 3px;
 }
 
+.fam-notice {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--gutter);
+  border: 2px solid var(--color-primary);
+  border-radius: var(--radius-large);
+  background: var(--color-primary-soft);
+}
+
+.fam-notice .se-actions {
+  margin-top: var(--space-1);
+}
+
+.fam-notice-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 0.4em;
+  font-size: 1.1em;
+}
+
+.fam-notice-title > span {
+  flex: 1 1 6.2em;
+  min-width: 0;
+}
+
+.fam-notice-title .se-icon {
+  color: var(--color-primary);
+}
+
+.fam-address {
+  overflow-wrap: anywhere;
+}
+
 .fam-attention {
   display: flex;
   flex-direction: column;

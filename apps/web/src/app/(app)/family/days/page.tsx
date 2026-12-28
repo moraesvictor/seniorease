@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/Button";
 import { ButtonLink } from "@/components/ui/ButtonLink";
 import { Card } from "@/components/ui/Card";
 import { PageContainer } from "@/components/ui/PageContainer";
+import { Waiting } from "@/components/waiting";
 import { careClient } from "@/modules/care/care-client";
 import { DoseStatus } from "@/modules/care/family/dose-status";
 import { useCaredPerson } from "@/modules/care/family/family-context";
@@ -78,7 +79,7 @@ export default function FamilyDaysPage() {
       )}
 
       {error && <LoadError message={error} onRetry={reload} />}
-      {!isLoaded && !error && <p role="status">Carregando o dia...</p>}
+      {!isLoaded && !error && <Waiting label="Carregando o dia" shape="rows" />}
 
       <div className="se-section">
         {isLoaded && isRecent && <p>Para confirmar ou desfazer, volte para Hoje.</p>}

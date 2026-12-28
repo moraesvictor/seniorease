@@ -1,8 +1,9 @@
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3333";
 
-const TIMEOUT_MS = 20_000;
+const WRITE_TIMEOUT_MS = 20_000;
+export const WAKE_TIMEOUT_MS = 75_000;
 
-export function timeoutSignal(milliseconds = TIMEOUT_MS): AbortSignal {
+export function timeoutSignal(milliseconds: number): AbortSignal {
   const controller = new AbortController();
   setTimeout(() => controller.abort(), milliseconds);
   return controller.signal;
@@ -25,7 +26,7 @@ export async function apiFetch<T>(path: string, init?: RequestInit & { token?: s
   const { token, ...rest } = init ?? {};
 
   const response = await fetch(`${API_URL}${path}`, {
-    signal: timeoutSignal(),
+    signal: timeoutSignal((rest.method ?? "GET") === "GET" ? WAKE_TIMEOUT_MS : WRITE_TIMEOUT_MS),
     ...rest,
     headers: {
       "Content-Type": "application/json",

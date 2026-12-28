@@ -76,7 +76,7 @@ export function describeEvent(event: CareEvent, personName: string) {
     case "device_paired":
       return `Celular conectado: ${subject}`;
     case "device_removed":
-      return `${actorName} removeu um celular: ${subject}`;
+      return `${actorName} desconectou um celular: ${subject}`;
     case "member_joined":
       return `${subject} entrou na rede de apoio`;
     case "member_removed":

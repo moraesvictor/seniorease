@@ -9,8 +9,9 @@ import { ButtonLink } from "@/components/ui/ButtonLink";
 import { SlidersIcon, UserIcon } from "@/components/ui/icons";
 import { HeartIcon } from "@/components/ui/nav-icons";
 import { PageContainer } from "@/components/ui/PageContainer";
+import { Waiting } from "@/components/waiting";
 import { CareProvider, useCare } from "@/modules/care/care-provider";
-import { endSession } from "@/modules/care/session";
+import { signOut } from "@/modules/care/session";
 
 const NAV_ITEMS = [
   { href: "/family", label: "Família", Icon: HeartIcon },
@@ -25,7 +26,7 @@ function AccountHeader() {
   const router = useRouter();
 
   function handleLogout() {
-    endSession();
+    signOut();
     router.replace("/login");
   }
 
@@ -112,7 +113,7 @@ function AppFrame({ children }: { children: ReactNode }) {
       )}
       {redirect ? (
         <PageContainer>
-          <p role="status">Carregando...</p>
+          <Waiting label="Carregando" shape={redirect === "/today" ? "today" : "day"} withTitle />
         </PageContainer>
       ) : (
         children

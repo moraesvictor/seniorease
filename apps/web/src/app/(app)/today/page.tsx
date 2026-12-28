@@ -3,6 +3,7 @@
 import { nextPendingStep, type Dose, type DoseKey, type Task } from "@seniorease/domain";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { FeedbackBanner } from "@/components/feedback-banner";
+import { LoadButton } from "@/components/load-button";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { CheckCircleIcon } from "@/components/ui/icons";
@@ -72,6 +73,8 @@ export default function TodayPage() {
   const mainHeading = useRef<HTMLHeadingElement>(null);
 
   const loadDay = today.load;
+  const cancelDay = today.cancelLoad;
+  const cancelTasks = tasks.cancelLoad;
   const reloadTasks = tasks.reload;
   const personId = overview?.personId;
   const tasksFailed = tasks.loadError || tasks.actionError !== null;
@@ -81,20 +84,25 @@ export default function TodayPage() {
       if (document.visibilityState !== "visible") return;
       if (personId) {
         void loadDay();
-        reloadTasks();
+        void reloadTasks();
       } else {
         void refresh();
       }
     };
+    const restart = () => {
+      cancelDay();
+      cancelTasks();
+      update();
+    };
     const interval = setInterval(update, REFRESH_MS);
     document.addEventListener("visibilitychange", update);
-    window.addEventListener("online", update);
+    window.addEventListener("online", restart);
     return () => {
       clearInterval(interval);
       document.removeEventListener("visibilitychange", update);
-      window.removeEventListener("online", update);
+      window.removeEventListener("online", restart);
     };
-  }, [personId, loadDay, reloadTasks, refresh]);
+  }, [personId, loadDay, reloadTasks, refresh, cancelDay, cancelTasks]);
 
   useEffect(() => {
     if (tasksFailed) void refresh();
@@ -126,10 +134,7 @@ export default function TodayPage() {
       <CarePending
         title="Hoje"
         error={overview ? today.loadError : care.error}
-        onRetry={() => {
-          void refresh();
-          void loadDay();
-        }}
+        onRetry={() => Promise.all([refresh(), loadDay()])}
       />
     );
   }
@@ -338,9 +343,12 @@ export default function TodayPage() {
               Não foi possível carregar suas atividades.
             </p>
             <div className="se-actions">
-              <Button variant="secondary" onClick={tasks.reload}>
-                Carregar atividades de novo
-              </Button>
+              <LoadButton
+                variant="secondary"
+                label="Carregar atividades de novo"
+                busyLabel="Carregando atividades..."
+                onLoad={tasks.reload}
+              />
             </div>
           </>
         ) : (

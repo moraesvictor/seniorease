@@ -8,6 +8,7 @@ import { AuthShell } from "@/components/auth-shell";
 import { BackToStart } from "@/components/back-to-start";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
+import { WaitNotice } from "@/components/waiting";
 import { ApiError } from "@/lib/api-client";
 import { careClient } from "@/modules/care/care-client";
 import { errorText } from "@/modules/care/care-text";
@@ -108,13 +109,14 @@ export default function PairPage() {
         </h1>
         <p>Ele vai mostrar só os remédios e as atividades de {found.personName}.</p>
         <div className="pe-wide">
-          <Button disabled={isWaiting} onClick={handleConfirm}>
+          <Button busy={isWaiting} onClick={handleConfirm}>
             {isWaiting ? "Conectando..." : "Sim, conectar"}
           </Button>
           <Button variant="secondary" disabled={isWaiting} onClick={handleWrongPerson}>
             Não é
           </Button>
         </div>
+        {isWaiting && <WaitNotice label="Conectando" />}
       </AuthShell>
     );
   }
@@ -140,9 +142,10 @@ export default function PairPage() {
             {error}
           </p>
         )}
-        <Button type="submit" disabled={isWaiting}>
+        <Button type="submit" busy={isWaiting}>
           {isWaiting ? "Conferindo..." : "Continuar"}
         </Button>
+        {isWaiting && <WaitNotice label="Conferindo o código" />}
       </form>
       <p className="se-lead">Quem cuida da rotina cria o código no próprio celular, na parte Família.</p>
     </AuthShell>

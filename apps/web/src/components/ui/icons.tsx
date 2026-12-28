@@ -45,6 +45,14 @@ export function SlidersIcon() {
   );
 }
 
+export function HourglassIcon() {
+  return (
+    <Icon>
+      <path d="M6 3h12M6 21h12M8 3v3.500c0 2.500 4 3.500 4 5.500s-4 3-4 5.500V21M16 3v3.500c0 2.500-4 3.500-4 5.500s4 3 4 5.500V21" />
+    </Icon>
+  );
+}
+
 export function ListIcon() {
   return (
     <Icon>
@@ -74,6 +82,15 @@ export function TrashIcon() {
   return (
     <Icon>
       <path d="M4 7h16M9 7V4h6v3M6.5 7l1 13h9l1-13M10 11v5M14 11v5" />
+    </Icon>
+  );
+}
+
+export function PhoneIcon() {
+  return (
+    <Icon>
+      <rect x="6.5" y="3" width="11" height="18" rx="2.5" />
+      <path d="M11 17.5h2" />
     </Icon>
   );
 }

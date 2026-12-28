@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/Button";
 import { ButtonLink } from "@/components/ui/ButtonLink";
 import { Card } from "@/components/ui/Card";
 import { PageContainer } from "@/components/ui/PageContainer";
+import { Waiting } from "@/components/waiting";
 import { careClient } from "@/modules/care/care-client";
 import { useCaredPerson } from "@/modules/care/family/family-context";
 import { formatInstant } from "@/modules/care/family/format";
@@ -67,7 +68,7 @@ export default function FamilyHistoryPage() {
       </div>
 
       {error && <LoadError message={error} onRetry={reload} />}
-      {!history && !error && <p role="status">Carregando o histórico...</p>}
+      {!history && !error && <Waiting label="Carregando o histórico" shape="rows" />}
 
       {history?.events.length === 0 && (
         <p>Nada no histórico ainda. Confirmações, pedidos de mais tempo e mudanças vão aparecer aqui.</p>
@@ -123,7 +124,7 @@ export default function FamilyHistoryPage() {
           <p role="status">{announcement}</p>
           {history.nextCursor && (
             <div className="se-actions">
-              <Button variant="secondary" aria-disabled={isLoadingMore} onClick={() => void loadMore()}>
+              <Button variant="secondary" busy={isLoadingMore} onClick={() => void loadMore()}>
                 {isLoadingMore ? "Carregando..." : "Ver mais"}
               </Button>
             </div>

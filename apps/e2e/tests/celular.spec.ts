@@ -1,6 +1,6 @@
 import jsQR from "jsqr";
 import { PNG } from "pngjs";
-import { alert, button, link, readCode } from "./support/screens";
+import { alert, button, link, readCode, region } from "./support/screens";
 import { expect, test } from "./support/test";
 import { DAY, MINUTE, settled, WEB_URL } from "./support/world";
 
@@ -113,16 +113,16 @@ test("Não é não conecta, não mostra os dados, e o mesmo código serve no cel
   expect(await ana.ok("GET", `${lucia.path}/devices`)).toHaveLength(1);
 });
 
-test("celular removido para na hora e conecta de novo", async ({ world }) => {
+test("celular desconectado para na hora e conecta de novo", async ({ world }) => {
   const { ana, lucia } = await world.family();
   await lucia.medication();
   const phone = await world.open(await lucia.phone());
   await expect(button(phone, "Já tomei")).toBeVisible();
 
   const family = await world.open(ana, { path: "/family/device" });
-  await button(family, /^Remover/).click();
-  await family.getByRole("alertdialog").getByRole("button", { name: "Remover" }).click();
-  await expect(family.getByText("Nenhum celular conectado ainda.")).toBeVisible();
+  await button(family, /^Desconectar/).click();
+  await family.getByRole("alertdialog").getByRole("button", { name: "Desconectar" }).click();
+  await expect(family.getByText("Nenhum celular conectado.")).toBeVisible();
 
   await button(phone, "Já tomei").click();
   await expect(phone.getByRole("heading", { name: "Este celular precisa ser conectado de novo" })).toBeVisible();
@@ -157,4 +157,87 @@ test("o celular conectado sempre abre em Hoje", async ({ world }) => {
   }
   await expect(page.getByRole("navigation")).toHaveCount(0);
   await expect(button(page, "Sair")).toHaveCount(0);
+});
+
+test("fechar antes de conectar não perde o caminho: o aviso leva a um código novo", async ({ world }) => {
+  const account = await world.account("Ana");
+  const first = await world.open(account, { path: "/family/new-person" });
+  await first.getByLabel("Nome da pessoa").fill("Lúcia");
+  await first.getByLabel(/^Você é o quê dela/).fill("Filha");
+  await first.getByRole("checkbox").check();
+  await button(first, "Cadastrar e conectar o celular").click();
+  await expect(first.getByText(/O cadastro já está salvo/)).toBeVisible();
+  const lost = await readCode(first);
+  await first.close();
+
+  const family = await world.open(account);
+  const notice = region(family, "O celular de Lúcia ainda não está conectado");
+  await notice.getByRole("link", { name: "Conectar agora" }).click();
+  await expect(family).toHaveURL("/family/device");
+  await button(family, "Criar código").click();
+  await expect(family.getByText(new URL(WEB_URL).host, { exact: true })).toBeVisible();
+  const code = await readCode(family);
+  expect(code).not.toBe(lost);
+
+  const phone = await world.open(null, { path: `/pair#${code}` });
+  await button(phone, "Sim, conectar").click();
+  await expect(phone).toHaveURL("/today");
+  await world.travel(MINUTE);
+  await expect(family.getByRole("heading", { name: "Celular conectado" })).toBeVisible();
+  await link(family, "Hoje").click();
+  await expect(region(family, "Hoje")).toBeVisible();
+  await settled(family);
+  await expect(notice).toHaveCount(0);
+});
+
+test("a falha ao buscar os celulares não mostra aviso nem atrapalha os remédios", async ({ world }) => {
+  const { ana, lucia } = await world.family();
+  await lucia.medication({ times: ["08:00"] });
+  const page = await world.open(ana, { path: "/family/medications" });
+  await page.route("**/devices", (route) => route.fulfill({ status: 503, json: { message: "x" } }));
+  const failed = page.waitForResponse("**/devices");
+  await link(page, "Hoje").click();
+  await failed;
+  await expect(button(page, "Já tomou: Losartana, 8h")).toBeVisible();
+  await expect(page.getByText(/ainda não está conectado/)).toHaveCount(0);
+  await expect(alert(page)).toHaveCount(0);
+});
+
+test("trocar de celular: desconecta o antigo e conecta o novo na mesma tela", async ({ world }) => {
+  const { ana, lucia } = await world.family();
+  const old = await lucia.phone();
+  const family = await world.open(ana, { path: "/family/device" });
+  await expect(family.getByText(/^Para trocar de celular, desconecte este/)).toBeVisible();
+  await expect(button(family, "Criar código")).toHaveCount(0);
+  await button(family, /^Desconectar/).click();
+  await family.getByRole("alertdialog").getByRole("button", { name: "Desconectar" }).click();
+  await button(family, "Criar código").click();
+  const code = await readCode(family);
+  expect((await old.send("GET", "/care/me")).status).toBe(401);
+
+  const phone = await world.open(null, { path: `/pair#${code}` });
+  await button(phone, "Sim, conectar").click();
+  await expect(phone).toHaveURL("/today");
+  await world.travel(MINUTE);
+  await expect(family.getByRole("heading", { name: "Celular conectado" })).toBeFocused();
+  await expect(family.getByText(/já mostra o dia de Lúcia/)).toBeVisible();
+  await expect(button(family, /^Desconectar/)).toHaveCount(1);
+  await expect(button(family, /código|^Conectar/)).toHaveCount(0);
+  expect(await ana.ok("GET", `${lucia.path}/devices`)).toHaveLength(1);
+});
+
+test("quem já tem dois celulares vê os dois e desconecta cada um", async ({ world }) => {
+  const { ana, lucia } = await world.family();
+  await lucia.phone();
+  await lucia.phone();
+  const page = await world.open(ana, { path: "/family/person" });
+  await link(page, "Desconectar celulares").click();
+  await expect(page.getByRole("heading", { name: "Celulares conectados" })).toBeVisible();
+  for (const left of [1, 0]) {
+    await button(page, /^Desconectar/).first().click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "Desconectar" }).click();
+    await expect(button(page, /^Desconectar/)).toHaveCount(left);
+    await expect(button(page, "Criar código")).toHaveCount(left === 0 ? 1 : 0);
+  }
+  expect(await ana.ok("GET", `${lucia.path}/devices`)).toEqual([]);
 });

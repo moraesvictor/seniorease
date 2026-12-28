@@ -36,7 +36,7 @@ The full reasoning is in nine decision records in [docs/DECISIONS.md](docs/DECIS
 
 - **Doses are calculated, not stored in advance.** The schedule keeps versions, so editing a medication never rewrites the past. Each dose keeps its own time zone, including daylight saving changes.
 - **Safe when two people act at once.** Changes to one person's routine run one at a time, and the first confirmation wins.
-- **The phone has its own kind of access.** Its token works only on a short list of routes, and new routes are closed to it by default. The family can remove a lost phone at any time.
+- **The phone has its own kind of access.** Its token works only on a short list of routes, and new routes are closed to it by default. The family can disconnect a lost phone at any time.
 - **Shared domain package.** Entities and use cases live in `packages/domain`, with no framework imports. Web, mobile and API all run the same use cases with different repositories (HTTP on the clients, Prisma on the server), so rules are written once.
 - **Accessibility as tokens.** Settings become CSS variables on the web and a tokens object on mobile. Screens read the tokens, so one change reaches the whole app. The base minimum touch target is 48 px.
 - **One set of UI components per platform.** `Button`, `Input` and `Card` have similar props on web and mobile. `react-native-web` was considered and rejected because of the build risk late in the hackathon.

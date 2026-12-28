@@ -236,7 +236,7 @@ export default function TodayPage() {
 
       {done ? (
         <section className="pe-wide" aria-labelledby="main-heading">
-          <div className="pe-done">
+          <div className="pe-done" data-keep>
             <CheckCircleIcon />
             <h2 id="main-heading" ref={mainHeading} tabIndex={-1}>
               {isMine(done) ? "Tudo certo!" : "Já estava confirmado"}

@@ -22,7 +22,21 @@ export class ApiError extends Error {
   }
 }
 
+let writes = 0;
+
+export const isWriting = () => writes > 0;
+
 export async function apiFetch<T>(path: string, init?: RequestInit & { token?: string }): Promise<T> {
+  const isWrite = (init?.method ?? "GET") !== "GET";
+  if (isWrite) writes += 1;
+  try {
+    return await send<T>(path, init);
+  } finally {
+    if (isWrite) writes -= 1;
+  }
+}
+
+async function send<T>(path: string, init?: RequestInit & { token?: string }): Promise<T> {
   const { token, ...rest } = init ?? {};
 
   const response = await fetch(`${API_URL}${path}`, {

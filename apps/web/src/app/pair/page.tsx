@@ -104,7 +104,7 @@ export default function PairPage() {
   if (found) {
     return (
       <AuthShell>
-        <h1 ref={heading} tabIndex={-1} className="pe-focus">
+        <h1 ref={heading} tabIndex={-1} className="pe-focus" data-keep>
           Este celular é de {found.personName}?
         </h1>
         <p>Ele vai mostrar só os remédios e as atividades de {found.personName}.</p>

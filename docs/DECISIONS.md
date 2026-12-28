@@ -146,3 +146,41 @@ O ícone abre `/open`, que só decide o destino: celular da pessoa idosa vai par
 - Continuar com o aplicativo Expo: seriam duas versões das telas para manter, e ele não se atualiza sozinho.
 
 **Consequências:** em tela cheia não existe botão voltar no iPhone, então toda tela precisa de uma saída própria (há um teste para isso). A página usa a tela toda (`viewport-fit=cover`) e soma as áreas seguras nas margens. No iPhone, o aplicativo instalado não enxerga o que foi guardado pelo Safari: instale primeiro e conecte depois.
+
+---
+
+## ADR 0011: O aplicativo instalado se atualiza sozinho e tem tela para falta de internet
+
+**Contexto:** um aplicativo instalado fica aberto por dias. Sem cuidado, a pessoa usa uma versão velha ou perde o que estava escrevendo quando a página recarrega.
+
+**Decisão sobre versões:** cada `next build` sorteia um identificador em `next.config.js` (`NEXT_PUBLIC_APP_VERSION`). Ele vai embutido no código do navegador e no do servidor, que responde em `/version`. Como sai do próprio build, funciona igual na imagem Docker, sem variável extra. Se a imagem do site vier inteira do cache do Docker, o conteúdo é o mesmo e o identificador também, então ninguém recarrega à toa. O Dockerfile junta servidor, `public` e `static` na mesma etapa e copia tudo de uma vez, para o cache nunca misturar arquivos de dois builds.
+
+O site compara os dois valores na volta do segundo plano, na troca de tela e de hora em hora com a tela aberta. Se mudou, recarrega sozinho, desde que a pessoa não tenha tocado na tela desde aquele momento e não exista:
+- formulário mexido nesta tela;
+- gravação em andamento, botão trabalhando ou janela de confirmação;
+- conteúdo marcado com `data-keep`, como o código de conexão. Tela nova com algo que não pode sumir deve usar esse atributo.
+
+Fora disso aparece um aviso com o botão "Atualizar", que também não descarta trabalho em andamento. Uma recarga automática só se repete depois de 30 minutos, então servidores com versões misturadas não causam laço. Arquivo antigo que sumiu (`ChunkLoadError`, ou página que não terminou de abrir em 10 segundos) segue a mesma regra, com contagem própria.
+
+**Decisão sobre internet:** `public/sw.js` guarda só `offline.html`, `offline.js` e a fonte. Ele responde apenas quando a abertura de uma página falha. Não tem limite de tempo, porque o servidor gratuito pode levar 1 minuto para acordar. Chamadas à API e ao Google não passam por ele, e nenhuma página com dados é guardada.
+
+**Como desligar o service worker:** publique `public/sw.js` com o conteúdo abaixo e tire o `register` de `modules/updates/app-updates.tsx`. O navegador confere esse arquivo a cada abertura, sem cache.
+
+```js
+self.addEventListener("install", () => self.skipWaiting());
+self.addEventListener("activate", (event) =>
+  event.waitUntil(
+    caches
+      .keys()
+      .then((names) => Promise.all(names.map((name) => caches.delete(name))))
+      .then(() => self.registration.unregister()),
+  ),
+);
+```
+
+**Alternativas consideradas:**
+- Biblioteca de PWA (Serwist, next-pwa): guarda páginas e respostas por padrão, o que não serve para dados de saúde.
+- Service worker decidir a versão: prenderia a atualização ao ciclo dele, mais difícil de prever e de desfazer.
+- Usar o SHA do commit: exigiria passar um argumento no build da imagem e falharia calado se alguém esquecesse.
+
+**Consequências:** a tela sem internet só existe depois da primeira visita com internet. Suas cores e tamanhos são uma cópia pequena dos tokens de `globals.css` e precisam acompanhar mudanças de marca.

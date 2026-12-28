@@ -3,13 +3,14 @@ import localFont from "next/font/local";
 import type { ReactNode } from "react";
 import { AccessibilityProvider } from "../accessibility/accessibility-provider";
 import { APP_DESCRIPTION, BRAND_COLOR } from "../modules/app/identity";
+import { AppUpdates } from "../modules/updates/app-updates";
 import "./globals.css";
 import "./person.css";
 
 export const dynamic = "force-dynamic";
 
 const atkinson = localFont({
-  src: "./fonts/atkinson-hyperlegible-next-latin-wght-normal.woff2",
+  src: "../../public/fonts/atkinson-hyperlegible-next.woff2",
   weight: "200 800",
   display: "swap",
   variable: "--font-sans",
@@ -30,6 +31,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
     <html lang="pt-BR" className={atkinson.variable}>
       <body>
         <AccessibilityProvider>{children}</AccessibilityProvider>
+        <AppUpdates />
       </body>
     </html>
   );

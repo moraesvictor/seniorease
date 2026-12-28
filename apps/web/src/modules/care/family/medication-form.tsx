@@ -63,7 +63,7 @@ export function MedicationForm({ personName, medication, onSave, onCancel }: Med
   if (review) {
     return (
       <>
-        <div className="se-page-intro">
+        <div className="se-page-intro" data-keep>
           <PageTitle>Confira antes de salvar</PageTitle>
           <p className="se-lead">Compare com a receita de {personName}.</p>
         </div>

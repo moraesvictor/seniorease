@@ -1,8 +1,13 @@
+const { randomUUID } = require("node:crypto");
+
+process.env.NEXT_PUBLIC_APP_VERSION ??= randomUUID();
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   // "standalone" gera um bundle mínimo com só o necessário para rodar em
   // produção — é o que o Dockerfile copia para a imagem final.
   output: "standalone",
+  generateBuildId: () => process.env.NEXT_PUBLIC_APP_VERSION,
   reactStrictMode: true,
   poweredByHeader: false,
   headers: async () => [
@@ -16,6 +21,10 @@ const nextConfig = {
         { key: "X-Content-Type-Options", value: "nosniff" },
         { key: "X-Frame-Options", value: "DENY" },
       ],
+    },
+    {
+      source: "/:file(sw.js|offline.html|offline.js)",
+      headers: [{ key: "Cache-Control", value: "no-cache" }],
     },
   ],
 };

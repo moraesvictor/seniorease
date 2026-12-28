@@ -807,6 +807,24 @@ button:focus-visible,
   animation: se-fade-in var(--transition-duration) ease-out;
 }
 
+.se-update {
+  position: sticky;
+  bottom: var(--safe-bottom);
+  z-index: 40;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1) var(--space-2);
+  padding: var(--space-1) var(--gutter);
+  border-top: 2px solid var(--color-border-strong);
+  background: var(--color-surface);
+}
+
+:root:has(.se-update) {
+  scroll-padding-bottom: 30vh;
+}
+
 .feedback-banner-reinforced {
   border-width: 4px;
   font-size: 1.15em;

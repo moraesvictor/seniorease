@@ -77,7 +77,7 @@ export function RoleField({ value, onChange }: { value: CareRole; onChange: (rol
 
 export function CodeText({ code }: { code: string }) {
   return (
-    <p className="fam-code">
+    <p className="fam-code" data-keep>
       <span>{code.slice(0, 4)}</span>
       <span>{code.slice(4)}</span>
     </p>

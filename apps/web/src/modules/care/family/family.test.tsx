@@ -796,6 +796,8 @@ describe("Cadastro da pessoa e do celular", () => {
     expect(screen.getByText('Toque em "Idoso".')).toBeInTheDocument();
     expect(screen.getByText(window.location.host)).toBeInTheDocument();
     expect(screen.getByText(/aplicativo antigo do SeniorEase para Android não tem essa tela/)).toBeInTheDocument();
+    expect(screen.getByText(/Instale antes de digitar o código/)).toBeInTheDocument();
+    expect(screen.getByText(`${window.location.host}/install`)).toBeInTheDocument();
     expect(screen.getByText(/toque em "Conectar agora" para criar outro código/)).toBeInTheDocument();
 
     client.devices.mockResolvedValue([phone]);

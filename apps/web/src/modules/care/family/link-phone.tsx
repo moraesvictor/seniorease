@@ -120,7 +120,18 @@ export function LinkPhone({ personId, name, initialCode = null, initialError = n
           <p>
             Vale por 15 minutos, até {formatInstant(pairing.validUntil)}. Serve para um celular só.
           </p>
-          <h3>Como fazer</h3>
+          <h3>Se for um iPhone</h3>
+          <p>Instale antes de digitar o código. O ícone não aproveita uma conexão feita no navegador.</p>
+          <ol className="fam-steps">
+            <li>
+              No iPhone de {name}, abra o Safari e digite este endereço:{" "}
+              <strong className="fam-address">{window.location.host}/install</strong>
+            </li>
+            <li>Siga os passos da tela para instalar.</li>
+            <li>Abra o SeniorEase pelo ícone novo.</li>
+            <li>Toque em &quot;Idoso&quot; e digite o código acima.</li>
+          </ol>
+          <h3>Se for um celular Android</h3>
           <ol className="fam-steps">
             <li>Pegue o celular de {name}.</li>
             <li>
@@ -129,10 +140,12 @@ export function LinkPhone({ personId, name, initialCode = null, initialError = n
             </li>
             <li>Toque em &quot;Idoso&quot;.</li>
             <li>Digite o código acima.</li>
+            <li>Para ter o ícone na tela inicial, toque em &quot;Ajustes&quot; e depois em &quot;Ver como instalar&quot;.</li>
           </ol>
-          <p>Use o site, no navegador. O aplicativo antigo do SeniorEase para Android não tem essa tela.</p>
+          <p>Use o site, no navegador. O aplicativo antigo do SeniorEase para Android não tem essa tela. Ele não recebe as telas novas e pode ser desinstalado depois de instalar este.</p>
           <h3>Ou use a câmera</h3>
           <p>Aponte a câmera do celular de {name} para este QR code. Ele abre a tela com o código.</p>
+          <p>No iPhone, o QR code abre no navegador, e não no ícone. Para usar o ícone, digite o código.</p>
           <div className="fam-qr">
             <QRCodeSVG
               value={`${window.location.origin}/pair#${pairing.code}`}

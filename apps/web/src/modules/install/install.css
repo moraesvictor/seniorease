@@ -1,0 +1,72 @@
+.ins-steps {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ins-step {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-1) calc(var(--space-1) * 1.5);
+}
+
+.ins-step + .ins-step {
+  padding-top: var(--space-2);
+  border-top: 2px solid var(--color-border);
+}
+
+.ins-step-number,
+.ins-step-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 2em;
+  height: 2em;
+}
+
+.ins-step-number {
+  border: 2px solid var(--color-primary);
+  border-radius: 50%;
+  font-weight: 700;
+}
+
+.ins-step-icon {
+  border-radius: var(--radius);
+  background: var(--color-primary-soft);
+  color: var(--color-link);
+}
+
+.ins-step-icon .se-icon {
+  width: 1.5em;
+  height: 1.5em;
+}
+
+.ins-step-text {
+  flex: 1 1 8em;
+  min-width: 0;
+}
+
+.ins-step-text p + p {
+  margin-top: calc(var(--space-1) * 0.5);
+}
+
+.ins-address {
+  overflow-wrap: anywhere;
+}
+
+.ins-qr {
+  align-self: center;
+  width: min(100%, 240px);
+  border-radius: var(--radius);
+  background: #ffffff;
+}
+
+.ins-qr svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}

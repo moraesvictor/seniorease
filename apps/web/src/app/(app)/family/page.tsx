@@ -3,6 +3,7 @@
 import { Button } from "@/components/ui/Button";
 import { ButtonLink } from "@/components/ui/ButtonLink";
 import { Card } from "@/components/ui/Card";
+import { UserIcon } from "@/components/ui/icons";
 import { PageContainer } from "@/components/ui/PageContainer";
 import { ConnectPhoneNotice } from "@/modules/care/family/connect-phone-notice";
 import { DoseStatus } from "@/modules/care/family/dose-status";
@@ -139,6 +140,12 @@ function PersonDay() {
       <div className="se-page-intro">
         <p className="se-lead">Você ajuda</p>
         <PageTitle>{person.name}</PageTitle>
+        <div className="se-actions">
+          <ButtonLink href="/family/person" variant="secondary">
+            <UserIcon />
+            Cadastro e opções
+          </ButtonLink>
+        </div>
       </div>
 
       <ConnectPhoneNotice />

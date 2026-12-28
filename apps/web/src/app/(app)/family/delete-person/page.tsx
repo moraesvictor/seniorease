@@ -11,7 +11,7 @@ import { careClient } from "@/modules/care/care-client";
 import { joinNames } from "@/modules/care/care-text";
 import { useCaredPerson, useFamily } from "@/modules/care/family/family-context";
 import { sameName } from "@/modules/care/family/format";
-import { ErrorNote, LoadError, PageTitle, whoCanDelete } from "@/modules/care/family/ui";
+import { ErrorNote, LoadError, PageTitle, whoIsResponsible } from "@/modules/care/family/ui";
 import { useLoaded } from "@/modules/care/family/use-loaded";
 
 function DeletePersonForm({ others }: { others: CareMember[] }) {
@@ -85,7 +85,7 @@ function DeletePersonForm({ others }: { others: CareMember[] }) {
         />
         {error && <ErrorNote>{error}</ErrorNote>}
         <div className="se-actions">
-          <ButtonLink href="/family/network" variant="secondary">
+          <ButtonLink href="/family/person" variant="secondary">
             Não excluir
           </ButtonLink>
           <Button type="submit" variant="danger" aria-disabled={isDeleting}>
@@ -109,10 +109,10 @@ export default function DeletePersonPage() {
       {members && canEdit && <DeletePersonForm others={members.filter((member) => member.userId !== myUserId)} />}
       {members && !canEdit && (
         <>
-          <p>{whoCanDelete(members, person.name)}</p>
+          <p>{whoIsResponsible(members, `excluir ${person.name}`)}</p>
           <div className="se-actions">
-            <ButtonLink href="/family/network" variant="secondary">
-              Voltar para a rede de apoio
+            <ButtonLink href="/family/person" variant="secondary">
+              Voltar para o cadastro
             </ButtonLink>
           </div>
         </>

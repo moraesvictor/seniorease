@@ -23,8 +23,8 @@ export function roleLabel(role: CareRole) {
   return ROLES.find((option) => option.value === role)?.label ?? "";
 }
 
-export function whoCanDelete(members: CareMember[], name: string) {
-  return `Só quem é responsável pode excluir ${name}: ${joinNames(responsibleNames(members))}.`;
+export function whoIsResponsible(members: CareMember[], action: string) {
+  return `Só quem é responsável pode ${action}: ${joinNames(responsibleNames(members))}.`;
 }
 
 export function focusMainHeading(options?: FocusOptions) {

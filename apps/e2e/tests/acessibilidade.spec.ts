@@ -14,6 +14,7 @@ const FAMILY_SCREENS = [
   "/family/days",
   "/family/time-zone",
   "/family/device",
+  "/family/person",
   "/family/new-person",
   "/family/join",
   "/dashboard",

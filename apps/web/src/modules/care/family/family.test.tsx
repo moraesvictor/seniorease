@@ -21,6 +21,7 @@ import MedicationsPage from "@/app/(app)/family/medications/page";
 import NetworkPage from "@/app/(app)/family/network/page";
 import NewPersonPage from "@/app/(app)/family/new-person/page";
 import DaysPage from "@/app/(app)/family/days/page";
+import PersonPage from "@/app/(app)/family/person/page";
 import TimeZonePage from "@/app/(app)/family/time-zone/page";
 import FamilyPage from "@/app/(app)/family/page";
 import { ApiError } from "@/lib/api-client";
@@ -647,6 +648,79 @@ describe("Rede de apoio da família", () => {
     confirmDialog("Sair");
     expect(await screen.findByRole("alert")).toHaveTextContent("Escolha outra pessoa responsável antes de sair.");
     expect(screen.getByRole("heading", { name: "Ana, filha (você)" })).toBeInTheDocument();
+  });
+});
+
+describe("Cadastro e opções", () => {
+  const PERSON_PATH = "/family/person";
+  const section = async (name: string) => within(await screen.findByRole("region", { name }));
+
+  it("a tela da pessoa leva ao cadastro em qualquer papel", async () => {
+    renderPage(<FamilyPage />);
+    const entry = await screen.findByRole("link", { name: "Cadastro e opções" });
+    expect(entry).toHaveAttribute("href", PERSON_PATH);
+    click("Jorge");
+    await screen.findByRole("heading", { level: 1, name: "Jorge" });
+    expect(screen.getByRole("link", { name: "Cadastro e opções" })).toHaveAttribute("href", PERSON_PATH);
+  });
+
+  it("explica à única pessoa responsável o que fazer antes de sair", async () => {
+    client.devices.mockResolvedValue([phone]);
+    renderPage(<PersonPage />, PERSON_PATH);
+    const leaving = await section("Parar de acompanhar");
+    expect(leaving.getByText(/Você é a única pessoa responsável por Lúcia/)).toBeInTheDocument();
+    expect(leaving.getByRole("link", { name: "Escolher outra pessoa responsável" })).toHaveAttribute("href", "/family/network");
+    expect(screen.queryByRole("button", { name: "Sair da rede" })).not.toBeInTheDocument();
+
+    const phones = await section("Celular conectado");
+    expect(await phones.findByText("Conectado: Celular Android.")).toBeInTheDocument();
+    expect(phones.getByRole("link", { name: "Conectar ou desconectar celular" })).toHaveAttribute("href", "/family/device");
+    const deletion = await section("Excluir Lúcia");
+    expect(deletion.getByRole("link", { name: "Excluir pessoa" })).toHaveAttribute("href", "/family/delete-person");
+  });
+
+  it("quem divide a responsabilidade sai depois de confirmar e volta para Família", async () => {
+    client.network.mockResolvedValue([ana, { ...paulo, role: "responsible" }]);
+    renderPage(<PersonPage />, PERSON_PATH);
+    fireEvent.click(await screen.findByRole("button", { name: "Sair da rede" }));
+    expect(client.removeMember).not.toHaveBeenCalled();
+    confirmDialog("Cancelar");
+    click("Sair da rede");
+    client.overview.mockResolvedValue({ ...overview, caringFor: [jorge] });
+    confirmDialog("Sair");
+    expect(await screen.findByText("Você saiu da rede de Lúcia.")).toBeInTheDocument();
+    await waitFor(() => expect(navigation.push).toHaveBeenCalledWith("/family"));
+    expect(client.removeMember).toHaveBeenCalledWith("lucia", "m1");
+  });
+
+  it("explica quando a outra pessoa responsável saiu antes", async () => {
+    client.network.mockResolvedValueOnce([ana, { ...paulo, role: "responsible" }]);
+    client.removeMember.mockRejectedValue(new ApiError(409, "Escolha outra pessoa responsável antes de fazer esta mudança."));
+    renderPage(<PersonPage />, PERSON_PATH);
+    fireEvent.click(await screen.findByRole("button", { name: "Sair da rede" }));
+    confirmDialog("Sair");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Escolha outra pessoa responsável");
+    expect(await screen.findByText(/Você é a única pessoa responsável por Lúcia/)).toBeInTheDocument();
+    expect(navigation.push).not.toHaveBeenCalled();
+  });
+
+  it("apoio pode sair e entende quem faz o resto", async () => {
+    window.localStorage.setItem("seniorease:family-person", "jorge");
+    client.network.mockResolvedValue([{ ...ana, role: "supporter" }, { ...paulo, role: "responsible" }]);
+    renderPage(<PersonPage />, PERSON_PATH);
+    expect(await screen.findByRole("button", { name: "Sair da rede" })).toBeInTheDocument();
+    expect(screen.getByText("Só quem é responsável pode conectar ou desconectar o celular: Paulo.")).toBeInTheDocument();
+    expect(screen.getByText("Só quem é responsável pode excluir Jorge: Paulo.")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /Excluir|desconectar/ })).not.toBeInTheDocument();
+    expect(client.devices).not.toHaveBeenCalled();
+  });
+
+  it("mostra erro com nova tentativa quando a rede não carrega", async () => {
+    client.network.mockRejectedValueOnce(new TypeError("fetch"));
+    renderPage(<PersonPage />, PERSON_PATH);
+    expect(await screen.findByRole("alert")).toHaveTextContent("Não foi possível conectar");
+    click("Tentar de novo");
+    expect(await screen.findByRole("heading", { name: "Parar de acompanhar" })).toBeInTheDocument();
   });
 });
 

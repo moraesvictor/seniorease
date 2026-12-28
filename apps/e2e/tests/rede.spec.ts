@@ -163,3 +163,51 @@ test("quem cuida de duas pessoas não mistura os dados", async ({ world }) => {
   await expect(region(page, "Hoje")).toContainText("Confirmado por você");
   expect((await ana.day(lucia)).doses[0]?.status).toBe("unconfirmed");
 });
+
+test("a tela do cadastro orienta a única responsável e deixa sair quando há outra", async ({ world }) => {
+  const { ana, lucia } = await world.family();
+  const bia = await (await world.account("Bia")).join(ana, lucia);
+  const page = await world.open(ana);
+  await link(page, "Cadastro e opções").click();
+  await expect(page.getByRole("heading", { name: "Cadastro de Lúcia", level: 1 })).toBeVisible();
+  const leaving = region(page, "Parar de acompanhar");
+  await expect(leaving).toContainText("Você é a única pessoa responsável por Lúcia.");
+  await expect(button(page, "Sair da rede")).toHaveCount(0);
+
+  await leaving.getByRole("link", { name: "Escolher outra pessoa responsável" }).click();
+  await button(page, "Mudar Bia").click();
+  const editor = page.locator("form").filter({ has: page.getByLabel("Espera em minutos") });
+  await editor.getByRole("button", { name: "Responsável" }).click();
+  await button(page, "Salvar").click();
+  await expect(page.getByText("Mudanças salvas: Bia.")).toBeVisible();
+
+  await page.goto("/family/person");
+  await button(page, "Sair da rede").click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Sair" }).click();
+  await expect(page).toHaveURL("/family");
+  await expect(page.getByRole("heading", { name: "Quem você vai ajudar?" })).toBeVisible();
+  expect((await bia.network(lucia)).map(({ name }) => name)).toEqual(["Bia"]);
+});
+
+test("desconectar o celular e excluir a pessoa pela tela do cadastro", async ({ world }) => {
+  const { ana, lucia } = await world.family();
+  const joao = await ana.addPerson("João");
+  await lucia.phone();
+  const page = await world.open(ana, { path: "/family/person" });
+  await expect(region(page, "Celular conectado")).toContainText("Conectado:");
+  await link(page, "Conectar ou desconectar celular").click();
+  await button(page, /^Remover/).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Remover" }).click();
+  await expect(page.getByText("Nenhum celular conectado ainda.")).toBeVisible();
+  expect(await ana.ok("GET", `${lucia.path}/devices`)).toEqual([]);
+
+  await page.goto("/family/person");
+  await link(page, "Excluir pessoa").click();
+  await button(page, "Excluir Lúcia").click();
+  await expect(alert(page)).toContainText("O nome não confere.");
+  await page.getByLabel("Para confirmar, digite o nome: Lúcia").fill("Lúcia");
+  await button(page, "Excluir Lúcia").click();
+  await expect(page.getByRole("heading", { name: "Lúcia não está mais no SeniorEase" })).toBeVisible();
+  expect((await ana.send("GET", `${lucia.path}/day`)).status).toBe(404);
+  expect((await ana.send("GET", `${joao.path}/day`)).status).toBe(200);
+});

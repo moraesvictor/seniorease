@@ -877,6 +877,10 @@ button:focus-visible,
   position: absolute;
 }
 
+.se-actions > .se-wait-status[data-phase="slow"] {
+  flex-basis: 100%;
+}
+
 .se-wait-shape[data-phase="quiet"] {
   animation: se-appear 1ms 300ms both;
 }

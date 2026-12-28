@@ -129,8 +129,7 @@ function WaitStatus({ phase, label }: { phase: WaitPhase; label: string }) {
       {phase !== "quiet" && <p className="se-hidden">{label}</p>}
       {phase === "slow" && (
         <p className="se-note">
-          Está demorando mais que o normal. O servidor pode estar acordando, e isso pode levar até 1 minuto. Se aparecer
-          um erro, tente de novo.
+          Está demorando mais que o normal. O servidor pode estar acordando, e isso pode levar até 1 minuto.
         </p>
       )}
     </div>

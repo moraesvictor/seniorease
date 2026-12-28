@@ -1,5 +1,6 @@
 "use client";
 
+import { LoadButton } from "@/components/load-button";
 import { Button } from "@/components/ui/Button";
 import { ButtonLink } from "@/components/ui/ButtonLink";
 import { Card } from "@/components/ui/Card";
@@ -193,9 +194,7 @@ function PersonDay() {
           <div className="se-stack">
             <p className="se-muted">Informações das {formatInstant(days.updatedAt)}.</p>
             <div className="se-actions">
-              <Button variant="secondary" onClick={() => void refresh()}>
-                Atualizar agora
-              </Button>
+              <LoadButton variant="secondary" label="Atualizar agora" busyLabel="Atualizando..." onLoad={refresh} />
               {canEdit && (
                 <ButtonLink href="/family/device" variant="secondary">
                   Celular de {person.name}

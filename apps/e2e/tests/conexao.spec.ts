@@ -124,7 +124,7 @@ test("uma atualização sem resposta não impede as próximas", async ({ world }
   await settled(page);
   await page.route("**/day", () => undefined);
   await world.travel(MINUTE);
-  await world.travel(21_000);
+  await world.travel(76_000);
   await expect(page.getByText(/pode estar atrasada/)).toBeVisible();
   await page.unroute("**/day");
   await world.travel(MINUTE);

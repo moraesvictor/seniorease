@@ -28,6 +28,8 @@ test("a tela da família mostra o esqueleto, explica a demora e depois abre", as
   await expect(shape).toHaveAttribute("aria-hidden", "true");
   await expect(page.getByRole("status").filter({ hasText: "Carregando o dia de Lúcia" })).toBeAttached();
   await expect(page.getByText(SLOW)).toBeVisible({ timeout: 10_000 });
+  await world.travel(60_000);
+  await expect(alert(page)).toHaveCount(0);
   release();
   await settled(page);
   await expect(page.getByText(SLOW)).toHaveCount(0);
@@ -60,6 +62,8 @@ test("o botão de entrar trabalha até a próxima tela aparecer", async ({ world
   await logIn(page, ana.email, ana.password);
   await expect(button(page, "Entrando...")).toBeVisible();
   await expect(page.getByText(SLOW)).toBeVisible({ timeout: 10_000 });
+  await world.travel(60_000);
+  await expect(button(page, "Entrando...")).toBeVisible();
   await page.evaluate(() => {
     const seen: string[] = [];
     Object.assign(window, { seen });

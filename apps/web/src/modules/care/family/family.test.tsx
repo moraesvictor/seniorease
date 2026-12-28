@@ -295,6 +295,23 @@ describe("Hoje da família", () => {
     visibility.mockRestore();
   });
 
+  it("não acumula atualizações e mostra que Atualizar agora está trabalhando", async () => {
+    vi.useFakeTimers();
+    renderPage(<FamilyPage />);
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    let answer: (value: CareDay) => void = () => undefined;
+    client.day.mockClear();
+    client.day.mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)));
+    await act(() => vi.advanceTimersByTimeAsync(70_000));
+    fireEvent(window, new Event("focus"));
+    click("Atualizar agora");
+    expect(screen.getByRole("button", { name: "Atualizando..." })).toHaveAttribute("aria-disabled", "true");
+    await act(() => vi.advanceTimersByTimeAsync(60_000));
+    expect(client.day).toHaveBeenCalledTimes(1);
+    await act(async () => answer(day("2026-12-22", [dose()])));
+    expect(screen.getByRole("button", { name: "Atualizar agora" })).toBeInTheDocument();
+  });
+
   it("mostra como confirmada a dose que chegou ao servidor sem resposta", async () => {
     requests.confirm.mockRejectedValue(new TypeError("fetch"));
     renderPage(<FamilyPage />);

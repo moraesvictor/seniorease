@@ -3,6 +3,7 @@
 import type { CareDay, Dose } from "@seniorease/domain";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { careClient } from "../care-client";
+import { singleLoad } from "../single-load";
 import { checkDay, isDone, isSameDose } from "../dose-outcome";
 import { useCaredPerson } from "./family-context";
 import { describeActor, isRecent, previousDate, spokenTime } from "./format";
@@ -46,20 +47,23 @@ export function useFamilyDay() {
   const [actionError, setActionError] = useState<string | null>(null);
   const [pendingKey, setPendingKey] = useState<string | null>(null);
   const isActing = useRef(false);
-  const revision = useRef(0);
+  const [loads] = useState(singleLoad);
 
-  const refresh = useCallback(async () => {
-    const mine = ++revision.current;
-    try {
-      const today = await careClient.day(personId);
-      const yesterday = await careClient.day(personId, previousDate(today.date));
-      if (mine !== revision.current) return;
-      setDays({ today, yesterday, updatedAt: Date.now() });
-      setLoadError(null);
-    } catch (cause) {
-      if (mine === revision.current) setLoadError(explain(cause));
-    }
-  }, [personId, explain]);
+  const refresh = useCallback(
+    () =>
+      loads.run(async (isCurrent) => {
+        try {
+          const today = await careClient.day(personId);
+          const yesterday = await careClient.day(personId, previousDate(today.date));
+          if (!isCurrent()) return;
+          setDays({ today, yesterday, updatedAt: Date.now() });
+          setLoadError(null);
+        } catch (cause) {
+          if (isCurrent()) setLoadError(explain(cause));
+        }
+      }),
+    [loads, personId, explain],
+  );
 
   useEffect(() => {
     void refresh();
@@ -70,11 +74,12 @@ export function useFamilyDay() {
     window.addEventListener("focus", refreshWhenVisible);
     document.addEventListener("visibilitychange", refreshWhenVisible);
     return () => {
+      loads.cancel();
       clearInterval(interval);
       window.removeEventListener("focus", refreshWhenVisible);
       document.removeEventListener("visibilitychange", refreshWhenVisible);
     };
-  }, [refresh]);
+  }, [loads, refresh]);
 
   function show(updated: CareDay) {
     setDays(
@@ -96,7 +101,7 @@ export function useFamilyDay() {
     const { dose, day } = item;
     if (isActing.current) return;
     isActing.current = true;
-    revision.current += 1;
+    loads.cancel();
     setPendingKey(doseKey(dose));
     setActionError(null);
     try {

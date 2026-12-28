@@ -1,8 +1,8 @@
-import { Button } from "@/components/ui/Button";
+import { RetryButton } from "@/components/load-button";
 import { PageContainer } from "@/components/ui/PageContainer";
 import { Waiting } from "@/components/waiting";
 
-export function CarePending({ title, error, onRetry }: { title: string; error: string | null; onRetry: () => void }) {
+export function CarePending({ title, error, onRetry }: { title: string; error: string | null; onRetry: () => unknown }) {
   return (
     <PageContainer>
       <h1>{title}</h1>
@@ -12,7 +12,7 @@ export function CarePending({ title, error, onRetry }: { title: string; error: s
             {error}
           </p>
           <div className="se-actions">
-            <Button onClick={onRetry}>Tentar de novo</Button>
+            <RetryButton onRetry={onRetry} />
           </div>
         </>
       ) : (

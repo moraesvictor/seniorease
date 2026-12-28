@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { useAccessibility } from "@/accessibility/use-accessibility";
 import { HourglassIcon } from "@/components/ui/icons";
 import { WaitNotice } from "@/components/waiting";
-import { apiFetch } from "@/lib/api-client";
+import { apiFetch, timeoutSignal, WAKE_TIMEOUT_MS } from "@/lib/api-client";
 import { entryError } from "@/modules/care/entry-error";
 import { startSession, takeReturnPath } from "@/modules/care/session";
 
@@ -104,6 +104,7 @@ export function GoogleSignIn() {
     try {
       const { accessToken } = await apiFetch<{ accessToken: string }>("/auth/google", {
         method: "POST",
+        signal: timeoutSignal(WAKE_TIMEOUT_MS),
         body: JSON.stringify({ code: response.code }),
       });
       startSession(accessToken, "account");

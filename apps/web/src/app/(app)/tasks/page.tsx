@@ -3,6 +3,7 @@
 import { nextPendingStep } from "@seniorease/domain";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { FeedbackBanner } from "@/components/feedback-banner";
+import { RetryButton } from "@/components/load-button";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { CheckCircleIcon, PlusIcon, TrashIcon } from "@/components/ui/icons";
@@ -71,15 +72,7 @@ export default function TasksPage() {
               : "Não foi possível carregar tudo. Por enquanto, você só pode concluir etapas."}
           </p>
           <div className="se-actions">
-            <Button
-              variant="secondary"
-              onClick={() => {
-                reload();
-                void refresh();
-              }}
-            >
-              Tentar de novo
-            </Button>
+            <RetryButton variant="secondary" onRetry={() => Promise.all([reload(), refresh()])} />
           </div>
         </div>
       )}

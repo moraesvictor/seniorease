@@ -10,7 +10,7 @@ import { GoogleSignIn } from "@/components/google-sign-in";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { WaitNotice } from "@/components/waiting";
-import { apiFetch } from "@/lib/api-client";
+import { apiFetch, timeoutSignal, WAKE_TIMEOUT_MS } from "@/lib/api-client";
 import { entryError } from "@/modules/care/entry-error";
 import { startSession, takeReturnPath } from "@/modules/care/session";
 
@@ -37,6 +37,7 @@ export default function RegisterPage() {
     try {
       const { accessToken } = await apiFetch<{ accessToken: string }>("/auth/register", {
         method: "POST",
+        signal: timeoutSignal(WAKE_TIMEOUT_MS),
         body: JSON.stringify({ name, email, password }),
       });
       startSession(accessToken, "account");

@@ -57,3 +57,27 @@ test("o perfil não promete lembretes que ainda não existem", async ({ world })
   await expect(page.getByText(ana.email)).toBeVisible();
   await expect(page.getByText(/lembrete|resumo diário|avisar/i)).toHaveCount(0);
 });
+
+test("o perfil da conta mostra rede de apoio e o papel com cada pessoa", async ({ world }) => {
+  const { ana, lucia } = await world.family();
+  const { ana: davi, lucia: joao } = await world.family("João", "Davi");
+  await ana.join(davi, joao);
+  const page = await world.open(ana, { path: "/profile" });
+  const details = page.getByRole("region", { name: "Dados da conta" });
+  await expect(details).toContainText("Rede de apoio");
+  await expect(details.getByText(`${lucia.name}, responsável`, { exact: true })).toBeVisible();
+  await expect(details.getByText("João, apoio", { exact: true })).toBeVisible();
+
+  const newcomer = await world.open(await world.account("Bia"), { path: "/profile" });
+  await expect(newcomer.getByText("Você ainda não ajuda ninguém.")).toBeVisible();
+});
+
+test("o celular da pessoa mostra o perfil de idoso nos ajustes", async ({ world }) => {
+  const { lucia } = await world.family();
+  const page = await world.open(await lucia.phone(), { path: "/dashboard" });
+  const about = page.getByRole("region", { name: "Sobre este celular" });
+  await expect(about.getByText("Idoso", { exact: true })).toBeVisible();
+  await expect(about.getByText(lucia.name, { exact: true })).toBeVisible();
+  await page.goto("/profile");
+  await expect(page).toHaveURL("/today");
+});

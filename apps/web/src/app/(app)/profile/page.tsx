@@ -4,10 +4,13 @@ import { CONTRAST_LABELS, FONT_SCALE_LABELS, INTERFACE_MODE_LABELS } from "@/acc
 import { Card } from "@/components/ui/Card";
 import { PageContainer } from "@/components/ui/PageContainer";
 import { ButtonLink } from "@/components/ui/ButtonLink";
+import { useCare } from "@/modules/care/care-provider";
+import { PeopleHelped, ProfileType } from "@/modules/care/profile-type";
 import { useProfile } from "@/modules/profile/use-profile";
 
 export default function ProfilePage() {
   const { profile } = useProfile();
+  const { overview } = useCare();
 
   if (!profile) {
     return (
@@ -33,6 +36,12 @@ export default function ProfilePage() {
             <dt>Email</dt>
             <dd>{profile.email}</dd>
           </div>
+          {overview?.access === "account" && (
+            <>
+              <ProfileType access={overview.access} />
+              <PeopleHelped caringFor={overview.caringFor} />
+            </>
+          )}
         </dl>
       </Card>
 

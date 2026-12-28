@@ -156,6 +156,7 @@ export default function TodayPage() {
     done && doseKey(done),
     today.loadError,
     today.actionError,
+    tasks.feedback,
   ].join("|");
   const isSettled = useSettled(day && overview ? layout : null);
 

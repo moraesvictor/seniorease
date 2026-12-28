@@ -351,6 +351,28 @@ describe("TodayPage", () => {
     await waitFor(() => expect(patches()).toHaveLength(2));
   });
 
+  it("ignora o toque no remédio logo depois de o aviso da atividade empurrar a tela", async () => {
+    const [step] = plants.steps;
+    const calls = mockApi({
+      [DAY]: makeDay([makeDose(), vitamin]),
+      [TASKS]: [plants],
+      "PATCH /tasks/t1/steps/s1/complete": {
+        ...plants,
+        steps: [{ ...step, completedAt: "2026-12-22T12:00:00.000Z" }],
+        status: "completed",
+      },
+      [CONFIRM]: makeDay([makeDose({ status: "confirmed", confirmedBy: mine }), vitamin]),
+    });
+    const confirmed = () => calls.filter((call) => call.route === CONFIRM);
+    renderWithCare(<TodayPage />);
+    fireEvent.click(await screen.findByRole("button", { name: "Concluir esta etapa" }));
+    await waitFor(() => expect(document.querySelector(".feedback-banner")).not.toBeNull());
+    fireEvent.click(screen.getByRole("button", { name: "Já tomei o das 8h" }));
+    expect(confirmed()).toHaveLength(0);
+    fireEvent.click(await ready("Já tomei o das 8h"));
+    await waitFor(() => expect(confirmed()).toHaveLength(1));
+  });
+
   it("deixa de fora a atividade de outro dia", async () => {
     mockApi({ [DAY]: makeDay([]), [TASKS]: [{ ...plants, reminderAt: "2026-12-24T12:00:00.000Z" }] });
     renderWithCare(<TodayPage />);

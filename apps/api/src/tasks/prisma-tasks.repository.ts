@@ -19,9 +19,18 @@ export class PrismaTasksRepository implements TasksRepository {
     return tasks.map((task) => this.toDomain(task));
   }
 
+  async findOwned(ownerId: string, id: string): Promise<Task | null> {
+    const task = await this.prisma.task.findFirst({
+      where: { id, ownerId },
+      include: { steps: { orderBy: { order: "asc" } } },
+    });
+    return task && this.toDomain(task);
+  }
+
   async create(input: CreateTaskInput): Promise<Task> {
     const task = await this.prisma.task.create({
       data: {
+        id: input.id,
         ownerId: input.ownerId,
         title: input.title,
         reminderAt: input.reminderAt,

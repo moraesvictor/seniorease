@@ -52,6 +52,7 @@ export class CareInvitesService {
     await this.attempts.count(`invite:${actorId}`, ATTEMPT_LIMIT);
     const { personId } = await this.access.snapshot((tx) => this.find(tx, code));
     await this.access.locked(personId, async (tx) => {
+      if (await this.hasAccepted(tx, actorId, code)) return;
       const { id, role, relationship } = await this.usable(tx, actorId, code);
       const now = new Date();
       const { count } = await tx.careInvite.updateMany({
@@ -67,6 +68,12 @@ export class CareInvitesService {
       await this.events.record(tx, { personId, actorId }, "member_joined", user.name);
     });
     return this.network.overview(actorId);
+  }
+
+  private async hasAccepted(tx: Prisma.TransactionClient, actorId: string, code: string): Promise<boolean> {
+    const { personId, acceptedById } = await this.find(tx, code);
+    if (acceptedById !== actorId) return false;
+    return (await tx.careMembership.count({ where: { personId, userId: actorId } })) > 0;
   }
 
   private async usable(client: Prisma.TransactionClient, actorId: string, code: string) {

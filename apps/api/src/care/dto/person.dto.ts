@@ -1,5 +1,6 @@
 import { DEFAULT_TIME_ZONE, isTimeZone } from "@seniorease/domain";
 import { Equals, Length, ValidateBy } from "class-validator";
+import { IsAttempt } from "./is-attempt";
 import { Trimmed } from "./text";
 
 const IsTimeZone = () =>
@@ -27,4 +28,7 @@ export class CreatePersonDto {
 
   @IsTimeZone()
   timeZone: string = DEFAULT_TIME_ZONE;
+
+  @IsAttempt()
+  attemptId?: string;
 }

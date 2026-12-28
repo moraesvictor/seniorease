@@ -565,7 +565,32 @@ describe("Remédios da família", () => {
       instructions: "1 comprimido, com água",
       times: ["08:00", "20:30"],
       weekdays: [1, 3],
+      attemptId: expect.any(String),
     });
+  });
+
+  it("repete a mesma tentativa e, se o formulário mudou, atualiza o que já foi salvo", async () => {
+    client.createMedication
+      .mockRejectedValueOnce(new TypeError("fetch"))
+      .mockRejectedValueOnce(new ApiError(409, "x", { savedId: "salvo" }));
+    client.updateMedication.mockImplementation(async (personId, id, input) => ({ ...input, id, personId }));
+    renderPage(<MedicationsPage />, "/family/medications");
+    fireEvent.click(await screen.findByRole("button", { name: "Adicionar remédio" }));
+    type("Nome", "Colesterol");
+    type(instructions, "1 comprimido");
+    click("8h");
+    click("Conferir e salvar");
+    click("Salvar remédio");
+    await screen.findByRole("alert");
+    click("Voltar e corrigir");
+    type(instructions, "2 comprimidos");
+    click("Conferir e salvar");
+    click("Salvar remédio");
+    expect(await screen.findByRole("heading", { name: "Colesterol" })).toBeInTheDocument();
+    expect(screen.getByText("2 comprimidos")).toBeInTheDocument();
+    const [first, second] = client.createMedication.mock.calls.map(([, input]) => input.attemptId);
+    expect(second).toBe(first);
+    expect(client.updateMedication).toHaveBeenCalledWith("lucia", "salvo", expect.objectContaining({ instructions: "2 comprimidos" }));
   });
 
   it("muda um remédio existente", async () => {
@@ -657,6 +682,7 @@ describe("Atividades da família", () => {
     expect(client.createTask).toHaveBeenCalledWith("lucia", {
       title: "Regar as plantas",
       stepInstructions: ["Encher o regador"],
+      attemptId: expect.any(String),
     });
 
     type("Título", "Consulta");
@@ -684,7 +710,10 @@ describe("Atividades da família", () => {
       title: "Consulta",
       stepInstructions: ["Levar os exames"],
       reminderAt: new Date("2027-03-11T09:20").toISOString(),
+      attemptId: expect.any(String),
     });
+    const [first, second] = client.createTask.mock.calls.map(([, input]) => input.attemptId);
+    expect(second).not.toBe(first);
     expect(screen.getByRole("button", { name: "Sem data", pressed: true })).toBeInTheDocument();
 
     click("Excluir Consulta");
@@ -891,7 +920,7 @@ describe("Cadastro da pessoa e do celular", () => {
     choosePlace("Amazonas", /^Amazonas, maior parte/);
     click("Cadastrar e conectar o celular");
     await act(() => vi.advanceTimersByTimeAsync(0));
-    expect(client.createPerson).toHaveBeenCalledWith({ name: "Lúcia", relationship: "filha", consentConfirmed: true, timeZone: "America/Manaus" });
+    expect(client.createPerson).toHaveBeenCalledWith({ name: "Lúcia", relationship: "filha", consentConfirmed: true, timeZone: "America/Manaus", attemptId: expect.any(String) });
     expect(screen.getByText("K7MP")).toBeInTheDocument();
     expect(screen.getByRole("img", { name: "QR code que leva ao código K7MP4XQ9" })).toBeInTheDocument();
     expect(screen.getByText(/Vale por 15 minutos/)).toBeInTheDocument();
@@ -1077,6 +1106,7 @@ describe("Rascunho do cadastro", () => {
       name: "Lúcia",
       relationship: "filha",
       timeZone: "America/Manaus",
+      attemptId: expect.any(String),
       savedAt: expect.any(Number),
     });
     view.unmount();
@@ -1096,6 +1126,30 @@ describe("Rascunho do cadastro", () => {
     expect(screen.queryByRole("button", { name: "Começar de novo" })).not.toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 1 })).toHaveFocus();
     expect(window.localStorage.getItem(DRAFT_KEY)).toBeNull();
+  });
+
+  it("recarregado, repete a mesma tentativa e avisa quando a pessoa já foi salva com outros dados", async () => {
+    client.createPerson.mockRejectedValueOnce(new TypeError("fetch"));
+    const view = await write();
+    click("Cadastrar e conectar o celular");
+    await screen.findByRole("alert");
+    view.unmount();
+
+    client.createPerson.mockRejectedValueOnce(new ApiError(409, "x", { savedPerson: lucia }));
+    await open();
+    type("Nome da pessoa", "Lúcia Souza");
+    fireEvent.click(screen.getByRole("checkbox"));
+    click("Cadastrar e conectar o celular");
+    expect(await screen.findByRole("heading", { name: "Lúcia já está no cadastro" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Abrir o cadastro de Lúcia" })).toBeInTheDocument();
+    click("É outra pessoa");
+    client.createPerson.mockResolvedValueOnce(lucia);
+    client.createPairingCode.mockResolvedValue(code);
+    click("Cadastrar e conectar o celular");
+    expect(await screen.findByText("K7MP")).toBeInTheDocument();
+    const [first, second, third] = client.createPerson.mock.calls.map(([input]) => input.attemptId);
+    expect(second).toBe(first);
+    expect(third).not.toBe(first);
   });
 
   it("Cancelar e concluir apagam o rascunho", async () => {

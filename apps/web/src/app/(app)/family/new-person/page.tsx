@@ -1,11 +1,13 @@
 "use client";
 
-import type { CaredPerson } from "@seniorease/domain";
+import { timeZoneLabel, type CaredPerson } from "@seniorease/domain";
+import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/Button";
 import { ButtonLink } from "@/components/ui/ButtonLink";
 import { Input } from "@/components/ui/Input";
 import { PageContainer } from "@/components/ui/PageContainer";
+import { newAttemptId, savedPerson } from "@/lib/attempt";
 import { careClient } from "@/modules/care/care-client";
 import { useFamily } from "@/modules/care/family/family-context";
 import { LinkPhone, requestPairingCode, type PairingCode } from "@/modules/care/family/link-phone";
@@ -20,14 +22,15 @@ interface CreatedPerson {
   codeError: string | null;
 }
 
-const emptyDraft = (): PersonDraft => ({ name: "", relationship: "", timeZone: browserTimeZone() });
+const emptyDraft = () => ({ name: "", relationship: "", timeZone: browserTimeZone(), attemptId: newAttemptId() });
 
 export default function NewPersonPage() {
+  const router = useRouter();
   const { overview, applyOverview, selectPerson, explain } = useFamily();
   const accountId = overview?.personId ?? "";
   const [restored, setRestored] = useState(() => readPersonDraft(accountId));
-  const [draft, setDraft] = useState(() => restored ?? emptyDraft());
-  const { name, relationship, timeZone } = draft;
+  const [draft, setDraft] = useState(() => ({ ...emptyDraft(), ...restored }));
+  const { name, relationship, timeZone, attemptId } = draft;
   const [isChoosingPlace, setIsChoosingPlace] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [hasConsent, setHasConsent] = useState(false);
@@ -35,6 +38,7 @@ export default function NewPersonPage() {
   const [isSaving, setIsSaving] = useState(false);
   const [created, setCreated] = useState<CreatedPerson | null>(null);
   const [isLinked, setIsLinked] = useState(false);
+  const [alreadySaved, setAlreadySaved] = useState<CaredPerson | null>(null);
 
   useEffect(() => {
     if (created) focusMainHeading();
@@ -54,6 +58,26 @@ export default function NewPersonPage() {
     setHasConsent(false);
     setError(null);
     setRestored(null);
+    setAlreadySaved(null);
+    focusMainHeading();
+  }
+
+  function addToFamily(person: CaredPerson) {
+    if (!overview) return;
+    forgetPersonDraft(accountId);
+    const others = overview.caringFor.filter(({ personId }) => personId !== person.personId);
+    applyOverview({ ...overview, caringFor: [...others, person] });
+    selectPerson(person.personId);
+  }
+
+  function openSaved(person: CaredPerson) {
+    addToFamily(person);
+    router.push("/family/person");
+  }
+
+  function createAnother() {
+    change({ attemptId: newAttemptId() });
+    setAlreadySaved(null);
     focusMainHeading();
   }
 
@@ -66,24 +90,27 @@ export default function NewPersonPage() {
     if (!hasConsent) return setError("Converse com a pessoa e marque que ela sabe e concorda.");
 
     setError(null);
+    setAlreadySaved(null);
     setIsSaving(true);
+    if (hasToken()) savePersonDraft(accountId, draft);
     try {
       const person = await careClient.createPerson({
         name: name.trim(),
         relationship: relationship.trim(),
         consentConfirmed: true,
         timeZone,
+        attemptId,
       });
-      forgetPersonDraft(accountId);
-      applyOverview({ ...overview, caringFor: [...overview.caringFor, person] });
-      selectPerson(person.personId);
+      addToFamily(person);
       const result = await requestPairingCode(person.personId).then(
         (code) => ({ code, codeError: null }),
         (cause: unknown) => ({ code: null, codeError: explain(cause) }),
       );
       setCreated({ person, ...result });
     } catch (cause) {
-      setError(explain(cause));
+      const saved = savedPerson(cause);
+      if (saved) setAlreadySaved(saved);
+      else setError(explain(cause));
     } finally {
       setIsSaving(false);
     }
@@ -168,6 +195,25 @@ export default function NewPersonPage() {
           <span>A pessoa sabe que a rede de apoio vai ver e organizar os remédios e as atividades dela, e concorda.</span>
         </label>
         {error && <ErrorNote>{error}</ErrorNote>}
+        {alreadySaved && (
+          <section className="fam-notice" aria-labelledby="saved-heading">
+            <h2 id="saved-heading" className="fam-notice-title">
+              {alreadySaved.name} já está no cadastro
+            </h2>
+            <p role="alert">
+              A tentativa anterior foi salva, mas a resposta não chegou aqui. O que você mudou depois não foi salvo.
+            </p>
+            <p>
+              Está salvo assim: {alreadySaved.name}, você é {alreadySaved.relationship}, {timeZoneLabel(alreadySaved.timeZone)}.
+            </p>
+            <div className="se-actions">
+              <Button onClick={() => openSaved(alreadySaved)}>Abrir o cadastro de {alreadySaved.name}</Button>
+              <Button variant="secondary" onClick={createAnother}>
+                É outra pessoa
+              </Button>
+            </div>
+          </section>
+        )}
         <div className="se-actions">
           <Button type="submit" aria-disabled={isSaving}>
             {isSaving ? "Cadastrando..." : "Cadastrar e conectar o celular"}

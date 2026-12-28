@@ -8,6 +8,7 @@ import { CheckCircleIcon, PlusIcon, TrashIcon } from "@/components/ui/icons";
 import { Input } from "@/components/ui/Input";
 import { PageContainer } from "@/components/ui/PageContainer";
 import { Waiting } from "@/components/waiting";
+import { createOrReplace } from "@/lib/attempt";
 import { careClient } from "@/modules/care/care-client";
 import { useCaredPerson } from "@/modules/care/family/family-context";
 import { formatDateTime } from "@/modules/care/family/format";
@@ -108,15 +109,21 @@ export default function FamilyActivitiesPage() {
   const [actionError, setActionError] = useState<string | null>(null);
   const cancelRemoval = useCallback(() => setToRemove(null), []);
 
-  async function create({ title, stepInstructions, reminderAt }: CreateTaskFields) {
+  async function create({ title, stepInstructions, reminderAt, attemptId }: CreateTaskFields) {
     setActionError(null);
     try {
-      const task = await careClient.createTask(person.personId, {
-        title,
-        stepInstructions,
-        ...(reminderAt ? { reminderAt: reminderAt.toISOString() } : {}),
+      const send = () =>
+        careClient.createTask(person.personId, {
+          title,
+          stepInstructions,
+          ...(reminderAt ? { reminderAt: reminderAt.toISOString() } : {}),
+          attemptId,
+        });
+      const task = await createOrReplace(send, async (savedId) => {
+        await careClient.removeTask(person.personId, savedId);
+        return send();
       });
-      setTasks((current) => [task, ...(current ?? [])]);
+      setTasks((current) => [task, ...(current ?? []).filter(({ id }) => id !== task.id)]);
       notify("Atividade criada.");
     } catch (cause) {
       explain(cause);

@@ -25,7 +25,7 @@ import { CareTasksService } from "./care-tasks.service";
 import { CareTaskDto } from "./dto/care-task.dto";
 import { DoseKeyDto } from "./dto/dose.dto";
 import { CodeDto, CreateInviteDto } from "./dto/invite.dto";
-import { MedicationDto } from "./dto/medication.dto";
+import { CreateMedicationDto, MedicationDto } from "./dto/medication.dto";
 import { ReorderNetworkDto, UpdateMemberDto } from "./dto/network.dto";
 import { ChangeTimeZoneDto, CreatePersonDto } from "./dto/person.dto";
 
@@ -150,7 +150,7 @@ export class CareController {
   createMedication(
     @CurrentUser() actor: Actor,
     @Param("personId", CareIdPipe) personId: string,
-    @Body() dto: MedicationDto,
+    @Body() dto: CreateMedicationDto,
   ) {
     return this.medications.create(actor.userId, personId, dto);
   }
@@ -252,6 +252,7 @@ export class CareController {
       title: dto.title,
       stepInstructions: dto.stepInstructions,
       reminderAt: dto.reminderAt ? new Date(dto.reminderAt) : null,
+      attemptId: dto.attemptId,
     });
   }
 

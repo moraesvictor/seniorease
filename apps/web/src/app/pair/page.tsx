@@ -12,6 +12,7 @@ import { WaitNotice } from "@/components/waiting";
 import { ApiError } from "@/lib/api-client";
 import { careClient } from "@/modules/care/care-client";
 import { errorText } from "@/modules/care/care-text";
+import { forgetPairAttempt, readPairAttempt, startPairAttempt } from "@/modules/care/pair-attempt";
 import { startSession } from "@/modules/care/session";
 import { InstallBeforePairing } from "@/modules/install/install-before-pairing";
 import { pairInBrowserAnyway, shouldInstallBeforePairing } from "@/modules/install/install-state";
@@ -21,8 +22,11 @@ const CODE_LENGTH = 8;
 
 const cleanCode = (value: string) => (value.split("#").pop() ?? "").replace(/[^a-z0-9]/gi, "").toUpperCase();
 
+const isRefused = (failure: unknown) =>
+  failure instanceof ApiError && failure.status < 500 && failure.status !== 429;
+
 function pairingError(failure: unknown) {
-  if (failure instanceof ApiError && failure.status < 500 && failure.status !== 429) {
+  if (isRefused(failure)) {
     return "Este código não funciona. Ele pode estar errado, já ter sido usado ou ter vencido. Crie um novo código no celular da rede de apoio.";
   }
   return errorText(failure, "Não foi possível conectar este celular agora. Tente de novo.");
@@ -47,6 +51,11 @@ export default function PairPage() {
     setError(null);
     if (value.length !== CODE_LENGTH) {
       setError("O código tem 8 letras e números. Confira e digite de novo.");
+      return;
+    }
+    const unanswered = readPairAttempt(value);
+    if (unanswered) {
+      setFound({ code: value, personName: unanswered.personName });
       return;
     }
     isBusy.current = true;
@@ -92,14 +101,20 @@ export default function PairPage() {
   async function handleConfirm() {
     if (!found || isBusy.current) return;
     isBusy.current = true;
+    setError(null);
     setIsWaiting(true);
     try {
-      const { accessToken } = await careClient.pairDevice(found.code);
+      const { attemptId } = startPairAttempt(found.code, found.personName);
+      const { accessToken } = await careClient.pairDevice(found.code, attemptId);
+      forgetPairAttempt();
       startSession(accessToken, "device");
       await syncFromAccount();
       router.replace("/today");
     } catch (failure) {
-      setFound(null);
+      if (isRefused(failure)) {
+        forgetPairAttempt();
+        setFound(null);
+      }
       setError(pairingError(failure));
       setIsWaiting(false);
     } finally {
@@ -108,9 +123,14 @@ export default function PairPage() {
   }
 
   function handleWrongPerson() {
+    const mayBeConnected = found && readPairAttempt(found.code);
     setFound(null);
     setCode("");
-    setError("Este celular não foi conectado. O mesmo código ainda serve: use no celular da pessoa certa antes de ele vencer.");
+    setError(
+      mayBeConnected
+        ? "A resposta da tentativa anterior não chegou, então este celular pode ter sido conectado. Peça para a rede de apoio conferir os celulares conectados e desconectar este."
+        : "Este celular não foi conectado. O mesmo código ainda serve: use no celular da pessoa certa antes de ele vencer.",
+    );
   }
 
   function handleContinue() {
@@ -127,6 +147,11 @@ export default function PairPage() {
           Este celular é de {found.personName}?
         </h1>
         <p>Ele vai mostrar só os remédios e as atividades de {found.personName}.</p>
+        {error && (
+          <p role="alert" className="se-alert">
+            {error}
+          </p>
+        )}
         <div className="pe-wide">
           <Button busy={isWaiting} onClick={handleConfirm}>
             {isWaiting ? "Conectando..." : "Sim, conectar"}

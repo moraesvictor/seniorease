@@ -4,11 +4,14 @@ export interface PersonDraft {
   name: string;
   relationship: string;
   timeZone: string;
+  attemptId?: string;
 }
 
 const PREFIX = "seniorease:new-person-draft:";
 const VALIDITY = 7 * 24 * 60 * 60_000;
 const MAX_LENGTH = 200;
+
+const ATTEMPT = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 
 const isText = (value: unknown): value is string => typeof value === "string" && value.length <= MAX_LENGTH;
 
@@ -23,10 +26,11 @@ function attempt<T>(action: () => T): T | null {
 function parseDraft(text: string | null): PersonDraft | null {
   const stored: unknown = text && attempt(() => JSON.parse(text));
   if (!stored || typeof stored !== "object") return null;
-  const { name, relationship, timeZone, savedAt } = stored as Record<string, unknown>;
+  const { name, relationship, timeZone, attemptId, savedAt } = stored as Record<string, unknown>;
   if (!isText(name) || !isText(relationship) || !isTimeZone(timeZone) || typeof savedAt !== "number") return null;
   const age = Date.now() - savedAt;
-  return age >= 0 && age < VALIDITY ? { name, relationship, timeZone } : null;
+  if (age < 0 || age >= VALIDITY) return null;
+  return { name, relationship, timeZone, ...(isText(attemptId) && ATTEMPT.test(attemptId) && { attemptId }) };
 }
 
 export function readPersonDraft(accountId: string): PersonDraft | null {
@@ -39,9 +43,9 @@ export function readPersonDraft(accountId: string): PersonDraft | null {
   });
 }
 
-export function savePersonDraft(accountId: string, { name, relationship, timeZone }: PersonDraft) {
+export function savePersonDraft(accountId: string, { name, relationship, timeZone, attemptId }: PersonDraft) {
   if (!name.trim() && !relationship.trim()) return forgetPersonDraft(accountId);
-  const text = JSON.stringify({ name, relationship, timeZone, savedAt: Date.now() });
+  const text = JSON.stringify({ name, relationship, timeZone, attemptId, savedAt: Date.now() });
   attempt(() => window.localStorage.setItem(PREFIX + accountId, text));
 }
 

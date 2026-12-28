@@ -52,7 +52,30 @@ describe("PairPage", () => {
     expect(screen.getByRole("button", { name: "Conectando..." })).toHaveAttribute("aria-disabled", "true");
     expect(token()).toBe("device-token");
     expect(readAccess()).toBe("device");
-    expect(calls.filter((call) => call.route === PAIR)).toEqual([{ route: PAIR, body: { code: "ABCD2345" } }]);
+    expect(calls.filter((call) => call.route === PAIR)).toEqual([
+      { route: PAIR, body: { code: "ABCD2345", attemptId: expect.any(String) } },
+    ]);
+    expect(window.localStorage.getItem("seniorease:pair-attempt")).toBeNull();
+  });
+
+  it("repete a mesma tentativa quando a resposta não chega, também depois de recarregar", async () => {
+    const calls = mockApi({ [PREVIEW]: preview, [PAIR]: new Response("{}", { status: 503 }) });
+    renderPage();
+    submit("ABCD2345");
+    fireEvent.click(await screen.findByRole("button", { name: "Sim, conectar" }));
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Este celular é de Lúcia Souza?" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Não é" }));
+    expect(screen.getByRole("alert")).toHaveTextContent("este celular pode ter sido conectado");
+    cleanup();
+
+    const later = mockApi({ [PAIR]: result });
+    renderPage();
+    submit("ABCD2345");
+    fireEvent.click(await screen.findByRole("button", { name: "Sim, conectar" }));
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/today"));
+    expect(later.map(({ route }) => route)).not.toContain(PREVIEW);
+    expect(later[0]!.body).toEqual(calls.find(({ route }) => route === PAIR)!.body);
   });
 
   it("não conecta nem guarda nada quando a pessoa é outra", async () => {

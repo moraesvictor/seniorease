@@ -49,6 +49,7 @@ test.describe("perto da meia-noite", () => {
     await page.getByLabel("Título").fill("Consulta médica");
     await expect(page.getByRole("button", { name: "Hoje", pressed: true })).toBeVisible();
     await button(page, "Criar atividade").click();
+    await expect(page.getByRole("heading", { name: "Consulta médica" })).toBeVisible();
     await expect(page.getByText("Para quinta-feira, 11 de março, às 8h")).toBeVisible();
     const [task] = await ana.ok<{ reminderAt: string }[]>("GET", `${lucia.path}/tasks`);
     expect(task!.reminderAt).toBe("2027-03-11T11:00:00.000Z");

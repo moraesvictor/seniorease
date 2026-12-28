@@ -145,6 +145,36 @@ describe("TodayPage", () => {
     expect(within(confirmed).getByText("Ontem, 23h50")).toBeInTheDocument();
     expect(within(confirmed).getByText("Metformina")).toBeInTheDocument();
     expect(within(confirmed).queryByRole("button")).toBeNull();
+    expect(within(confirmed).getAllByText("Se tocou sem querer, avise Ana.")).toHaveLength(1);
+  });
+
+  it("em Já confirmados, só diz quem avisar se a própria pessoa confirmou e alguém é responsável", async () => {
+    const show = async (confirmedBy: typeof mine, network = [ana]) => {
+      mockApi({ [DAY]: makeDay([makeDose({ status: "confirmed", confirmedBy })]), [TASKS]: [] });
+      renderWithCare(<TodayPage />, { overview: makeOverview({ network }) });
+      await screen.findByRole("heading", { name: "Já confirmados" });
+      const shown = screen.queryAllByText(/sem querer/).length;
+      cleanup();
+      return shown;
+    };
+    expect(await show(mine)).toBe(1);
+    expect(await show(hers)).toBe(0);
+    expect(await show(mine, [{ ...ana, role: "supporter" }])).toBe(0);
+  });
+
+  it("não repete quem avisar quando Tudo certo já diz", async () => {
+    const taken = { ...vitamin, status: "confirmed" as const, confirmedBy: mine };
+    mockApi({
+      [DAY]: makeDay([makeDose(), taken]),
+      [TASKS]: [],
+      [CONFIRM]: makeDay([makeDose({ status: "confirmed", confirmedBy: mine }), taken]),
+    });
+    renderWithCare(<TodayPage />);
+    expect(await screen.findAllByText(/sem querer/)).toHaveLength(1);
+    fireEvent.click(await screen.findByRole("button", { name: "Já tomei" }));
+    expect(await screen.findByRole("heading", { name: "Tudo certo!" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Já confirmados" })).toBeInTheDocument();
+    expect(screen.getAllByText(/sem querer/)).toHaveLength(1);
   });
 
   it("ignora o toque quando a lista acabou de mudar", async () => {
@@ -207,6 +237,27 @@ describe("TodayPage", () => {
       medicationId: "pressao",
       scheduledFor: "2026-12-22T11:00:00.000Z",
     });
+  });
+
+  it("esconde o botão enquanto o pedido vale e devolve quando vence", async () => {
+    const at = (milliseconds: number) => new Date(Date.now() + milliseconds).toISOString();
+    const snooze = { count: 1, lastAt: at(-598_500), until: at(1_500) };
+    mockApi({ [DAY]: makeDay([makeDose({ snooze })]), [TASKS]: [] });
+    renderWithCare(<TodayPage />);
+    expect(await screen.findByText(/^Se precisar de mais tempo, o botão volta às/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Lembrar daqui a pouco" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Já tomei" })).toBeEnabled();
+    const button = await screen.findByRole("button", { name: "Lembrar daqui a pouco" }, { timeout: 3_000 });
+    expect(button).toHaveAttribute("aria-disabled", "true");
+    expect(screen.queryByText(/o botão volta/)).toBeNull();
+    expect(screen.getByText(/pediu mais tempo/)).toBeInTheDocument();
+  });
+
+  it("não some com o botão quando o relógio do celular está muito atrasado", async () => {
+    const at = (minutes: number) => new Date(Date.now() + minutes * 60_000).toISOString();
+    mockApi({ [DAY]: makeDay([makeDose({ snooze: { count: 1, lastAt: at(60), until: at(70) } })]), [TASKS]: [] });
+    renderWithCare(<TodayPage />);
+    expect(await screen.findByRole("button", { name: "Lembrar daqui a pouco" })).toBeInTheDocument();
   });
 
   it("recarrega o dia quando alguém confirmou antes do pedido de mais tempo", async () => {

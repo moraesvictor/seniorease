@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test";
+import type { CareDay } from "@seniorease/domain";
 import { button, region } from "./support/screens";
 import { expect, test } from "./support/test";
 import { DAY, HOUR, MINUTE, settled } from "./support/world";
@@ -57,9 +58,11 @@ test("o celular diz quem avisar e não oferece desfazer em nenhum momento", asyn
   await expect(undo).toHaveCount(0);
   await button(phone, "Ver o próximo remédio").click();
   await expect(region(phone, "Já confirmados")).toContainText("Você confirmou às 10h05.");
+  await expect(region(phone, "Já confirmados")).toContainText("Se tocou sem querer, avise Ana ou Caio.");
   await expect(undo).toHaveCount(0);
   await button(phone, "Já tomei").click();
   await expect(region(phone, "Tudo certo!")).toContainText("Losartana, das 10h");
+  await expect(phone.getByText(/sem querer/)).toHaveCount(1);
   await phone.reload();
   await expect(region(phone, "Já confirmados").getByRole("listitem")).toHaveCount(2);
   await expect(undo).toHaveCount(0);
@@ -90,6 +93,9 @@ test("Lembrar daqui a pouco avisa a família e não confirma", async ({ world })
     "Tudo bem. Sua rede de apoio vai ver que você pediu mais tempo. Pedido feito às 10h05.",
   );
   await expect(button(phone, "Já tomei")).toBeEnabled();
+  await expect(button(phone, "Lembrar daqui a pouco")).toHaveCount(0);
+  await expect(phone.getByText("Se precisar de mais tempo, o botão volta às 10h15.")).toBeVisible();
+  await expect(phone.getByRole("heading", { name: "Losartana" })).toBeFocused();
   await expect(phone.getByText(/tocar|alarme|despertador/i)).toHaveCount(0);
   await world.travel(MINUTE);
   await expect(attention(family)).toContainText("Pediu para lembrar daqui a pouco às 10h05");
@@ -110,6 +116,28 @@ test("Lembrar daqui a pouco avisa a família e não confirma", async ({ world })
   await expect(attention(family)).not.toContainText("Pediu");
   const { events } = await ana.history(lucia);
   expect(events.slice(0, 3).map(({ type }) => type)).toEqual(["dose_confirmed", "dose_snoozed", "dose_snoozed"]);
+});
+
+test("um novo pedido de mais tempo só conta a partir de 9 minutos", async ({ world }) => {
+  const { ana, lucia } = await world.family();
+  await lucia.medication();
+  const phone = await lucia.phone();
+  const [dose] = (await ana.day(lucia)).doses;
+  const { medicationId, scheduledFor } = dose!;
+  const first = (await phone.dose("snooze", lucia, dose!)).body.doses[0]!.snooze!;
+  const again = async (milliseconds: number) => {
+    const at = new Date(Date.parse(first.lastAt) + milliseconds).toISOString();
+    const day = await phone.ok<CareDay>("POST", `${lucia.path}/doses/snooze`, { medicationId, scheduledFor }, at);
+    return day.doses[0]!.snooze!;
+  };
+  const snoozes = async () => (await ana.history(lucia)).events.filter(({ type }) => type === "dose_snoozed").length;
+
+  expect(await again(MINUTE)).toEqual(first);
+  expect(await again(9 * MINUTE - 1_000)).toEqual(first);
+  await world.travel(9 * MINUTE);
+  expect(await snoozes()).toBe(1);
+  expect((await again(9 * MINUTE)).count).toBe(2);
+  expect(await snoozes()).toBe(2);
 });
 
 test("pedidos de mais tempo repetidos no mesmo minuto contam uma vez", async ({ world }) => {

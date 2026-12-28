@@ -21,8 +21,9 @@ import { CareEventsService } from "./care-events.service";
 import { CareScheduleService, type CarePlan, type CareSchedule } from "./care-schedule.service";
 import type { DoseKeyDto } from "./dto/dose.dto";
 
-const SNOOZE_REPEAT_MS = 60_000;
 const SNOOZE_MS = 10 * 60_000;
+const PHONE_CLOCK_TOLERANCE_MS = 60_000;
+const SNOOZE_REPEAT_MS = SNOOZE_MS - PHONE_CLOCK_TOLERANCE_MS;
 
 @Injectable()
 export class CareDosesService {

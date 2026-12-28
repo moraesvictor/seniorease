@@ -120,10 +120,14 @@ export function LinkPhone({ personId, name, initialCode = null, initialError = n
           <h3>Como fazer</h3>
           <ol className="fam-steps">
             <li>Pegue o celular de {name}.</li>
-            <li>Abra o SeniorEase.</li>
+            <li>
+              Nesse celular, abra o navegador de internet, como o Chrome, e digite este endereço:{" "}
+              <strong className="fam-address">{window.location.host}</strong>
+            </li>
             <li>Toque em &quot;Idoso&quot;.</li>
             <li>Digite o código acima.</li>
           </ol>
+          <p>Use o site, no navegador. O aplicativo antigo do SeniorEase para Android não tem essa tela.</p>
           <h3>Ou use a câmera</h3>
           <p>Aponte a câmera do celular de {name} para este QR code. Ele abre a tela com o código.</p>
           <div className="fam-qr">

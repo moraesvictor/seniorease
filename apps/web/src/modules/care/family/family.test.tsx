@@ -342,6 +342,43 @@ describe("Hoje da família", () => {
     expect(await screen.findByRole("heading", { level: 1, name: "Remédios de Jorge" })).toBeInTheDocument();
   });
 
+  const notice = () => screen.queryByRole("heading", { name: "O celular de Lúcia ainda não está conectado" });
+
+  it("avisa que falta conectar o celular e some quando ele é conectado", async () => {
+    renderPage(<FamilyPage />);
+    expect(await unconfirmed()).toBeInTheDocument();
+    await waitFor(() => expect(notice()).toBeInTheDocument());
+    expect(screen.getByRole("link", { name: "Conectar agora" })).toHaveAttribute("href", "/family/device");
+
+    client.devices.mockRejectedValueOnce(new TypeError("fetch"));
+    await act(async () => void fireEvent(window, new Event("focus")));
+    expect(notice()).toBeInTheDocument();
+
+    client.devices.mockResolvedValue([phone]);
+    fireEvent(window, new Event("focus"));
+    await waitFor(() => expect(notice()).not.toBeInTheDocument());
+  });
+
+  it("não avisa do celular enquanto a busca não termina nem quando ela falha", async () => {
+    let fail: (cause: Error) => void = () => undefined;
+    client.devices.mockImplementationOnce(() => new Promise((_resolve, reject) => (fail = reject)));
+    renderPage(<FamilyPage />);
+    expect(await unconfirmed()).toBeInTheDocument();
+    expect(notice()).not.toBeInTheDocument();
+    await act(async () => fail(new ApiError(500, "x")));
+    expect(notice()).not.toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(await unconfirmed()).toBeInTheDocument();
+  });
+
+  it("quem é apoio não recebe o aviso do celular", async () => {
+    window.localStorage.setItem("seniorease:family-person", "jorge");
+    renderPage(<FamilyPage />);
+    expect(await unconfirmed()).toBeInTheDocument();
+    expect(client.devices).not.toHaveBeenCalled();
+    expect(screen.queryByRole("link", { name: "Conectar agora" })).not.toBeInTheDocument();
+  });
+
   it("oferece as duas formas de começar quando não cuida de ninguém", async () => {
     client.overview.mockResolvedValue(caringForNobody);
     renderPage(<FamilyPage />);
@@ -637,9 +674,13 @@ describe("Cadastro da pessoa e do celular", () => {
     expect(screen.getByRole("img", { name: "QR code que leva ao código K7MP4XQ9" })).toBeInTheDocument();
     expect(screen.getByText(/Vale por 15 minutos/)).toBeInTheDocument();
     expect(screen.getByText('Toque em "Idoso".')).toBeInTheDocument();
+    expect(screen.getByText(window.location.host)).toBeInTheDocument();
+    expect(screen.getByText(/aplicativo antigo do SeniorEase para Android não tem essa tela/)).toBeInTheDocument();
+    expect(screen.getByText(/toque em "Conectar agora" para criar outro código/)).toBeInTheDocument();
 
     client.devices.mockResolvedValue([phone]);
     await act(() => vi.advanceTimersByTimeAsync(10_000));
+    expect(screen.queryByText(/para criar outro código/)).not.toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Celular conectado" })).toHaveFocus();
     expect(screen.queryByText("K7MP")).not.toBeInTheDocument();
   });

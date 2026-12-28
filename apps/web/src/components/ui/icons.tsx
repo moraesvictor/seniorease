@@ -77,3 +77,12 @@ export function TrashIcon() {
     </Icon>
   );
 }
+
+export function PhoneIcon() {
+  return (
+    <Icon>
+      <rect x="6.5" y="3" width="11" height="18" rx="2.5" />
+      <path d="M11 17.5h2" />
+    </Icon>
+  );
+}

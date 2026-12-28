@@ -68,7 +68,13 @@ export default function NewPersonPage() {
       <PageContainer>
         <div className="se-page-intro">
           <PageTitle>Cadastro de {created.person.name} pronto</PageTitle>
-          <p className="se-lead">Agora conecte o celular dessa pessoa. Se preferir, faça isso depois.</p>
+          <p className="se-lead">Agora conecte o celular dessa pessoa.</p>
+          {!isLinked && (
+            <p className="se-lead">
+              Não dá para fazer agora? O cadastro já está salvo. Depois, abra a tela Família e toque em &quot;Conectar
+              agora&quot; para criar outro código.
+            </p>
+          )}
         </div>
         <LinkPhone
           personId={created.person.personId}

@@ -1,6 +1,6 @@
 import jsQR from "jsqr";
 import { PNG } from "pngjs";
-import { alert, button, link, readCode } from "./support/screens";
+import { alert, button, link, readCode, region } from "./support/screens";
 import { expect, test } from "./support/test";
 import { DAY, MINUTE, settled, WEB_URL } from "./support/world";
 
@@ -157,4 +157,48 @@ test("o celular conectado sempre abre em Hoje", async ({ world }) => {
   }
   await expect(page.getByRole("navigation")).toHaveCount(0);
   await expect(button(page, "Sair")).toHaveCount(0);
+});
+
+test("fechar antes de conectar não perde o caminho: o aviso leva a um código novo", async ({ world }) => {
+  const account = await world.account("Ana");
+  const first = await world.open(account, { path: "/family/new-person" });
+  await first.getByLabel("Nome da pessoa").fill("Lúcia");
+  await first.getByLabel(/^Você é o quê dela/).fill("Filha");
+  await first.getByRole("checkbox").check();
+  await button(first, "Cadastrar e conectar o celular").click();
+  await expect(first.getByText(/O cadastro já está salvo/)).toBeVisible();
+  const lost = await readCode(first);
+  await first.close();
+
+  const family = await world.open(account);
+  const notice = region(family, "O celular de Lúcia ainda não está conectado");
+  await notice.getByRole("link", { name: "Conectar agora" }).click();
+  await expect(family).toHaveURL("/family/device");
+  await button(family, "Criar código").click();
+  await expect(family.getByText(new URL(WEB_URL).host, { exact: true })).toBeVisible();
+  const code = await readCode(family);
+  expect(code).not.toBe(lost);
+
+  const phone = await world.open(null, { path: `/pair#${code}` });
+  await button(phone, "Sim, conectar").click();
+  await expect(phone).toHaveURL("/today");
+  await world.travel(MINUTE);
+  await expect(family.getByRole("heading", { name: "Celular conectado" })).toBeVisible();
+  await link(family, "Hoje").click();
+  await expect(region(family, "Hoje")).toBeVisible();
+  await settled(family);
+  await expect(notice).toHaveCount(0);
+});
+
+test("a falha ao buscar os celulares não mostra aviso nem atrapalha os remédios", async ({ world }) => {
+  const { ana, lucia } = await world.family();
+  await lucia.medication({ times: ["08:00"] });
+  const page = await world.open(ana, { path: "/family/medications" });
+  await page.route("**/devices", (route) => route.fulfill({ status: 503, json: { message: "x" } }));
+  const failed = page.waitForResponse("**/devices");
+  await link(page, "Hoje").click();
+  await failed;
+  await expect(button(page, "Já tomou: Losartana, 8h")).toBeVisible();
+  await expect(page.getByText(/ainda não está conectado/)).toHaveCount(0);
+  await expect(alert(page)).toHaveCount(0);
 });

@@ -8,7 +8,7 @@ const PERSON_KEY = "seniorease:family-person";
 const RETURN_KEY = "seniorease:return-to";
 const HOME = "/family";
 
-const readToken = () => window.localStorage.getItem(TOKEN_KEY);
+export const readToken = () => window.localStorage.getItem(TOKEN_KEY);
 
 export const hasToken = () => readToken() !== null;
 

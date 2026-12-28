@@ -1,7 +1,8 @@
 import { isWriting } from "@/lib/api-client";
+import { hasUnsavedForm } from "./forms";
 
-const KEEP = "[data-keep], [data-busy], [role=alertdialog], [role=dialog], .feedback-banner";
+const KEEP = "[data-keep], [data-busy], [role=alertdialog], [role=dialog]";
 
-export function hasWorkInProgress(wasEdited: boolean) {
-  return isWriting() || document.querySelector(KEEP) !== null || (wasEdited && document.querySelector("form") !== null);
-}
+export const hasWorkInProgress = () => isWriting() || document.querySelector(KEEP) !== null || hasUnsavedForm();
+
+export const hasFreshNotice = () => document.querySelector(".feedback-banner") !== null;

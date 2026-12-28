@@ -156,11 +156,13 @@ O ícone abre `/open`, que só decide o destino: celular da pessoa idosa vai par
 **Decisão sobre versões:** cada `next build` sorteia um identificador em `next.config.js` (`NEXT_PUBLIC_APP_VERSION`). Ele vai embutido no código do navegador e no do servidor, que responde em `/version`. Como sai do próprio build, funciona igual na imagem Docker, sem variável extra. Se a imagem do site vier inteira do cache do Docker, o conteúdo é o mesmo e o identificador também, então ninguém recarrega à toa. O Dockerfile junta servidor, `public` e `static` na mesma etapa e copia tudo de uma vez, para o cache nunca misturar arquivos de dois builds.
 
 O site compara os dois valores na volta do segundo plano, na troca de tela e de hora em hora com a tela aberta. Se mudou, recarrega sozinho, desde que a pessoa não tenha tocado na tela desde aquele momento e não exista:
-- formulário mexido nesta tela;
+- formulário com conteúdo diferente do que tinha ao abrir, contando os botões de opção. Só tocar na tela não conta;
 - gravação em andamento, botão trabalhando ou janela de confirmação;
 - conteúdo marcado com `data-keep`, como o código de conexão. Tela nova com algo que não pode sumir deve usar esse atributo.
 
-Fora disso aparece um aviso com o botão "Atualizar", que também não descarta trabalho em andamento. Uma recarga automática só se repete depois de 30 minutos, então servidores com versões misturadas não causam laço. Arquivo antigo que sumiu (`ChunkLoadError`, ou página que não terminou de abrir em 10 segundos) segue a mesma regra, com contagem própria.
+Antes de recarregar sozinho, o site confere se a API responde a `/care/me`. Se não responder, mantém a tela e tenta de novo a cada minuto.
+
+Fora disso aparece um aviso com o botão "Atualizar", que também não descarta trabalho em andamento. No Hoje do idoso ele fica no fim da página, para nunca cobrir "Já tomei", e some enquanto "Tudo certo!" está na tela. Uma recarga automática só se repete depois de 30 minutos, então servidores com versões misturadas não causam laço. Arquivo antigo que sumiu (`ChunkLoadError`, ou página que não terminou de abrir em 10 segundos) segue a mesma regra, com contagem própria.
 
 **Decisão sobre internet:** `public/sw.js` guarda só `offline.html`, `offline.js` e a fonte. Ele responde apenas quando a abertura de uma página falha. Não tem limite de tempo, porque o servidor gratuito pode levar 1 minuto para acordar. Chamadas à API e ao Google não passam por ele, e nenhuma página com dados é guardada.
 

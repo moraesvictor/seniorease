@@ -75,7 +75,7 @@ export default function TodayPage() {
   const tasks = useTasks();
   const [justConfirmed, setJustConfirmed] = useState<DoseKey | null>(null);
   const [focusRequest, setFocusRequest] = useState(0);
-  const [, setSnoozeEnded] = useState<string | null>(null);
+  const [endedSnooze, setEndedSnooze] = useState<string | null>(null);
   const mainHeading = useRef<HTMLHeadingElement>(null);
 
   const loadDay = today.load;
@@ -128,12 +128,12 @@ export default function TodayPage() {
   const { pending, later, confirmed } = day ? splitDoses(day) : { pending: [], later: [], confirmed: [] };
   const done = (justConfirmed && confirmed.find((dose) => isSameDose(dose, justConfirmed))) || null;
   const main = done ? null : (pending[0] ?? null);
-  const isWaiting = main !== null && isSnoozed(main);
+  const isWaiting = main !== null && main.snooze?.until !== endedSnooze && isSnoozed(main);
   const waitingUntil = isWaiting ? main.snooze?.until : undefined;
 
   useEffect(() => {
     if (!waitingUntil) return;
-    const timeout = setTimeout(() => setSnoozeEnded(waitingUntil), Date.parse(waitingUntil) - Date.now());
+    const timeout = setTimeout(() => setEndedSnooze(waitingUntil), Date.parse(waitingUntil) - Date.now());
     return () => clearTimeout(timeout);
   }, [waitingUntil]);
 

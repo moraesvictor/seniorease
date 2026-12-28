@@ -1,7 +1,8 @@
 import type { Page } from "@playwright/test";
-import { button, link, logIn, readCode } from "./support/screens";
+import { DEFAULT_ACCESSIBILITY_SETTINGS } from "@seniorease/domain";
+import { button, chosenTimes, link, logIn, readCode } from "./support/screens";
 import { expect, test } from "./support/test";
-import { type Account, HOUR, MINUTE, settled, WEB_URL } from "./support/world";
+import { type Account, API_URL, HOUR, MINUTE, settled, WEB_URL } from "./support/world";
 
 const NEW_VERSION = "Tem versão nova.";
 
@@ -12,6 +13,9 @@ function countLoads(page: Page) {
   page.on("load", () => (loads.total += 1));
   return loads;
 }
+
+const blockAutomaticReload = (page: Page) =>
+  page.evaluate(() => sessionStorage.setItem("seniorease:reloaded:new-version", String(Date.now())));
 
 const comeBack = (page: Page) => page.evaluate(() => void document.dispatchEvent(new Event("visibilitychange")));
 
@@ -119,6 +123,170 @@ test("a versão nova não interrompe uma dose sendo salva", async ({ world }) =>
   await expect(page.getByRole("heading", { name: "Tudo certo!" })).toHaveCount(0);
   await world.travel(MINUTE);
   await expect.poll(() => loads.total).toBe(1);
+});
+
+test("com a API fora do ar mantém a tela e recarrega quando ela volta", async ({ world }) => {
+  const { lucia } = await world.family();
+  await lucia.medication();
+  const page = await world.open(await lucia.phone());
+  await expect(button(page, "Já tomei")).toBeVisible();
+  const loads = countLoads(page);
+  await publish(page);
+  await page.route(`${API_URL}/**`, (route) => route.abort());
+  const refused = page.waitForEvent("requestfailed", (request) => request.url() === `${API_URL}/care/me`);
+  await comeBack(page);
+  await refused;
+  await world.travel(3 * MINUTE);
+  await expect(button(page, "Já tomei")).toBeVisible();
+  await expect(page.getByText(NEW_VERSION)).toHaveCount(0);
+  expect(loads.total).toBe(0);
+
+  await page.unroute(`${API_URL}/**`);
+  await world.travel(2 * MINUTE);
+  await expect.poll(() => loads.total).toBe(1);
+  await expect(button(page, "Já tomei")).toBeVisible();
+});
+
+for (const path of ["/family/activities", "/family/network"]) {
+  test(`em ${path}, tocar na tela sem escrever não impede de atualizar`, async ({ world }) => {
+    const { ana } = await world.family();
+    const page = await world.open(ana, { path });
+    await expect(page.locator("form")).toHaveCount(1);
+    await blockAutomaticReload(page);
+    await page.locator("main h1").click();
+    const loads = countLoads(page);
+    await publish(page);
+    await comeBackAndCheck(page);
+    await button(page, "Atualizar").click();
+    await expect.poll(() => loads.total).toBe(1);
+  });
+}
+
+test("logo depois de criar uma atividade dá para atualizar", async ({ world }) => {
+  const { ana } = await world.family();
+  const page = await world.open(ana, { path: "/family/activities" });
+  await page.getByLabel("Título").fill("Caminhar");
+  await page.getByLabel("Passo 1").fill("Sair");
+  await blockAutomaticReload(page);
+  const loads = countLoads(page);
+  await publish(page);
+  await comeBackAndCheck(page);
+  await button(page, "Atualizar").click();
+  await expect(page.getByText(/^Primeiro termine o que está fazendo/)).toBeVisible();
+  await button(page, "Criar atividade").click();
+  await expect(page.getByText("Atividade criada.")).toBeVisible();
+  await button(page, "Atualizar").click();
+  await expect.poll(() => loads.total).toBe(1);
+});
+
+test("horário escolhido por leitor de tela e correção depois da revisão não se perdem", async ({ world }) => {
+  const { ana, lucia } = await world.family();
+  await lucia.medication({ times: ["08:20"] });
+  const page = await world.open(ana, { path: "/family/medications" });
+  await button(page, "Mudar Losartana").evaluate((element: HTMLElement) => element.click());
+  await button(page, "14h").evaluate((element: HTMLElement) => element.click());
+  await expect(chosenTimes(page)).toHaveCount(2);
+  const loads = countLoads(page);
+  await publish(page);
+  await comeBackAndCheck(page);
+  await world.travel(2 * HOUR);
+  await expect(chosenTimes(page)).toHaveCount(2);
+
+  await button(page, "Conferir e salvar").click();
+  await button(page, "Voltar e corrigir").click();
+  await comeBackAndCheck(page);
+  await world.travel(2 * HOUR);
+  await expect(chosenTimes(page)).toHaveCount(2);
+  expect(loads.total).toBe(0);
+});
+
+test("a mensagem Tudo certo aparece sem o aviso de versão", async ({ world }) => {
+  const { lucia } = await world.family();
+  await lucia.medication();
+  const page = await world.open(await lucia.phone());
+  await expect(button(page, "Já tomei")).toBeVisible();
+  await blockAutomaticReload(page);
+  await publish(page);
+  await comeBackAndCheck(page);
+  await expect(page.getByText(NEW_VERSION)).toBeVisible();
+  await button(page, "Já tomei").click();
+  await expect(page.getByRole("heading", { name: "Tudo certo!" })).toBeVisible();
+  await comeBackAndCheck(page);
+  await expect(page.getByText(NEW_VERSION)).toBeHidden();
+  await world.travel(MINUTE);
+  await expect(page.getByRole("heading", { name: "Tudo certo!" })).toHaveCount(0);
+  await expect(page.getByText(NEW_VERSION)).toBeVisible();
+});
+
+const LETTERS = {
+  normal: { fontScale: "medium", spacingScale: "comfortable" },
+  máxima: { fontScale: "extra-large", spacingScale: "spacious" },
+};
+
+for (const [letter, settings] of Object.entries(LETTERS)) {
+  test(`em 320 px, letra ${letter}, o aviso não cobre Já tomei nem toma a tela`, async ({ world }) => {
+    const { ana, lucia } = await world.family();
+    await lucia.medication();
+    const phone = await lucia.phone();
+    await phone.ok("PATCH", "/profile/settings", { ...DEFAULT_ACCESSIBILITY_SETTINGS, ...settings });
+    await ana.ok("PATCH", "/profile/settings", { ...DEFAULT_ACCESSIBILITY_SETTINGS, ...settings });
+    const viewport = { width: 320, height: 568 };
+
+    const page = await world.open(phone, { viewport });
+    await expect(button(page, "Já tomei")).toBeVisible();
+    await settled(page);
+    await blockAutomaticReload(page);
+    const place = () => button(page, "Já tomei").evaluate((element) => element.getBoundingClientRect().top + window.scrollY);
+    const before = await place();
+    await publish(page);
+    await comeBackAndCheck(page);
+    await expect(page.getByText(NEW_VERSION)).toBeVisible();
+    expect(await place()).toBe(before);
+    const [take, notice] = [await button(page, "Já tomei").boundingBox(), await page.locator(".se-update").boundingBox()];
+    expect(notice!.y).toBeGreaterThanOrEqual(take!.y + take!.height);
+
+    const family = await world.open(ana, { viewport, path: "/family/activities" });
+    await family.getByLabel("Título").fill("Caminhar");
+    await publish(family);
+    await comeBackAndCheck(family);
+    await button(family, "Atualizar").click();
+    await expect(family.getByText(/^Primeiro termine o que está fazendo/)).toBeVisible();
+    const refusal = await family.locator(".se-update").boundingBox();
+    expect(refusal!.height / viewport.height).toBeLessThan(0.4);
+  });
+}
+
+test("depois de conectar o celular, a recarga continua mostrando o cadastro pronto", async ({ world }) => {
+  const ana = await world.account("Ana");
+  const page = await world.open(ana, { path: "/family/new-person" });
+  await page.getByLabel("Nome da pessoa").fill("Lúcia");
+  await page.getByLabel(/^Você é o quê/).fill("filha");
+  await page.getByRole("checkbox").check();
+  await button(page, "Cadastrar e conectar o celular").click();
+  const code = await readCode(page);
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Cadastro de Lúcia pronto" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Conectar o celular de Lúcia" })).toBeVisible();
+  await button(page, "Criar código").click();
+  const next = await readCode(page);
+  expect(next).not.toBe(code);
+
+  const phone = await world.open(null, { path: `/pair#${next}` });
+  await button(phone, "Sim, conectar").click();
+  await expect(phone).toHaveURL("/today");
+  await world.travel(15_000);
+  await expect(page.getByRole("heading", { name: "Celular conectado" })).toBeVisible();
+  const loads = countLoads(page);
+  await publish(page);
+  await comeBack(page);
+  await expect.poll(() => loads.total).toBe(1);
+  await expect(page.getByRole("heading", { name: "Cadastro de Lúcia pronto" })).toBeVisible();
+  await expect(page.getByText("O celular já mostra o dia de Lúcia.")).toBeVisible();
+
+  await link(page, "Ver o dia").click();
+  await expect(page).toHaveURL("/family");
+  await page.goto("/family/new-person");
+  await expect(page.getByLabel("Nome da pessoa")).toHaveValue("");
 });
 
 async function openWithoutFile(page: Page, account: Account, isMissing: () => boolean) {

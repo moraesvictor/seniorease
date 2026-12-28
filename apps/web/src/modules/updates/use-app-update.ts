@@ -3,8 +3,9 @@
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { canReloadAlone, reload } from "./reload";
-import { APP_VERSION, publishedVersion } from "./version";
-import { hasWorkInProgress } from "./work-in-progress";
+import { watchForms } from "./forms";
+import { APP_VERSION, apiAnswers, publishedVersion } from "./version";
+import { hasFreshNotice, hasWorkInProgress } from "./work-in-progress";
 
 const MINUTE = 60_000;
 const CHECK_EVERY = 60 * MINUTE;
@@ -12,7 +13,7 @@ const CHECK_EVERY = 60 * MINUTE;
 export function useAppUpdate() {
   const pathname = usePathname();
   const [isAvailable, setIsAvailable] = useState(false);
-  const wasEdited = useRef(false);
+  const isWaitingApi = useRef(false);
   const lastTouch = useRef(0);
   const lastCheck = useRef(0);
   const isChecking = useRef(false);
@@ -22,26 +23,30 @@ export function useAppUpdate() {
     if (isChecking.current || document.visibilityState !== "visible") return;
     isChecking.current = true;
     lastCheck.current = Date.now();
+    const canReload = () =>
+      lastTouch.current < quietSince && !hasWorkInProgress() && !hasFreshNotice() && canReloadAlone("new-version");
     const published = await publishedVersion();
+    const isNew = published !== null && published !== APP_VERSION;
+    const isReady = isNew && canReload();
+    isWaitingApi.current = isReady && !(await apiAnswers());
     isChecking.current = false;
-    if (published === null) return;
-    const isNew = published !== APP_VERSION;
-    const isSafe = lastTouch.current < quietSince && !hasWorkInProgress(wasEdited.current);
-    if (isNew && isSafe && canReloadAlone("new-version")) reload("new-version");
+    if (published === null || isWaitingApi.current) return;
+    if (isReady && canReload()) reload("new-version");
     else setIsAvailable(isNew);
   }, []);
+
+  useEffect(watchForms, []);
 
   useEffect(() => {
     lastCheck.current = Date.now();
 
-    function handleTouch(event: Event) {
+    function handleTouch() {
       lastTouch.current = Date.now();
-      if (event.target instanceof Element && event.target.closest("main")) wasEdited.current = true;
     }
     function handleReturn() {
       if (document.visibilityState === "visible") void check(Date.now());
     }
-    const events = ["pointerdown", "keydown", "input"];
+    const events = ["pointerdown", "keydown", "input", "click"];
     events.forEach((name) => document.addEventListener(name, handleTouch, true));
     document.addEventListener("visibilitychange", handleReturn);
     return () => {
@@ -53,20 +58,19 @@ export function useAppUpdate() {
   useEffect(() => {
     if (lastPath.current === pathname) return;
     lastPath.current = pathname;
-    wasEdited.current = false;
     if (isAvailable || Date.now() - lastCheck.current >= MINUTE) void check(Date.now());
   }, [pathname, isAvailable, check]);
 
   useEffect(() => {
     const interval = setInterval(() => {
-      const canFinish = isAvailable && canReloadAlone("new-version") && !hasWorkInProgress(wasEdited.current);
+      const canFinish = (isAvailable || isWaitingApi.current) && canReloadAlone("new-version") && !hasWorkInProgress();
       if (canFinish || Date.now() - lastCheck.current >= CHECK_EVERY) void check(Date.now() - MINUTE);
     }, MINUTE);
     return () => clearInterval(interval);
   }, [isAvailable, check]);
 
   const updateNow = useCallback(() => {
-    if (hasWorkInProgress(wasEdited.current)) return false;
+    if (hasWorkInProgress()) return false;
     reload("new-version");
     return true;
   }, []);

@@ -5,7 +5,7 @@
 - Node.js 20+ (`nvm use`, já há um `.nvmrc`)
 - pnpm 9+ (`corepack enable && corepack prepare pnpm@9.7.0 --activate`)
 - Docker + Docker Compose
-- Expo Go instalado no celular (para testar o mobile sem build nativo) — [Android](https://play.google.com/store/apps/details?id=host.exp.exponent) / [iOS](https://apps.apple.com/app/expo-go/id982107779)
+- Só para o aplicativo Android: Android SDK e um emulador ou celular. O Expo Go não serve, porque o alarme é código nativo
 
 ## 1. Instalar dependências
 
@@ -31,7 +31,7 @@ Ajuste `DATABASE_URL` e `JWT_SECRET` em `apps/api/.env` se necessário (os valor
 
 `TRUSTED_PROXIES` diz quantos proxies ficam na frente da API. Deixe vazio no desenvolvimento local e no Render, que já informa o endereço de quem chama. Em outra hospedagem, use o número de proxies dela.
 
-**Testando no celular físico:** troque `EXPO_PUBLIC_API_URL` em `apps/mobile/.env` para o IP da sua máquina na rede local (`hostname -I` no Linux) — `localhost` no `.env` só funciona em emulador rodando na mesma máquina; um celular físico não enxerga isso. Depois de editar, reinicie o `expo start` (variáveis `EXPO_PUBLIC_*` são lidas na subida do processo, não recarregam sozinhas).
+**Testando o aplicativo Android:** rode `pnpm --filter @seniorease/mobile android`. O `.env` de exemplo aponta para o emulador (`10.0.2.2`). Em um celular físico, troque `EXPO_PUBLIC_WEB_URL` e `EXPO_PUBLIC_API_URL` pelo IP da sua máquina na rede local. `SENIOREASE_LAB=1` permite endereços `http` e só deve ser usado em testes. Sem essas variáveis, o aplicativo usa os endereços publicados.
 
 ## 4. Rodar as migrações do banco
 
@@ -48,7 +48,7 @@ pnpm dev
 Isso sobe, em paralelo (via Turborepo):
 - **API** em `http://localhost:3333`
 - **Web** em `http://localhost:3000`
-- **Mobile** via Expo (Metro bundler) — escaneie o QR code exibido no terminal com o app **Expo Go**
+- **Metro** para o aplicativo Android, usado por quem o instalou com o comando acima
 
 ## 6. Rodar tudo em Docker (paridade com produção)
 

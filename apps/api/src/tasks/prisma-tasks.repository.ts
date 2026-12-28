@@ -44,8 +44,8 @@ export class PrismaTasksRepository implements TasksRepository {
     });
     if (!owned) throw new NotFoundException("Tarefa não encontrada.");
 
-    await this.prisma.taskStep.update({
-      where: { id: stepId },
+    await this.prisma.taskStep.updateMany({
+      where: { id: stepId, completedAt: null },
       data: { completedAt: new Date() },
     });
 
@@ -57,7 +57,7 @@ export class PrismaTasksRepository implements TasksRepository {
     const status = computeTaskStatus(this.toDomain(task));
     const updated = await this.prisma.task.update({
       where: { id: taskId },
-      data: { status, completedAt: status === "completed" ? new Date() : null },
+      data: { status, completedAt: status === "completed" ? (task.completedAt ?? new Date()) : null },
       include: { steps: { orderBy: { order: "asc" } } },
     });
 

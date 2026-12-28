@@ -4,6 +4,7 @@ import { CompleteTaskStep, CreateTask, DeleteTask, ListTasks, nextPendingStep, t
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useAccessibility } from "@/accessibility/use-accessibility";
 import { singleLoad } from "@/modules/care/single-load";
+import { useSettled } from "@/modules/care/use-settled";
 import { HttpTasksRepository } from "./http-tasks-repository";
 
 export interface CreateTaskFields {
@@ -51,6 +52,16 @@ export function useTasks() {
 
   useEffect(() => void load(), [load]);
 
+  const activeTasks = tasks.filter((t) => t.status !== "completed");
+  const layout = [
+    ...activeTasks.map((task) => [task.id, nextPendingStep(task)?.id].join()),
+    feedback,
+    loadError,
+    actionError,
+  ].join("|");
+  const isSettled = useSettled(isLoading ? null : layout);
+  const isLocked = completingTaskId !== null || !isSettled;
+
   async function createTask(fields: CreateTaskFields) {
     if (!repository) throw new Error("Sessão não iniciada.");
     const task = await new CreateTask(repository).execute({ ownerId: "me", ...fields });
@@ -60,7 +71,7 @@ export function useTasks() {
   }
 
   async function completeStep(task: Task) {
-    if (!repository || isCompleting.current) return;
+    if (!repository || isCompleting.current || isLocked) return;
     const step = nextPendingStep(task);
     if (!step) return;
 
@@ -102,7 +113,6 @@ export function useTasks() {
     }
   }
 
-  const activeTasks = tasks.filter((t) => t.status !== "completed");
   const completedTasks = tasks
     .filter((t) => t.status === "completed")
     .sort((a, b) => (b.completedAt?.getTime() ?? 0) - (a.completedAt?.getTime() ?? 0));
@@ -114,6 +124,7 @@ export function useTasks() {
     cancelLoad: loads.cancel,
     actionError,
     completingTaskId,
+    isLocked,
     activeTasks,
     completedTasks,
     feedback,

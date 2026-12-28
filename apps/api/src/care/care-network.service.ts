@@ -28,11 +28,14 @@ export class CareNetworkService {
     const { person } = await this.access.check(userId, userId, "read");
     const { network, caringFor } = await this.access.snapshot(async (tx) => ({
       network: await this.list(tx, userId),
-      caringFor: await tx.careMembership.findMany({
-        where: { userId },
-        include: { person: { select: { name: true, timeZone: true } } },
-        orderBy: [{ createdAt: "asc" }, { id: "asc" }],
-      }),
+      caringFor:
+        access === "account"
+          ? await tx.careMembership.findMany({
+              where: { userId },
+              include: { person: { select: { name: true, timeZone: true } } },
+              orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+            })
+          : [],
     }));
     return {
       personId: person.id,

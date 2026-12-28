@@ -154,7 +154,7 @@ test("o celular de uma pessoa não informa a hora de outra", async ({ world }) =
   const jorge = await ana.addPerson("Jorge");
   await lucia.medication();
   const [dose] = (await ana.day(lucia)).doses;
-  expect((await (await jorge.phone()).taken(lucia, dose!, TOUCH)).status).toBe(403);
+  expect((await (await jorge.phone()).taken(lucia, dose!, TOUCH)).status).toBe(404);
   expect((await ana.day(lucia)).doses[0]!.confirmedBy).toBeNull();
 });
 

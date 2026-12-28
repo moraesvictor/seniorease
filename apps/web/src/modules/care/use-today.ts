@@ -8,12 +8,11 @@ import { errorText } from "./care-text";
 import { singleLoad } from "./single-load";
 import { checkDay, isDone, isSameDose } from "./dose-outcome";
 
-type DoseAction = "confirm" | "undo" | "snooze";
+type DoseAction = "confirm" | "snooze";
 type DoseResult = "saved" | "outdated" | "failed";
 
 const ACTIONS = {
   confirm: { send: careClient.confirmDose, failed: "Não foi possível confirmar agora. Tente de novo." },
-  undo: { send: careClient.undoDose, failed: "Não foi possível desfazer agora. Tente de novo." },
   snooze: { send: careClient.snoozeDose, failed: "Não foi possível avisar a sua rede agora. Tente de novo." },
 };
 
@@ -98,7 +97,6 @@ export function useToday(personId: string | undefined, onUnauthorized: () => Pro
     load,
     cancelLoad: loads.cancel,
     confirm: (dose: Dose) => change("confirm", dose),
-    undo: (dose: Dose) => change("undo", dose),
     snooze: (dose: Dose) => change("snooze", dose),
   };
 }

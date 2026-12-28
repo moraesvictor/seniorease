@@ -48,11 +48,17 @@ test.describe("perto da meia-noite", () => {
     await expect(region(phone, "Losartana")).toContainText("Agora, 23h50 de ontem");
     await button(phone, "Já tomei").click();
     await expect(region(phone, "Tudo certo!")).toContainText("Losartana, ontem às 23h50");
-    await button(phone, "Desfazer").click();
+    const family = await world.open(ana);
+    await button(family, "Desfazer: Losartana, 23h50 de ontem").click();
+    await expect(region(family, "Precisa de atenção")).toBeVisible();
+    await expect.poll(async () => (await ana.day(lucia, "2027-03-10")).doses[0]?.confirmedBy).toBeNull();
+    await world.travel(MINUTE);
+    await expect(region(phone, "Losartana")).toContainText("Agora, 23h50 de ontem");
     await button(phone, "Já tomei").click();
     await expect(phone.getByRole("heading", { name: "Tudo certo!" })).toBeVisible();
     await phone.reload();
-    await expect(button(phone, "Desfazer Losartana, 23h50 de ontem")).toBeVisible();
+    await expect(region(phone, "Já confirmados")).toContainText("Ontem, 23h50");
+    await expect(button(phone, /desfazer/i)).toHaveCount(0);
     expect((await ana.day(lucia, "2027-03-10")).doses[0]?.status).toBe("confirmed");
   });
 
@@ -68,7 +74,8 @@ test.describe("perto da meia-noite", () => {
     await expect(button(phone, /ontem/)).toHaveCount(1);
     expect((await session.dose("confirm", lucia, morning!)).status).toBe(400);
     expect((await session.dose("confirm", lucia, night!)).status).toBe(200);
-    expect((await session.dose("undo", lucia, night!)).status).toBe(200);
+    expect((await session.dose("undo", lucia, night!)).status).toBe(403);
+    expect((await ana.dose("undo", lucia, night!)).status).toBe(200);
     await world.travelTo("2027-03-11T11:51:00-03:00");
     await expect(phone.getByText(/ontem/i)).toHaveCount(0);
     expect((await session.dose("confirm", lucia, night!)).status).toBe(400);

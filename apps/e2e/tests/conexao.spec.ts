@@ -97,7 +97,7 @@ test("sem resposta por 20 segundos, a tela confere o dia, avisa e devolve o bot�
   await expect(page.getByRole("heading", { name: "Tudo certo!" })).toBeVisible();
 });
 
-test("desfazer e pedir mais tempo sem resposta também devolvem a tela", async ({ world }) => {
+test("pedir mais tempo no celular e desfazer na família sem resposta também devolvem a tela", async ({ world }) => {
   const { ana, lucia } = await world.family();
   await lucia.medication();
   const page = await world.open(await lucia.phone());
@@ -107,12 +107,17 @@ test("desfazer e pedir mais tempo sem resposta também devolvem a tela", async (
   await world.travel(21_000);
   await expect(alert(page)).toContainText("Confira a internet");
   await button(page, "Já tomei").click();
-  await page.route("**/doses/undo", async (route) => {
+  await expect(page.getByRole("heading", { name: "Tudo certo!" })).toBeVisible();
+  const family = await world.open(ana);
+  await family.route("**/doses/undo", async (route) => {
     await route.fetch();
   });
-  await button(page, "Desfazer").click();
+  await button(family, "Desfazer: Losartana, 10h").click();
   await expect.poll(async () => (await ana.day(lucia)).doses[0]?.status).toBe("now");
   await world.travel(21_000);
+  await expect(button(family, "Já tomou: Losartana, 10h")).toBeEnabled();
+  await expect(alert(family)).toHaveCount(0);
+  await world.travel(MINUTE);
   await expect(button(page, "Já tomei")).toBeEnabled();
   await expect(alert(page)).toHaveCount(0);
 });

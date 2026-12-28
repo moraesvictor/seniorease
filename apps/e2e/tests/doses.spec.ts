@@ -16,6 +16,7 @@ test("a pessoa confirma e a família vê quem confirmou e quando", async ({ worl
   await expect(phone.getByRole("heading", { name: "Tudo certo!" })).toBeFocused();
   await expect(region(phone, "Tudo certo!")).toContainText("Você confirmou às 10h05.");
   await expect(region(phone, "Tudo certo!")).toContainText("Ana pode ver.");
+  await expect(region(phone, "Tudo certo!")).toContainText("Se tocou sem querer, avise Ana.");
 
   await world.travel(MINUTE);
   await expect(region(family, "Hoje")).toContainText("Confirmado por Lúcia, 10h05");
@@ -24,19 +25,57 @@ test("a pessoa confirma e a família vê quem confirmou e quando", async ({ worl
   await expect(family.getByText("Lúcia confirmou Losartana (10h)", { exact: true })).toBeVisible();
 });
 
-test("desfazer volta a dose para não confirmada nos dois celulares", async ({ world }) => {
+test("a família desfaz e a dose volta para não confirmada nos dois celulares", async ({ world }) => {
   const { ana, lucia } = await world.family();
   await lucia.medication({ times: ["08:00"] });
   const phone = await world.open(await lucia.phone());
   await expect(region(phone, "Losartana")).toContainText("Era às 8h. Não confirmado.");
   await button(phone, "Já tomei").click();
-  await button(phone, "Desfazer").click();
+  await expect(phone.getByRole("heading", { name: "Tudo certo!" })).toBeVisible();
+  await expect(button(phone, /desfazer/i)).toHaveCount(0);
+  const family = await world.open(ana);
+  await button(family, "Desfazer: Losartana, 8h").click();
+  await expect(attention(family)).toContainText("8h, Losartana: não confirmado");
+  await world.travel(MINUTE);
   await expect(button(phone, "Já tomei")).toBeVisible();
   await expect(phone.getByText("Tudo certo!")).toHaveCount(0);
-  const family = await world.open(ana);
-  await expect(attention(family)).toContainText("8h, Losartana: não confirmado");
   await family.goto("/family/history");
-  await expect(family.getByText("Lúcia desfez a confirmação de Losartana (8h)")).toBeVisible();
+  await expect(family.getByText("Ana desfez a confirmação de Losartana (8h)")).toBeVisible();
+});
+
+test("o celular diz quem avisar e não oferece desfazer em nenhum momento", async ({ world }) => {
+  const { ana, lucia } = await world.family();
+  await (await world.account("Bia")).join(ana, lucia);
+  await (await world.account("Caio")).join(ana, lucia, "responsible");
+  await lucia.medication({ times: ["08:00", "10:00"] });
+  const phone = await world.open(await lucia.phone());
+  const undo = button(phone, /desfazer/i);
+  await expect(button(phone, "Já tomei o das 8h")).toBeVisible();
+  await expect(undo).toHaveCount(0);
+  await button(phone, "Já tomei o das 8h").click();
+  await expect(region(phone, "Tudo certo!")).toContainText("Se tocou sem querer, avise Ana ou Caio.");
+  await expect(undo).toHaveCount(0);
+  await button(phone, "Ver o próximo remédio").click();
+  await expect(region(phone, "Já confirmados")).toContainText("Você confirmou às 10h05.");
+  await expect(undo).toHaveCount(0);
+  await button(phone, "Já tomei").click();
+  await expect(region(phone, "Tudo certo!")).toContainText("Losartana, das 10h");
+  await phone.reload();
+  await expect(region(phone, "Já confirmados").getByRole("listitem")).toHaveCount(2);
+  await expect(undo).toHaveCount(0);
+});
+
+test("o toque logo depois de Ver o próximo remédio não confirma", async ({ world }) => {
+  const { ana, lucia } = await world.family();
+  await lucia.medication({ times: ["08:00", "10:00"] });
+  const page = await world.open(await lucia.phone());
+  await button(page, "Já tomei o das 8h").click();
+  await button(page, "Ver o próximo remédio").click();
+  await button(page, "Já tomei").dispatchEvent("click");
+  await expect(page.getByText("Salvando...")).toHaveCount(0);
+  expect((await ana.day(lucia)).doses.map(({ status }) => status)).toEqual(["confirmed", "now"]);
+  await button(page, "Já tomei").click();
+  await expect(region(page, "Tudo certo!")).toContainText("Losartana, das 10h");
 });
 
 test("Lembrar daqui a pouco avisa a família e não confirma", async ({ world }) => {

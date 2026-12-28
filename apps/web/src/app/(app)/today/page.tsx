@@ -1,7 +1,7 @@
 "use client";
 
 import { nextPendingStep, type Dose, type DoseKey, type Task } from "@seniorease/domain";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState } from "react";
 import { FeedbackBanner } from "@/components/feedback-banner";
 import { LoadButton } from "@/components/load-button";
 import { Button } from "@/components/ui/Button";
@@ -19,6 +19,7 @@ import {
   formatTime,
   joinNames,
   ofTime,
+  responsibleNames,
 } from "@/modules/care/care-text";
 import { isSameDose } from "@/modules/care/dose-outcome";
 import { useSettled } from "@/modules/care/use-settled";
@@ -36,11 +37,10 @@ function confirmationText(dose: Dose, personId: string) {
 
 const doseKey = (dose: DoseKey) => `${dose.medicationId}-${dose.scheduledFor}`;
 
-function DoseRow({ dose, isYesterday, detail, children }: {
+function DoseRow({ dose, isYesterday, detail }: {
   dose: Dose;
   isYesterday: boolean;
   detail?: string;
-  children?: ReactNode;
 }) {
   return (
     <Card as="li" className="se-section">
@@ -54,7 +54,6 @@ function DoseRow({ dose, isYesterday, detail, children }: {
           <p className="se-muted">{detail ?? dose.instructions}</p>
         </div>
       </div>
-      {children}
     </Card>
   );
 }
@@ -144,9 +143,9 @@ export default function TodayPage() {
   const earlier = confirmed.filter((dose) => dose !== done);
   const todayTasks = tasks.activeTasks.filter((task) => isForToday(task, day.date, day.timeZone));
   const helpers = overview.network.map((member) => firstName(member.name));
+  const whoCanUndo = responsibleNames(overview.network).map(firstName);
   const isMine = (dose: Dose) => dose.confirmedBy?.userId === overview.personId;
   const isYesterday = (dose: Dose) => Boolean(day.fromYesterday?.includes(dose));
-  const doseLabel = (dose: Dose) => `${dose.name}, ${formatTime(dose.time)}${isYesterday(dose) ? " de ontem" : ""}`;
   const isLocked = today.saving !== null || !isSettled;
 
   function takeLabel(dose: Dose) {
@@ -186,14 +185,6 @@ export default function TodayPage() {
     }
   }
 
-  async function handleUndo(dose: Dose) {
-    if (isLocked) return;
-    if ((await today.undo(dose)) !== "failed") {
-      setJustConfirmed(null);
-      setFocusRequest((request) => request + 1);
-    }
-  }
-
   async function handleSnooze(dose: Dose) {
     if (isLocked) return;
     if ((await today.snooze(dose)) === "outdated") {
@@ -203,6 +194,7 @@ export default function TodayPage() {
   }
 
   function handleContinue() {
+    if (isLocked) return;
     setJustConfirmed(null);
     setFocusRequest((request) => request + 1);
   }
@@ -250,16 +242,13 @@ export default function TodayPage() {
                 {joinNames(helpers)} {helpers.length > 1 ? "podem" : "pode"} ver.
               </p>
             )}
+            {isMine(done) && whoCanUndo.length > 0 && <p>Se tocou sem querer, avise {joinNames(whoCanUndo, "ou")}.</p>}
           </div>
-          {pending.length > 0 && <Button onClick={handleContinue}>Ver o próximo remédio</Button>}
-          <Button
-            variant="secondary"
-            disabled={today.saving !== null}
-            aria-disabled={isLocked}
-            onClick={() => handleUndo(done)}
-          >
-            Desfazer
-          </Button>
+          {pending.length > 0 && (
+            <Button aria-disabled={isLocked} onClick={handleContinue}>
+              Ver o próximo remédio
+            </Button>
+          )}
         </section>
       ) : main ? (
         <section className="pe-now" aria-labelledby="main-heading">
@@ -385,19 +374,7 @@ export default function TodayPage() {
                 dose={dose}
                 isYesterday={isYesterday(dose)}
                 detail={confirmationText(dose, overview.personId)}
-              >
-                <div className="se-actions">
-                  <Button
-                    variant="secondary"
-                    disabled={today.saving !== null}
-                    aria-disabled={isLocked}
-                    aria-label={`Desfazer ${doseLabel(dose)}`}
-                    onClick={() => handleUndo(dose)}
-                  >
-                    Desfazer
-                  </Button>
-                </div>
-              </DoseRow>
+              />
             ))}
           </ul>
         </section>

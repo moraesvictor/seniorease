@@ -98,7 +98,8 @@ export class CareDosesService {
       const record = await tx.careDoseRecord.findFirst({ where });
       if (record?.confirmedAt) {
         if (!canUndoConfirmation(context.relation, record.confirmedById === actorId)) {
-          throw new ForbiddenException(`Só ${record.confirmedByName} ou quem é responsável pode desfazer.`);
+          const who = record.confirmedById === personId ? "Só" : `Só ${record.confirmedByName} ou`;
+          throw new ForbiddenException(`${who} quem é responsável pode desfazer.`);
         }
         await tx.careDoseRecord.updateMany({
           where,

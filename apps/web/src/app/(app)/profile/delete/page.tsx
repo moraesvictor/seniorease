@@ -8,7 +8,9 @@ import { ButtonLink } from "@/components/ui/ButtonLink";
 import { Card } from "@/components/ui/Card";
 import { Input } from "@/components/ui/Input";
 import { PageContainer } from "@/components/ui/PageContainer";
+import { Waiting } from "@/components/waiting";
 import { errorText, joinNames } from "@/modules/care/care-text";
+import { LoadError } from "@/modules/care/family/ui";
 import { chooseFamilyPerson, forgetAccount } from "@/modules/care/session";
 import { deleteAccount, peopleInNeed, type PersonInNeed } from "@/modules/profile/delete-account";
 import { useProfile } from "@/modules/profile/use-profile";
@@ -129,11 +131,13 @@ function DeleteAccountForm({ profile }: { profile: UserProfile }) {
 }
 
 export default function DeleteAccountPage() {
-  const { profile } = useProfile();
+  const { profile, error, reload } = useProfile();
   return (
     <PageContainer>
       <h1>Excluir minha conta</h1>
-      {profile ? <DeleteAccountForm profile={profile} /> : <p role="status">Carregando...</p>}
+      {error && <LoadError message={error} onRetry={reload} />}
+      {!profile && !error && <Waiting label="Carregando" shape="form" />}
+      {profile && <DeleteAccountForm profile={profile} />}
     </PageContainer>
   );
 }

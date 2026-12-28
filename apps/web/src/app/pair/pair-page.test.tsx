@@ -49,6 +49,7 @@ describe("PairPage", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Sim, conectar" }));
     await waitFor(() => expect(replace).toHaveBeenCalledWith("/today"));
+    expect(screen.getByRole("button", { name: "Conectando..." })).toHaveAttribute("aria-disabled", "true");
     expect(token()).toBe("device-token");
     expect(readAccess()).toBe("device");
     expect(calls.filter((call) => call.route === PAIR)).toEqual([{ route: PAIR, body: { code: "ABCD2345" } }]);

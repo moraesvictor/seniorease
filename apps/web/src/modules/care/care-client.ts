@@ -16,7 +16,7 @@ import type {
   PairingPreview,
   Task,
 } from "@seniorease/domain";
-import { apiFetch } from "@/lib/api-client";
+import { apiFetch, timeoutSignal, WAKE_TIMEOUT_MS } from "@/lib/api-client";
 
 function request<T>(path: string, method = "GET", body?: unknown, signal?: AbortSignal): Promise<T> {
   return apiFetch<T>(`/care${path}`, {
@@ -36,14 +36,14 @@ export const careClient = {
     request<CareOverview>(`${person(personId)}/time-zone`, "PATCH", { timeZone }),
   deletePerson: (personId: string) => request<void>(person(personId), "DELETE"),
   createPairingCode: (personId: string) => request<CreatedCode>(`${person(personId)}/devices/pairing`, "POST"),
-  previewPairing: (code: string) => request<PairingPreview>("/devices/pair/preview", "POST", { code }),
-  pairDevice: (code: string) => request<PairDeviceResult>("/devices/pair", "POST", { code }),
+  previewPairing: (code: string) => request<PairingPreview>("/devices/pair/preview", "POST", { code }, timeoutSignal(WAKE_TIMEOUT_MS)),
+  pairDevice: (code: string) => request<PairDeviceResult>("/devices/pair", "POST", { code }, timeoutSignal(WAKE_TIMEOUT_MS)),
   devices: (personId: string) => request<PairedDevice[]>(`${person(personId)}/devices`),
   removeDevice: (personId: string, deviceId: string) =>
     request<void>(`${person(personId)}/devices/${deviceId}`, "DELETE"),
   createInvite: (input: CreateInviteInput) => request<CreatedCode>("/invites", "POST", input),
-  previewInvite: (code: string) => request<InvitePreview>("/invites/preview", "POST", { code }),
-  acceptInvite: (code: string) => request<CareOverview>("/invites/accept", "POST", { code }),
+  previewInvite: (code: string) => request<InvitePreview>("/invites/preview", "POST", { code }, timeoutSignal(WAKE_TIMEOUT_MS)),
+  acceptInvite: (code: string) => request<CareOverview>("/invites/accept", "POST", { code }, timeoutSignal(WAKE_TIMEOUT_MS)),
   network: (personId: string) => request<CareOverview["network"]>(`${person(personId)}/network`),
   reorderNetwork: (personId: string, memberIds: string[]) =>
     request<CareOverview["network"]>(`${person(personId)}/network`, "PATCH", { memberIds }),

@@ -4,18 +4,21 @@ import { CONTRAST_LABELS, FONT_SCALE_LABELS, INTERFACE_MODE_LABELS } from "@/acc
 import { Card } from "@/components/ui/Card";
 import { PageContainer } from "@/components/ui/PageContainer";
 import { ButtonLink } from "@/components/ui/ButtonLink";
+import { Waiting } from "@/components/waiting";
 import { useCare } from "@/modules/care/care-provider";
+import { LoadError } from "@/modules/care/family/ui";
 import { PeopleHelped, ProfileType } from "@/modules/care/profile-type";
 import { useProfile } from "@/modules/profile/use-profile";
 
 export default function ProfilePage() {
-  const { profile } = useProfile();
+  const { profile, error, reload } = useProfile();
   const { overview } = useCare();
 
   if (!profile) {
     return (
       <PageContainer>
-        <p role="status">Carregando perfil...</p>
+        <h1>Meu Perfil</h1>
+        {error ? <LoadError message={error} onRetry={reload} /> : <Waiting label="Carregando perfil" shape="profile" />}
       </PageContainer>
     );
   }

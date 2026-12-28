@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/Button";
 import { ButtonLink } from "@/components/ui/ButtonLink";
 import { Card } from "@/components/ui/Card";
 import { PageContainer } from "@/components/ui/PageContainer";
+import { Waiting } from "@/components/waiting";
 import { careClient } from "@/modules/care/care-client";
 import { joinNames } from "@/modules/care/care-text";
 import { DeletePersonSection } from "@/modules/care/family/delete-person-section";
@@ -26,9 +27,7 @@ function phoneTask({ phones }: ConnectedPhones) {
 
 function PhoneStatus({ phones, error }: ConnectedPhones) {
   const { person } = useCaredPerson();
-  if (!phones) {
-    return error ? <p>Não deu para conferir o celular agora.</p> : <p role="status">Carregando o celular...</p>;
-  }
+  if (!phones) return error ? <p>Não deu para conferir o celular agora.</p> : null;
   if (phones.length === 0) return <p>Nenhum celular conectado.</p>;
   return (
     <>
@@ -150,6 +149,7 @@ export default function PersonPage() {
   const { person, canEdit } = useCaredPerson();
   const { phones, error: phonesError } = useConnectedPhones();
   const { data: members, error, reload } = useLoaded(careClient.network);
+  const isReady = members !== null && (!canEdit || phones !== null || phonesError !== null);
 
   return (
     <PageContainer>
@@ -163,8 +163,8 @@ export default function PersonPage() {
         </p>
       </div>
       {error && <LoadError message={error} onRetry={reload} />}
-      {!members && !error && <p role="status">Carregando o cadastro...</p>}
-      {members && (
+      {!isReady && !error && <Waiting label="Carregando o cadastro" shape="list" />}
+      {isReady && (
         <>
           <PhoneSection members={members} phones={phones} error={phonesError} />
           <LeaveSection members={members} onRefused={() => void reload()} />

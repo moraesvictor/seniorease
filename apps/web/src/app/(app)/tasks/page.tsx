@@ -3,11 +3,13 @@
 import { nextPendingStep } from "@seniorease/domain";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { FeedbackBanner } from "@/components/feedback-banner";
+import { RetryButton } from "@/components/load-button";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { CheckCircleIcon, PlusIcon, TrashIcon } from "@/components/ui/icons";
 import { Input } from "@/components/ui/Input";
 import { PageContainer } from "@/components/ui/PageContainer";
+import { Waiting } from "@/components/waiting";
 import { useCare } from "@/modules/care/care-provider";
 import { caretakerSentence } from "@/modules/care/care-text";
 import { useTaskForm } from "@/modules/tasks/use-task-form";
@@ -44,7 +46,8 @@ export default function TasksPage() {
   if (isLoading || (!overview && !careError)) {
     return (
       <PageContainer>
-        <p role="status">Carregando suas atividades...</p>
+        <h1>Minhas Atividades</h1>
+        <Waiting label="Carregando suas atividades" shape="list" />
       </PageContainer>
     );
   }
@@ -69,15 +72,7 @@ export default function TasksPage() {
               : "Não foi possível carregar tudo. Por enquanto, você só pode concluir etapas."}
           </p>
           <div className="se-actions">
-            <Button
-              variant="secondary"
-              onClick={() => {
-                reload();
-                void refresh();
-              }}
-            >
-              Tentar de novo
-            </Button>
+            <RetryButton variant="secondary" onRetry={() => Promise.all([reload(), refresh()])} />
           </div>
         </div>
       )}

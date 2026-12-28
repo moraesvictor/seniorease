@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { PageContainer } from "@/components/ui/PageContainer";
+import { Waiting } from "@/components/waiting";
 import { careClient } from "@/modules/care/care-client";
 import { useCaredPerson } from "@/modules/care/family/family-context";
 import { formatDateTime } from "@/modules/care/family/format";
@@ -69,7 +70,7 @@ export default function FamilyDevicePage() {
 
       {error && <LoadError message={error} onRetry={refresh} />}
       {actionError && <ErrorNote>{actionError}</ErrorNote>}
-      {canEdit && !phones && !error && <p role="status">Carregando celulares...</p>}
+      {canEdit && !phones && !error && <Waiting label="Carregando celulares" shape="list" />}
 
       {phones?.length === 0 && <LinkPhone personId={person.personId} name={person.name} onLinked={show} />}
 

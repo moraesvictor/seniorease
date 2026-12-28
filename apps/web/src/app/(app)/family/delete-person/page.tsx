@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/Button";
 import { ButtonLink } from "@/components/ui/ButtonLink";
 import { Input } from "@/components/ui/Input";
 import { PageContainer } from "@/components/ui/PageContainer";
+import { Waiting } from "@/components/waiting";
 import { ApiError } from "@/lib/api-client";
 import { careClient } from "@/modules/care/care-client";
 import { joinNames } from "@/modules/care/care-text";
@@ -105,7 +106,7 @@ export default function DeletePersonPage() {
     <PageContainer>
       <PageTitle>Excluir {person.name}</PageTitle>
       {error && <LoadError message={error} onRetry={reload} />}
-      {!members && !error && <p role="status">Carregando...</p>}
+      {!members && !error && <Waiting label="Carregando" shape="form" />}
       {members && canEdit && <DeletePersonForm others={members.filter((member) => member.userId !== myUserId)} />}
       {members && !canEdit && (
         <>

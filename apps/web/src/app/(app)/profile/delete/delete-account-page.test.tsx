@@ -61,6 +61,15 @@ describe("DeleteAccountPage", () => {
     expect([stored("token"), stored("access"), stored("family-person")]).toEqual([null, null, null]);
   });
 
+  it("explica quando o perfil não abre e deixa tentar de novo", async () => {
+    mockApi({ "GET /profile": refused(503, {}) });
+    renderPage();
+    expect(await screen.findByRole("alert")).toHaveTextContent("Não foi possível carregar seu perfil");
+    mockApi({ "GET /profile": profile });
+    fireEvent.click(screen.getByRole("button", { name: "Tentar de novo" }));
+    expect(await screen.findByLabelText("Para confirmar, digite sua senha")).toBeInTheDocument();
+  });
+
   it("pede o email quando a conta é do Google", async () => {
     const calls = mockApi({ "GET /profile": { ...profile, hasPassword: false }, [DELETE]: done() });
     renderPage();

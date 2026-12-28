@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError } from "@/lib/api-client";
 import { careClient } from "./care-client";
 import { errorText } from "./care-text";
+import { singleLoad } from "./single-load";
 import { checkDay, isDone, isSameDose } from "./dose-outcome";
 
 type DoseAction = "confirm" | "undo" | "snooze";
@@ -35,35 +36,34 @@ export function useToday(personId: string | undefined, onUnauthorized: () => Pro
   const [loadError, setLoadError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [saving, setSaving] = useState<{ action: DoseAction; dose: Dose } | null>(null);
-  const latest = useRef(0);
+  const [loads] = useState(singleLoad);
   const busy = useRef(false);
 
   const load = useCallback(async () => {
     if (!personId || busy.current) return;
-    const request = ++latest.current;
-    try {
-      const nextDay = await careClient.day(personId);
-      if (request !== latest.current) return;
-      setDay(nextDay);
-      setLoadError(null);
-    } catch (failure) {
-      if (request !== latest.current) return;
-      if (failure instanceof ApiError && failure.status === 401) await onUnauthorized();
-      setLoadError(errorText(failure, "Não foi possível carregar o seu dia. Tente de novo."));
-    }
-  }, [personId, onUnauthorized]);
+    await loads.run(async (isCurrent) => {
+      try {
+        const nextDay = await careClient.day(personId);
+        if (!isCurrent()) return;
+        setDay(nextDay);
+        setLoadError(null);
+      } catch (failure) {
+        if (!isCurrent()) return;
+        if (failure instanceof ApiError && failure.status === 401) await onUnauthorized();
+        setLoadError(errorText(failure, "Não foi possível carregar o seu dia. Tente de novo."));
+      }
+    });
+  }, [loads, personId, onUnauthorized]);
 
   useEffect(() => {
     void load();
-    return () => {
-      latest.current += 1;
-    };
-  }, [load]);
+    return loads.cancel;
+  }, [loads, load]);
 
   async function change(action: DoseAction, dose: Dose): Promise<DoseResult> {
     if (!personId || busy.current) return "failed";
     busy.current = true;
-    latest.current += 1;
+    loads.cancel();
     setSaving({ action, dose });
     setActionError(null);
     try {
@@ -96,6 +96,7 @@ export function useToday(personId: string | undefined, onUnauthorized: () => Pro
     actionError,
     saving,
     load,
+    cancelLoad: loads.cancel,
     confirm: (dose: Dose) => change("confirm", dose),
     undo: (dose: Dose) => change("undo", dose),
     snooze: (dose: Dose) => change("snooze", dose),

@@ -6,6 +6,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { ApiError, UNAUTHORIZED_EVENT } from "@/lib/api-client";
 import { careClient } from "./care-client";
 import { errorText } from "./care-text";
+import { singleLoad } from "./single-load";
 import {
   dropToken,
   endSession,
@@ -40,7 +41,7 @@ export function CareProvider({ children }: { children: ReactNode }) {
   const [access, setAccess] = useState<Access | null>(null);
   const [isUnlinked, setIsUnlinked] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const latest = useRef(0);
+  const [loads] = useState(singleLoad);
   const isLeaving = useRef(false);
 
   const leave = useCallback((hasExpired: boolean) => {
@@ -63,23 +64,22 @@ export function CareProvider({ children }: { children: ReactNode }) {
       leave(false);
       return;
     }
-    const request = ++latest.current;
-    try {
-      const next = await careClient.overview();
-      if (request !== latest.current) return;
-      rememberAccess(next.access);
-      setAccess(next.access);
-      setOverview(next);
-      setError(null);
-    } catch (failure) {
-      if (request !== latest.current) return;
-      if (failure instanceof ApiError && failure.status === 401) {
-        leave(true);
-        return;
+    await loads.run(async () => {
+      try {
+        const next = await careClient.overview();
+        rememberAccess(next.access);
+        setAccess(next.access);
+        setOverview(next);
+        setError(null);
+      } catch (failure) {
+        if (failure instanceof ApiError && failure.status === 401) {
+          leave(true);
+          return;
+        }
+        setError(errorText(failure, "Não foi possível carregar agora. Tente de novo."));
       }
-      setError(errorText(failure, "Não foi possível carregar agora. Tente de novo."));
-    }
-  }, [leave]);
+    });
+  }, [loads, leave]);
 
   useEffect(() => {
     setAccess(readAccess());

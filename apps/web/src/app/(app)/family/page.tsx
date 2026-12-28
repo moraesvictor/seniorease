@@ -1,10 +1,12 @@
 "use client";
 
+import { LoadButton } from "@/components/load-button";
 import { Button } from "@/components/ui/Button";
 import { ButtonLink } from "@/components/ui/ButtonLink";
 import { Card } from "@/components/ui/Card";
 import { UserIcon } from "@/components/ui/icons";
 import { PageContainer } from "@/components/ui/PageContainer";
+import { Waiting } from "@/components/waiting";
 import { ConnectPhoneNotice } from "@/modules/care/family/connect-phone-notice";
 import { DoseStatus } from "@/modules/care/family/dose-status";
 import { useCaredPerson, useFamily } from "@/modules/care/family/family-context";
@@ -151,7 +153,7 @@ function PersonDay() {
       <ConnectPhoneNotice />
 
       {loadError && <LoadError message={loadError} onRetry={refresh} />}
-      {!days && !loadError && <p role="status">Carregando o dia de {person.name}...</p>}
+      {!days && !loadError && <Waiting label={`Carregando o dia de ${person.name}`} shape="day" />}
       {actionError && <ErrorNote>{actionError}</ErrorNote>}
 
       {days && (
@@ -202,9 +204,7 @@ function PersonDay() {
           <div className="se-stack">
             <p className="se-muted">Informações das {formatInstant(days.updatedAt)}.</p>
             <div className="se-actions">
-              <Button variant="secondary" onClick={() => void refresh()}>
-                Atualizar agora
-              </Button>
+              <LoadButton variant="secondary" label="Atualizar agora" busyLabel="Atualizando..." onLoad={refresh} />
               {canEdit && (
                 <ButtonLink href="/family/device" variant="secondary">
                   Celular de {person.name}

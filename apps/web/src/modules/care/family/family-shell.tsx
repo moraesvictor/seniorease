@@ -5,6 +5,7 @@ import { Fragment, useEffect, type ReactNode } from "react";
 import { Button } from "@/components/ui/Button";
 import { ButtonLink } from "@/components/ui/ButtonLink";
 import { PageContainer } from "@/components/ui/PageContainer";
+import { Waiting, WaitingButtons, type WaitingShape } from "@/components/waiting";
 import { useFamily } from "./family-context";
 import { PersonDeleted } from "./person-deleted";
 import { LoadError } from "./ui";
@@ -19,6 +20,17 @@ const SECTIONS = [
   { href: "/family/network", label: "Rede de apoio" },
   { href: "/family/history", label: "Histórico" },
 ];
+
+const SHAPES: Record<string, WaitingShape> = {
+  "/family": "day",
+  "/family/medications": "list",
+  "/family/activities": "list",
+  "/family/network": "list",
+  "/family/device": "list",
+  "/family/person": "list",
+  "/family/history": "rows",
+  "/family/days": "rows",
+};
 
 export function FamilyShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
@@ -50,9 +62,16 @@ export function FamilyShell({ children }: { children: ReactNode }) {
 
   if (!overview || destination) {
     return (
-      <PageContainer>
-        <p role="status">Carregando...</p>
-      </PageContainer>
+      <>
+        {!isSetup && (
+          <div className="fam-bar">
+            <WaitingButtons className="fam-nav" labels={SECTIONS.map(({ label }) => label)} />
+          </div>
+        )}
+        <PageContainer>
+          <Waiting label="Carregando" shape={SHAPES[pathname] ?? "form"} withTitle />
+        </PageContainer>
+      </>
     );
   }
 

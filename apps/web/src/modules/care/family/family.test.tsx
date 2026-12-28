@@ -496,9 +496,16 @@ describe("Remédios da família", () => {
 
     type("Nome", " Colesterol ");
     type(instructions, "1 comprimido, com água");
-    type("Horário 1", "20:30");
-    click("Adicionar horário");
-    type("Horário 2", "08:00");
+    click("Conferir e salvar");
+    expect(screen.getByRole("alert")).toHaveTextContent("Escolha pelo menos um horário.");
+    expect(within(screen.getByRole("group", { name: "Horários" })).queryByRole("button", { pressed: true })).toBeNull();
+    click("8h");
+    click("Outro horário");
+    type("Hora", "20");
+    type("Minutos", "30");
+    click("Conferir e salvar");
+    expect(screen.getByRole("alert")).toHaveTextContent("Você escreveu 20h30, mas ainda não adicionou.");
+    click("Adicionar 20h30");
     click("Escolher dias");
     click("Conferir e salvar");
     expect(screen.getByRole("alert")).toHaveTextContent("Escolha pelo menos um dia da semana.");
@@ -513,7 +520,8 @@ describe("Remédios da família", () => {
     expect(client.createMedication).not.toHaveBeenCalled();
 
     click("Voltar e corrigir");
-    expect(screen.getByLabelText("Horário 2")).toHaveValue("08:00");
+    expect(screen.getByRole("button", { name: "8h", pressed: true })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "20h30", pressed: true })).toBeInTheDocument();
     click("Conferir e salvar");
     click("Salvar remédio");
     expect(await screen.findByRole("heading", { name: "Colesterol" })).toBeInTheDocument();
@@ -542,6 +550,34 @@ describe("Remédios da família", () => {
     );
   });
 
+  it("ao mudar, mostra exatamente os horários do remédio e deixa tirar", async () => {
+    client.medications.mockResolvedValue([{ ...pressao, times: ["23:59", "12:00", "00:00", "07:15"] }]);
+    client.updateMedication.mockImplementation(async (personId, id, input) => ({ ...input, id, personId }));
+    renderPage(<MedicationsPage />, "/family/medications");
+    fireEvent.click(await screen.findByRole("button", { name: "Mudar Remédio da pressão" }));
+    const field = within(screen.getByRole("group", { name: "Horários" }));
+    const chosen = () => field.getAllByRole("button", { pressed: true }).map((option) => option.textContent);
+    expect(chosen()).toEqual(["0h", "7h15", "12h", "23h59"]);
+    expect(field.getAllByRole("listitem").map((item) => item.textContent)).toEqual([
+      "0h (meia-noite)",
+      "7h15 da manhã",
+      "12h (meio-dia)",
+      "23h59 (11h59 da noite)",
+    ]);
+    const morning = within(field.getByRole("group", { name: "Manhã" }));
+    expect(morning.getAllByRole("button").map((option) => option.textContent)).toEqual(["6h", "7h", "7h15", "8h"]);
+    click("7h15");
+    expect(chosen()).toEqual(["0h", "12h", "23h59"]);
+    click("Conferir e salvar");
+    click("Salvar remédio");
+    await screen.findByRole("heading", { name: "Remédios de Lúcia" });
+    expect(client.updateMedication).toHaveBeenCalledWith(
+      "lucia",
+      "pressao",
+      expect.objectContaining({ times: ["00:00", "12:00", "23:59"] }),
+    );
+  });
+
   it("só remove depois de confirmar e diz que o histórico fica", async () => {
     renderPage(<MedicationsPage />, "/family/medications");
     fireEvent.click(await screen.findByRole("button", { name: "Remover Remédio da pressão" }));
@@ -563,7 +599,7 @@ describe("Remédios da família", () => {
 describe("Atividades da família", () => {
   it("cria e exclui uma atividade", async () => {
     client.createTask.mockImplementation(async (ownerId, input) => ({
-      id: "t1",
+      id: input.title,
       ownerId,
       title: input.title,
       steps: input.stepInstructions.map((instruction, order) => ({
@@ -588,6 +624,36 @@ describe("Atividades da família", () => {
       stepInstructions: ["Encher o regador"],
     });
 
+    type("Título", "Consulta");
+    type("Passo 1", "Levar os exames");
+    click("Outro dia");
+    click("Criar atividade");
+    expect(screen.getByRole("alert")).toHaveTextContent("Escolha o dia");
+    type("Dia", "2027-03-11");
+    click("Criar atividade");
+    expect(screen.getByRole("alert")).toHaveTextContent("Escolha a hora");
+    click("14h");
+    click("16h");
+    expect(screen.queryByRole("button", { name: "14h", pressed: true })).not.toBeInTheDocument();
+    click("Outro horário");
+    type("Hora", "9");
+    type("Minutos", "20");
+    click("Criar atividade");
+    expect(screen.getByRole("alert")).toHaveTextContent("Você escreveu 9h20");
+    expect(client.createTask).toHaveBeenCalledTimes(1);
+    click("Adicionar 9h20");
+    expect(screen.getByText(/11 de março.*, às 9h20 da manhã\.$/)).toBeInTheDocument();
+    click("Criar atividade");
+    await screen.findByRole("heading", { name: "Consulta" });
+    expect(client.createTask).toHaveBeenLastCalledWith("lucia", {
+      title: "Consulta",
+      stepInstructions: ["Levar os exames"],
+      reminderAt: new Date("2027-03-11T09:20").toISOString(),
+    });
+    expect(screen.getByRole("button", { name: "Sem data", pressed: true })).toBeInTheDocument();
+
+    click("Excluir Consulta");
+    confirmDialog("Excluir");
     click("Excluir Regar as plantas");
     confirmDialog("Excluir");
     expect(await screen.findByText("Nenhuma atividade cadastrada.")).toBeInTheDocument();

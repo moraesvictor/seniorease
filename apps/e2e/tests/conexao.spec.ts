@@ -1,4 +1,4 @@
-import { alert, button, region } from "./support/screens";
+import { alert, button, chooseTimes, chosenTimes, region } from "./support/screens";
 import { expect, test } from "./support/test";
 import { MINUTE, settled } from "./support/world";
 
@@ -165,12 +165,12 @@ test("erro ao salvar um remédio mantém o que foi digitado", async ({ world }) 
   await button(page, "Adicionar remédio").click();
   await page.getByLabel("Nome", { exact: true }).fill("Losartana");
   await page.getByLabel(/^Quanto tomar/).fill("1 comprimido");
-  await page.getByLabel("Horário 1", { exact: true }).fill("10:00");
+  await chooseTimes(page, ["10:00"]);
   await button(page, "Conferir e salvar").click();
   await page.context().setOffline(true);
   await button(page, "Salvar remédio").click();
   await expect(alert(page)).toContainText("Verifique a internet");
   await button(page, "Voltar e corrigir").click();
   await expect(page.getByLabel("Nome", { exact: true })).toHaveValue("Losartana");
-  await expect(page.getByLabel("Horário 1", { exact: true })).toHaveValue("10:00");
+  await expect(chosenTimes(page)).toHaveText(["10h"]);
 });

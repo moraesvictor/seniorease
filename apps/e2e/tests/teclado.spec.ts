@@ -1,4 +1,4 @@
-import { fillMedication, pressUntilFocused, readCode } from "./support/screens";
+import { pressUntilFocused, readCode } from "./support/screens";
 import { expect, test } from "./support/test";
 import { DESKTOP } from "./support/world";
 
@@ -27,7 +27,14 @@ test("o caminho principal funciona só com o teclado", async ({ world }) => {
 
   await press("Cadastrar remédios", "link");
   await press("Adicionar remédio");
-  await fillMedication(page, "Losartana", "1 comprimido", ["10:00"]);
+  await type("Nome", "Losartana");
+  await type(/^Quanto tomar/, "1 comprimido");
+  await press("20h");
+  await press("Outro horário");
+  await type("Hora", "10");
+  await keyboard.press("Enter");
+  await expect(page.getByRole("button", { name: "Outro horário" })).toBeFocused();
+  await expect(page.getByRole("status").getByRole("listitem")).toHaveText(["10h da manhã", "20h (8h da noite)"]);
   await press("Conferir e salvar");
   await expect(page.getByRole("heading", { name: "Confira antes de salvar" })).toBeFocused();
   await press("Salvar remédio");

@@ -376,7 +376,7 @@ button:focus-visible,
   font-weight: 400;
 }
 
-.se-input[type="datetime-local"] {
+.se-input[type="date"] {
   font-size: min(1em, 6vw);
 }
 

@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
-import { button } from "./support/screens";
+import { addOtherTime, button } from "./support/screens";
 import { expect, test } from "./support/test";
 import { settled, type Session, type World } from "./support/world";
 
@@ -33,6 +33,9 @@ function layout(page: Page) {
       .filter(({ box }) => box.width > 0);
     return {
       overflow: document.documentElement.scrollWidth - window.innerWidth,
+      cut: [...document.querySelectorAll<HTMLElement>(".se-button")]
+        .filter((element) => element.scrollWidth > element.clientWidth)
+        .map((element) => element.textContent),
       small: visible.filter(({ box }) => box.height < 47.5).map(({ name, box }) => `${name}: ${box.height}`),
     };
   });
@@ -43,7 +46,7 @@ async function check(page: Page, path: string, large: boolean) {
   await settled(page);
   await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
   expect.soft(await problems(page), `axe em ${path}`).toEqual([]);
-  expect.soft(await layout(page), `tamanhos em ${path}`).toEqual({ overflow: 0, small: [] });
+  expect.soft(await layout(page), `tamanhos em ${path}`).toEqual({ overflow: 0, cut: [], small: [] });
 }
 
 async function enlarge(session: Session) {
@@ -124,7 +127,16 @@ for (const { name, viewport, large } of looks) {
       await page.keyboard.press("Escape");
       await button(page, /^Mudar/).click();
       await button(page, "Escolher dias").click();
+      await addOtherTime(page, "12:30");
+      await button(page, "Outro horário").click();
+      await page.getByLabel("Hora", { exact: true }).fill("23");
+      await page.getByLabel("Minutos", { exact: true }).fill("45");
       await check(page, "formulário de remédio", large);
+      await page.goto("/family/activities");
+      await button(page, "Outro dia").click();
+      await page.getByLabel("Dia", { exact: true }).fill("2027-03-12");
+      await addOtherTime(page, "22:30");
+      await check(page, "formulário de atividade", large);
       await page.goto("/family/device");
       await button(page, /^Desconectar/).click();
       await page.getByRole("alertdialog").getByRole("button", { name: "Desconectar" }).click();

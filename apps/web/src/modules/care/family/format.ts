@@ -76,9 +76,8 @@ export function isRecent(instant: string, now = Date.now()) {
 export function validateMedication(input: MedicationInput) {
   if (!input.name.trim()) return "Escreva o nome do remédio.";
   if (!input.instructions.trim()) return "Escreva quanto tomar, como está na receita.";
-  if (input.times.length === 0 || input.times.some((time) => !time)) {
-    return "Preencha todos os horários ou remova os que estão vazios.";
-  }
+  if (input.times.length === 0) return "Escolha pelo menos um horário.";
+  if (input.times.length > 12) return "Escolha até 12 horários por dia.";
   if (input.weekdays.length === 0) return "Escolha pelo menos um dia da semana.";
   return null;
 }

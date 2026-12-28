@@ -13,6 +13,7 @@ import { useCaredPerson } from "@/modules/care/family/family-context";
 import { formatDateTime } from "@/modules/care/family/format";
 import { ConfirmAction, ErrorNote, focusMainHeading, LoadError, PageTitle } from "@/modules/care/family/ui";
 import { useLoaded } from "@/modules/care/family/use-loaded";
+import { MomentField } from "@/modules/schedule/moment-field";
 import { useTaskForm } from "@/modules/tasks/use-task-form";
 import type { CreateTaskFields } from "@/modules/tasks/use-tasks";
 
@@ -49,13 +50,12 @@ function NewActivity({ onCreate }: { onCreate: (fields: CreateTaskFields) => Pro
             </div>
           </div>
         </fieldset>
-        <Input
-          label="Data e hora (opcional)"
-          type="datetime-local"
-          value={form.reminderAt}
-          onChange={(event) => form.setReminderAt(event.target.value)}
+        <MomentField
+          legend="Data e hora (opcional)"
+          hint="A data aparece junto da atividade. O celular ainda não avisa."
+          value={form.reminder}
+          onChange={form.changeReminder}
         />
-        <p className="se-muted">A data aparece junto da atividade. O celular ainda não avisa.</p>
         {form.formError && <ErrorNote>{form.formError}</ErrorNote>}
         <Button type="submit" disabled={form.isCreating}>
           {form.isCreating ? "Criando..." : "Criar atividade"}

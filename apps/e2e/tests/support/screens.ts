@@ -31,10 +31,38 @@ export async function readCode(page: Page) {
 export async function fillMedication(page: Page, name: string, instructions: string, times: string[]) {
   await page.getByLabel("Nome", { exact: true }).fill(name);
   await page.getByLabel(/^Quanto tomar/).fill(instructions);
-  for (const [index, time] of times.entries()) {
-    if (index > 0) await button(page, "Adicionar horário").click();
-    await page.getByLabel(`Horário ${index + 1}`, { exact: true }).fill(time);
+  await chooseTimes(page, times);
+}
+
+export const timeName = (time: string) => {
+  const [hour, minute] = time.split(":");
+  return `${Number(hour)}h${minute === "00" ? "" : minute}`;
+};
+
+export const chosenTimes = (page: Page) =>
+  page.getByRole("group", { name: "Horários" }).getByRole("button", { pressed: true });
+
+export async function addOtherTime(page: Page, time: string) {
+  const [hour, minute] = time.split(":");
+  await button(page, "Outro horário").click();
+  await page.getByLabel("Hora", { exact: true }).fill(hour!);
+  await page.getByLabel("Minutos", { exact: true }).fill(minute!);
+  await button(page, `Adicionar ${timeName(time)}`).click();
+  await expect(page.getByRole("button", { name: timeName(time), exact: true, pressed: true })).toBeVisible();
+}
+
+export async function chooseTimes(page: Page, times: string[]) {
+  const names = times.map(timeName);
+  await expect(page.getByRole("group", { name: "Horários" })).toBeVisible();
+  for (const chosen of await chosenTimes(page).allInnerTexts()) {
+    if (!names.includes(chosen.trim())) await button(page, chosen.trim()).click();
   }
+  for (const time of times) {
+    const option = button(page, timeName(time));
+    if ((await option.count()) === 0) await addOtherTime(page, time);
+    else if ((await option.getAttribute("aria-pressed")) === "false") await option.click();
+  }
+  await expect(chosenTimes(page)).toHaveCount(times.length);
 }
 
 export async function saveMedication(page: Page) {

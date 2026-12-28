@@ -821,8 +821,16 @@ button:focus-visible,
   background: var(--color-surface);
 }
 
-:root:has(.se-update) {
-  scroll-padding-bottom: 30vh;
+.se-update-end {
+  position: static;
+}
+
+:root:has(.pe-done[data-keep]) .se-update {
+  display: none;
+}
+
+:root:has(.se-update:not(.se-update-end)) {
+  scroll-padding-bottom: 40vh;
 }
 
 .feedback-banner-reinforced {

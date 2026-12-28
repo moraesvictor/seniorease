@@ -35,6 +35,7 @@ export function MedicationForm({ personName, medication, onSave, onCancel }: Med
   const [review, setReview] = useState<MedicationInput | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
+  const [wasReviewed, setWasReviewed] = useState(false);
   const isReviewing = review !== null;
   const savingRef = useRef(false);
 
@@ -45,7 +46,9 @@ export function MedicationForm({ personName, medication, onSave, onCancel }: Med
     const input = { name, instructions, times, weekdays };
     const problem = draftProblem(timeDraft, times) ?? validateMedication(input);
     setError(problem);
-    if (!problem) setReview(normalizeMedication(input));
+    if (problem) return;
+    setReview(normalizeMedication(input));
+    setWasReviewed(true);
   }
 
   async function save(input: MedicationInput) {
@@ -118,7 +121,7 @@ export function MedicationForm({ personName, medication, onSave, onCancel }: Med
   return (
     <>
       <PageTitle>{medication ? "Mudar remédio" : "Novo remédio"} de {personName}</PageTitle>
-      <form onSubmit={handleReview} className="se-form" noValidate>
+      <form onSubmit={handleReview} className="se-form" noValidate data-keep={wasReviewed || undefined}>
         <Input label="Nome" type="text" autoComplete="off" value={name} onChange={(event) => setName(event.target.value)} />
         <Input
           label="Quanto tomar, como está na receita"

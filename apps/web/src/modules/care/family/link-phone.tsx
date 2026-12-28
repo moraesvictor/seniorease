@@ -41,15 +41,23 @@ interface LinkPhoneProps {
   name: string;
   initialCode?: PairingCode | null;
   initialError?: string | null;
+  wasLinked?: boolean;
   onLinked: (devices: PairedDevice[]) => void;
 }
 
-export function LinkPhone({ personId, name, initialCode = null, initialError = null, onLinked }: LinkPhoneProps) {
+export function LinkPhone({
+  personId,
+  name,
+  initialCode = null,
+  initialError = null,
+  wasLinked = false,
+  onLinked,
+}: LinkPhoneProps) {
   const { explain } = useFamily();
   const [pairing, setPairing] = useState(initialCode);
   const [phoneKind, setPhoneKind] = useState<PhoneKind>("Android");
   const [isExpired, setIsExpired] = useState(false);
-  const [linkedLabel, setLinkedLabel] = useState<string | null>(null);
+  const [linkedLabel, setLinkedLabel] = useState(wasLinked ? "O celular" : null);
   const [error, setError] = useState(initialError);
   const [isCreating, setIsCreating] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);

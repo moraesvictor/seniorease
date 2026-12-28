@@ -193,6 +193,7 @@ afterEach(() => {
   cleanup();
   vi.useRealTimers();
   window.localStorage.clear();
+  window.history.replaceState(null, "", window.location.pathname);
 });
 
 describe("Hoje da família", () => {
@@ -964,6 +965,24 @@ describe("Cadastro da pessoa e do celular", () => {
     client.devices.mockResolvedValue([phone]);
     await act(() => vi.advanceTimersByTimeAsync(4_000));
     expect(screen.getByRole("heading", { name: "Celular conectado" })).toBeInTheDocument();
+  });
+
+  it.each([
+    ["#pronto=lucia", "Conectar o celular de Lúcia"],
+    ["#conectado=lucia", "Celular conectado"],
+  ])("depois de recarregar com %s continua mostrando o cadastro pronto", async (hash, heading) => {
+    window.history.replaceState(null, "", hash);
+    renderPage(<NewPersonPage />, "/family/new-person");
+    expect(await screen.findByRole("heading", { name: "Cadastro de Lúcia pronto" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: heading })).toBeInTheDocument();
+    expect(screen.queryByLabelText("Nome da pessoa")).not.toBeInTheDocument();
+    expect(client.createPairingCode).not.toHaveBeenCalled();
+  });
+
+  it("ignora no endereço uma pessoa que não é da família", async () => {
+    window.history.replaceState(null, "", "#conectado=outra");
+    renderPage(<NewPersonPage />, "/family/new-person");
+    expect(await screen.findByLabelText("Nome da pessoa")).toBeInTheDocument();
   });
 
   it("não cadastra de novo quando só o código falha", async () => {

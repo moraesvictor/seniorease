@@ -1,5 +1,6 @@
 "use client";
 
+import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { isInsideApp } from "@/modules/app-bridge/app-bridge";
@@ -9,6 +10,7 @@ import { APP_VERSION } from "./version";
 
 export function AppUpdates() {
   const { isAvailable, updateNow } = useAppUpdate();
+  const isToday = usePathname() === "/today";
   const [mustFinish, setMustFinish] = useState(false);
 
   useEffect(markOpened, []);
@@ -21,10 +23,8 @@ export function AppUpdates() {
   if (!isAvailable) return null;
 
   return (
-    <aside className="se-update" aria-label="Versão nova">
-      <p role="status">
-        {mustFinish ? "Primeiro termine o que está fazendo nesta tela. Depois toque em Atualizar." : "Tem versão nova."}
-      </p>
+    <aside className={isToday ? "se-update se-update-end" : "se-update"} aria-label="Versão nova">
+      <p role="status">{mustFinish ? "Primeiro termine o que está fazendo." : "Tem versão nova."}</p>
       <Button variant="secondary" onClick={() => setMustFinish(!updateNow())}>
         Atualizar
       </Button>

@@ -12,6 +12,7 @@ import { careClient } from "@/modules/care/care-client";
 import { useFamily } from "@/modules/care/family/family-context";
 import { LinkPhone, requestPairingCode, type PairingCode } from "@/modules/care/family/link-phone";
 import { forgetPersonDraft, readPersonDraft, savePersonDraft, type PersonDraft } from "@/modules/care/family/person-draft";
+import { markReadyPerson, readReadyPerson } from "@/modules/care/family/ready-person";
 import { browserTimeZone, CHOOSE_PLACE, TimeZoneField } from "@/modules/care/family/time-zone-field";
 import { ErrorNote, focusMainHeading, PageTitle } from "@/modules/care/family/ui";
 import { hasToken } from "@/modules/care/session";
@@ -20,6 +21,7 @@ interface CreatedPerson {
   person: CaredPerson;
   code: PairingCode | null;
   codeError: string | null;
+  wasLinked?: boolean;
 }
 
 const emptyDraft = () => ({ name: "", relationship: "", timeZone: browserTimeZone(), attemptId: newAttemptId() });
@@ -36,13 +38,19 @@ export default function NewPersonPage() {
   const [hasConsent, setHasConsent] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
-  const [created, setCreated] = useState<CreatedPerson | null>(null);
+  const [created, setCreated] = useState<CreatedPerson | null>(() => readReadyPerson(overview?.caringFor));
   const [isLinked, setIsLinked] = useState(false);
   const [alreadySaved, setAlreadySaved] = useState<CaredPerson | null>(null);
 
   useEffect(() => {
     if (created) focusMainHeading();
   }, [created]);
+
+  const hasPhone = isLinked || created?.wasLinked === true;
+
+  useEffect(() => {
+    if (created) markReadyPerson(created.person.personId, hasPhone);
+  }, [created, hasPhone]);
 
   function change(changes: Partial<PersonDraft>) {
     const next = { ...draft, ...changes };
@@ -121,8 +129,8 @@ export default function NewPersonPage() {
       <PageContainer>
         <div className="se-page-intro">
           <PageTitle>Cadastro de {created.person.name} pronto</PageTitle>
-          <p className="se-lead">Agora conecte o celular dessa pessoa.</p>
-          {!isLinked && (
+          {!hasPhone && <p className="se-lead">Agora conecte o celular dessa pessoa.</p>}
+          {!hasPhone && (
             <p className="se-lead">
               Não dá para fazer agora? O cadastro já está salvo. Depois, abra a tela Família e toque em &quot;Conectar
               agora&quot; para criar outro código.
@@ -134,10 +142,11 @@ export default function NewPersonPage() {
           name={created.person.name}
           initialCode={created.code}
           initialError={created.codeError}
+          wasLinked={created.wasLinked}
           onLinked={() => setIsLinked(true)}
         />
         <div className="se-actions">
-          <ButtonLink href="/family/medications" variant={isLinked ? "primary" : "secondary"}>
+          <ButtonLink href="/family/medications" variant={hasPhone ? "primary" : "secondary"}>
             Cadastrar remédios
           </ButtonLink>
           <ButtonLink href="/family" variant="secondary">

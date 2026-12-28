@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { startSession } from "@/modules/care/session";
 import { ana, makeDay, makeDose, makeOverview, mockApi, plants, renderWithCare } from "@/modules/care/testing";
@@ -35,6 +35,7 @@ describe("TodayPage", () => {
 
   afterEach(() => {
     cleanup();
+    vi.useRealTimers();
     vi.unstubAllGlobals();
     window.localStorage.clear();
   });
@@ -251,6 +252,19 @@ describe("TodayPage", () => {
     expect(button).toHaveAttribute("aria-disabled", "true");
     expect(screen.queryByText(/o botão volta/)).toBeNull();
     expect(screen.getByText(/pediu mais tempo/)).toBeInTheDocument();
+  });
+
+  it("devolve o botão mesmo quando o aviso de tempo chega um pouco antes da hora", async () => {
+    vi.useFakeTimers();
+    const now = Date.now();
+    const at = (milliseconds: number) => new Date(now + milliseconds).toISOString();
+    mockApi({ [DAY]: makeDay([makeDose({ snooze: { count: 1, lastAt: at(-598_500), until: at(1_500) } })]), [TASKS]: [] });
+    renderWithCare(<TodayPage />);
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    expect(screen.getByText(/o botão volta às/)).toBeInTheDocument();
+    vi.setSystemTime(now - 5);
+    await act(() => vi.advanceTimersByTimeAsync(1_500));
+    expect(screen.getByRole("button", { name: "Lembrar daqui a pouco" })).toBeInTheDocument();
   });
 
   it("não some com o botão quando o relógio do celular está muito atrasado", async () => {

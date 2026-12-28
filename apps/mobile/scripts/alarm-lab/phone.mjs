@@ -40,8 +40,8 @@ const decode = (text) =>
     .replaceAll("&gt;", ">")
     .replaceAll("&amp;", "&");
 
-export function nodes() {
-  shell(`rm -f ${SCREEN}; uiautomator dump ${SCREEN}`);
+export function nodes(isEveryWindow = false) {
+  shell(`rm -f ${SCREEN}; uiautomator dump ${isEveryWindow ? "--windows " : ""}${SCREEN}`);
   const xml = shell(`cat ${SCREEN}`);
   return [...xml.matchAll(/<node [^>]*>/g)].map(([node]) => {
     const read = (name) => decode(node.match(new RegExp(` ${name}="([^"]*)"`))?.[1] ?? "");
@@ -54,9 +54,9 @@ export const texts = () => nodes().flatMap(({ text, label }) => [text, label]).f
 
 export const sees = (text, seconds = 20) => until(() => texts().some((item) => item.includes(text)), seconds);
 
-export async function tap(text, { seconds = 25, scroll = false } = {}) {
+export async function tap(text, { seconds = 25, scroll = false, isEveryWindow = false } = {}) {
   const found = await until(() => {
-    const matches = nodes().filter((node) => [node.text, node.label].some((item) => item.startsWith(text)));
+    const matches = nodes(isEveryWindow).filter((node) => [node.text, node.label].some((item) => item.startsWith(text)));
     const node = matches.find(({ bottom, top }) => bottom - top > 8);
     if (!node && scroll) shell("input swipe 500 1500 500 700 300");
     return node;
@@ -113,7 +113,6 @@ export function setNetwork(isOn) {
   shell(`svc wifi ${isOn ? "enable" : "disable"}; svc data ${isOn ? "enable" : "disable"}`);
 }
 
-
 export async function goOnline() {
   setNetwork(true);
   await until(() => /1 received/.test(shell("ping -c 1 -W 2 10.0.2.2")), 90, 2);
@@ -136,23 +135,31 @@ export async function closeProcess() {
   return shell(`pidof ${PKG}`).trim() === "" ? "kill -9" : null;
 }
 
-export async function enterDeepIdle() {
+export async function sleepDeeplyUntil(at) {
   shell("device_config put device_idle min_time_to_alarm 1000");
   shell("settings put global device_idle_constants min_time_to_alarm=1000");
   shell("dumpsys battery unplug");
   lock();
   await sleep(3);
   shell("dumpsys deviceidle enable all");
+  const states = [];
   let answer = "";
-  const isIdle = await until(async () => {
+  while (at - deviceNow() > 4_000) {
     if (deepState() !== "IDLE") answer = shell("dumpsys deviceidle force-idle deep").trim();
-    await sleep(2);
-    return deepState() === "IDLE";
-  }, 45, 1);
-  return isIdle ? "IDLE" : `${deepState()}: ${answer}`;
+    states.push(deepState());
+    await sleep(1);
+  }
+  const isIdle = states.length > 0 && states.at(-1) === "IDLE";
+  const asleep = states.filter((state) => state === "IDLE").length;
+  return { isIdle, detail: isIdle ? `IDLE em ${asleep} de ${states.length} leituras, inclusive na última antes da hora` : `${states.at(-1)}: ${answer} ${idleReport()}` };
 }
 
-export const deepState = () => shell("dumpsys deviceidle get deep").trim();
+const deepState = () => shell("dumpsys deviceidle get deep").trim();
+
+const idleReport = () =>
+  shell("dumpsys deviceidle | grep -E 'min_time_to_alarm|mState|Constraint|mForceIdle|mScreenOn|mCharging'; dumpsys alarm | grep -iE 'nowELAPSED|wake from idle|Next alarm clock|mNextWakeFromIdle'")
+    .replace(/\s+/g, " ")
+    .slice(0, 900);
 
 export function leaveDeepIdle() {
   shell("dumpsys deviceidle unforce");

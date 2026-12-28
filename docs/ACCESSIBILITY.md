@@ -48,7 +48,7 @@ Este documento mapeia cada exigência **obrigatória** do briefing para uma deci
 
 ## 9. Tela do alarme no Android
 
-- Letra a partir de 32 dp no nome do remédio, que cresce com a letra do sistema até 1,5 vez para os dois botões continuarem na tela.
+- Nome do remédio com letra de 34 dp, que cresce com a letra do sistema até 1,25 vez, para os dois botões continuarem na tela. Uma palavra comprida diminui um pouco em vez de quebrar no meio.
 - "Já tomei" é amarelo, cheio e fica dentro do cartão do remédio. "Lembrar daqui a pouco" é só contorno e fica no pé da tela, separado.
 - No TalkBack, cada botão diz o nome e o horário do remédio, e a confirmação é anunciada.
 - Os botões de volume silenciam o toque atual sem baixar o volume do próximo alarme.

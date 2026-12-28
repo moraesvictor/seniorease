@@ -45,6 +45,11 @@ addEventListener("load", announce);
 </script>
 </body></html>`;
 
+const PAGE_HEADERS = {
+  "Content-Type": "text/html; charset=utf-8",
+  "Cache-Control": "private, no-cache, no-store, max-age=0, must-revalidate",
+};
+
 const wait = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds));
 
 async function readBody(request) {
@@ -77,7 +82,7 @@ export async function startServer({ webPort = 8080, apiPort = 8081 } = {}) {
     const { webDelay } = server;
     server.webDelay = 0;
     await wait(webDelay);
-    response.writeHead(200, { "Content-Type": "text/html; charset=utf-8" }).end(page(request.url === "/outra" ? "Segunda página" : "Hoje"));
+    response.writeHead(200, PAGE_HEADERS).end(page(request.url === "/outra" ? "Segunda página" : "Hoje"));
   });
 
   const api = createServer(async (request, response) => {

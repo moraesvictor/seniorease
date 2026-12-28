@@ -21,6 +21,7 @@ object Notices {
   private const val ALARM_CHANNEL = "medication-alarm"
   private const val BACKUP_CHANNEL = "medication-alarm-backup"
   private const val NOTICE_CHANNEL = "medication-notices"
+  private const val QUIET_CHANNEL = "medication-waiting"
   private const val FLAGS = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
 
   fun ringing(context: Context, doses: List<Dose>) = alarm(context, ALARM_CHANNEL, doses)
@@ -33,7 +34,7 @@ object Notices {
   fun waiting(context: Context, state: AlarmState) {
     val doses = state.waiting
     if (doses.isEmpty()) return cancelWaiting(context)
-    val builder = notice(context, "Falta responder", names(doses))
+    val builder = notice(context, "Falta responder", names(doses), QUIET_CHANNEL)
       .setContentIntent(openAlarm(context))
       .setOngoing(true)
       .setOnlyAlertOnce(true)
@@ -120,9 +121,14 @@ object Notices {
     builder.addAction(action("Lembrar daqui a pouco", broadcast(context, snooze)))
   }
 
-  private fun notice(context: Context, title: String, text: String): Notification.Builder {
-    val hidden = base(context, NOTICE_CHANNEL, "SeniorEase", "Há um aviso para você").build()
-    return base(context, NOTICE_CHANNEL, title, text)
+  private fun notice(
+    context: Context,
+    title: String,
+    text: String,
+    channel: String = NOTICE_CHANNEL
+  ): Notification.Builder {
+    val hidden = base(context, channel, "SeniorEase", "Há um aviso para você").build()
+    return base(context, channel, title, text)
       .setVisibility(Notification.VISIBILITY_PRIVATE)
       .setPublicVersion(hidden)
       .setContentIntent(AlarmScheduler.openApp(context))
@@ -153,7 +159,8 @@ object Notices {
       lockscreenVisibility = Notification.VISIBILITY_PUBLIC
     }
     val notices = NotificationChannel(NOTICE_CHANNEL, "Avisos", NotificationManager.IMPORTANCE_DEFAULT)
-    manager(context).createNotificationChannels(listOf(alarm, backup, notices))
+    val quiet = NotificationChannel(QUIET_CHANNEL, "Remédio esperando resposta", NotificationManager.IMPORTANCE_LOW)
+    manager(context).createNotificationChannels(listOf(alarm, backup, notices, quiet))
   }
 
   fun alarmsAllowed(context: Context): Boolean {

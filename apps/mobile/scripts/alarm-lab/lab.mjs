@@ -185,20 +185,21 @@ const scenarios = {
   },
 
   async "Sem internet, aplicativo fechado e sono profundo"() {
-    const at = phone.deviceNow() + 75_000;
+    const at = phone.deviceNow() + 90_000;
     await plan(dose(LOSARTANA, at), dose(VITAMINA, at + 6 * HOUR));
     await phone.goOffline();
     const closed = await phone.closeProcess();
     check("aplicativo fechado de verdade", closed, closed);
-    const state = await phone.enterDeepIdle();
-    check("sono profundo (IDLE)", state === "IDLE", state);
+    const deep = await phone.sleepDeeplyUntil(at);
+    check("sono profundo até a hora do alarme", deep.isIdle, deep.detail);
     await ringsAt(at);
     check("som no canal de alarme", phone.hasSound());
     check("tela cheia sobre o bloqueio", phone.alarmOnTop());
     shot("08-sono-profundo");
     check("faz uma pausa sem resposta", await phone.waitQuiet(75));
-    await phone.enterDeepIdle();
-    check("toca de novo depois da pausa", await phone.waitRing(150));
+    const again = await phone.sleepDeeplyUntil(at + 180_000);
+    check("sono profundo durante a pausa", again.isIdle, again.detail);
+    check("toca de novo depois da pausa", await phone.waitRing(60));
     await sleep(3);
     const tapped = phone.deviceNow();
     await answer("Já tomei");
@@ -278,17 +279,18 @@ const scenarios = {
     await plan(dose(METFORMINA, at));
     await phone.goHome();
     await ringsAt(at);
-    check("aviso aparece por cima", await phone.sees("Já tomei", 10));
+    check("aviso aparece por cima", await until(() => phone.nodes(true).some(({ text }) => text === "Já tomei"), 15));
     shot("15-celular-em-uso");
-    await phone.tap("Já tomei");
+    await phone.tap("Já tomei", { isEveryWindow: true });
     check("confirma pelo aviso e para", (await confirmed(METFORMINA)) && (await phone.waitQuiet(8)));
   },
 
   async "Letra grande"() {
     shell("settings put system font_scale 1.8");
     try {
-      const at = phone.deviceNow() + 50_000;
+      shell(`am force-stop ${PKG}`);
       await connect();
+      const at = phone.deviceNow() + 50_000;
       await plan(dose(LOSARTANA, at), dose(["0b6f7a52-0d53-4d0f-8a5c-444444444444", "Hidroclorotiazida 25 mg", "Meio comprimido depois do almoço, com um copo cheio de água"], at));
       shot("16-letra-grande-site");
       await phone.tap("Abrir ajustes");
@@ -298,9 +300,9 @@ const scenarios = {
       await ringsAt(at);
       check("os dois botões cabem na tela", (await phone.sees("Já tomei", 10)) && (await phone.sees("Lembrar daqui a pouco", 5)));
       shot("18-letra-grande-alarme");
-      await phone.tap(`Já tomei ${LOSARTANA[1]}`);
+      await phone.tap("Já tomei Hidroclorotiazida");
       await sleep(2);
-      await phone.tap("Já tomei Hidroclorotiazida", { scroll: true });
+      await phone.tap(`Já tomei ${LOSARTANA[1]}`, { scroll: true });
       check("chega ao segundo remédio rolando a tela", await until(() => server.confirmations.length === 2, 30));
     } finally {
       shell("settings put system font_scale 1.0");
@@ -413,6 +415,8 @@ const scenarios = {
   },
 
   async "Sair pelo site"() {
+    shell(`am force-stop ${PKG}`);
+    await connect();
     await plan(dose(LOSARTANA, phone.deviceNow() + HOUR));
     check("marca o alarme", phone.armed() === 1, phone.armed());
     await phone.tap("Conta da família");
@@ -452,9 +456,12 @@ for (const [name, run] of Object.entries(scenarios)) {
   shell("cmd statusbar collapse");
 }
 
-const crashes = adb("logcat", "-d", "-v", "time", "AndroidRuntime:E", "*:S").split("\n").filter((line) => line.includes("FATAL"));
+const signs = [`Process: ${PKG},`, `>>> ${PKG} <<<`, `ANR in ${PKG}`, `depends on provider`];
+const crashes = adb("logcat", "-d", "-v", "time")
+  .split("\n")
+  .filter((line) => signs.some((sign) => line.includes(sign)) && line.includes(PKG));
 current = "Fim";
-check("nenhuma quebra do aplicativo", crashes.length === 0, crashes.length);
+check("nenhuma quebra do aplicativo", crashes.length === 0, crashes.length === 0 ? 0 : crashes.join(" ").slice(0, 400));
 note(`Falhas: ${failures}`);
 const header = `### Android ${shell("getprop ro.build.version.release").trim()} (API ${phone.sdk()})`;
 const rows = results.map(({ scenario, name, passed, detail }) => `| ${scenario} | ${name} | ${passed ? "passou" : "FALHOU"} | ${detail.replaceAll("|", "/")} |`);

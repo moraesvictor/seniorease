@@ -20,6 +20,25 @@ const withLocalServers: ConfigPlugin = (config) =>
     return android;
   });
 
+const withoutFontService: ConfigPlugin = (config) =>
+  withAndroidManifest(config, (android) => {
+    const { manifest } = android.modResults;
+    const application = manifest.application?.[0];
+    if (!application) return android;
+    manifest.$["xmlns:tools"] = "http://schemas.android.com/tools";
+    const startup = {
+      $: {
+        "android:name": "androidx.startup.InitializationProvider",
+        "android:authorities": "${applicationId}.androidx-startup",
+        "android:exported": "false" as const,
+        "tools:node": "merge",
+      },
+      "meta-data": [{ $: { "android:name": "androidx.emoji2.text.EmojiCompatInitializer", "tools:node": "remove" } }],
+    };
+    Object.assign(application, { provider: [startup] });
+    return android;
+  });
+
 const config: ExpoConfig = {
   name: "SeniorEase",
   slug: "seniorease",
@@ -55,4 +74,6 @@ const config: ExpoConfig = {
   },
 };
 
-export default isLab ? withLocalServers(withOldestAndroid(config)) : withOldestAndroid(config);
+const app = withoutFontService(withOldestAndroid(config));
+
+export default isLab ? withLocalServers(app) : app;

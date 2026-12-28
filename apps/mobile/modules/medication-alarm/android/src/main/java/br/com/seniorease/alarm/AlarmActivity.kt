@@ -147,7 +147,7 @@ class AlarmActivity : Activity(), AlarmCenter.Listener {
 
   private fun card(dose: Dose) = panel(CREAM).apply {
     if (!dose.isTest) addView(text("Das ${dose.time}", 22f, MUTED))
-    addView(text(dose.name, 34f, INK, true))
+    addView(text(dose.name, 34f, INK, true).also(::keepWordsWhole))
     if (dose.instructions.isNotBlank()) {
       addView(text(dose.instructions, 24f, INK).apply { setPadding(0, dp(6), 0, 0) })
     }
@@ -219,8 +219,15 @@ class AlarmActivity : Activity(), AlarmCenter.Listener {
   }
 
   private fun scale(view: TextView, size: Float) {
-    val fontScale = resources.configuration.fontScale.coerceIn(1f, 1.5f)
+    val fontScale = resources.configuration.fontScale.coerceIn(1f, 1.25f)
     view.setTextSize(TypedValue.COMPLEX_UNIT_DIP, size * fontScale)
+  }
+
+  private fun keepWordsWhole(view: TextView) {
+    val room = resources.displayMetrics.widthPixels - dp(84)
+    val longest = view.text.split(" ").maxOf { view.paint.measureText(it) }
+    if (longest <= room) return
+    view.setTextSize(TypedValue.COMPLEX_UNIT_PX, maxOf(view.textSize * room / longest, dp(24).toFloat()))
   }
 
   private fun font(strong: Boolean): Typeface =

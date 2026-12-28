@@ -6,6 +6,8 @@ const DAY = 24 * 60 * MINUTE;
 export const DOSE_NOW_MINUTES = 15;
 export const DOSE_EARLY_MINUTES = 60;
 export const DOSE_CARRY_HOURS = 12;
+export const DOSE_DELIVERY_DAYS = 7;
+export const DOSE_CLOCK_MINUTES = 5;
 
 export interface ScheduledTime {
   time: string;
@@ -134,6 +136,20 @@ export function isDoseOpen(
   if (scheduledFor.getTime() - now.getTime() > DOSE_EARLY_MINUTES * MINUTE) return false;
   if (date === today) return true;
   return date === addDays(today, -1) && (!forPerson || isDoseCarried(scheduledFor, now));
+}
+
+export type TakenAtProblem = "future" | "expired" | "closed";
+
+export function takenAtProblem(
+  { scheduledFor, timeZone }: { scheduledFor: Date; timeZone: string },
+  takenAt: Date,
+  now: Date,
+): TakenAtProblem | null {
+  const delay = now.getTime() - takenAt.getTime();
+  if (delay < -DOSE_CLOCK_MINUTES * MINUTE) return "future";
+  if (delay > DOSE_DELIVERY_DAYS * DAY) return "expired";
+  const dose = { date: localDate(scheduledFor, timeZone), scheduledFor };
+  return isDoseOpen(dose, { now: takenAt, today: localDate(takenAt, timeZone) }, true) ? null : "closed";
 }
 
 export function slotKey(medicationId: string, date: string, time: string): string {

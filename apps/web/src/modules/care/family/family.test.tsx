@@ -1318,6 +1318,16 @@ describe("Histórico da família", () => {
     expect(screen.getAllByRole("listitem")).toHaveLength(3);
   });
 
+  it("conta quando a confirmação demorou a chegar do celular", async () => {
+    const late = event("e5", { type: "dose_confirmation_late", actorName: "Lúcia", actorIsPerson: true });
+    client.history.mockResolvedValue({ events: [late, created], nextCursor: null });
+    renderPage(<HistoryPage />, "/family/history");
+    const text = "A confirmação de Remédio da pressão (8h) demorou a chegar do celular de Lúcia";
+    expect(await screen.findByText(text)).toBeInTheDocument();
+    click("Mudanças");
+    expect(screen.queryByText(text)).toBeNull();
+  });
+
   it("mostra a dose que ficou sem confirmação e guarda a hora de cada fuso", async () => {
     const missed = event("pressao@2026-12-20T11:00:00.000Z", {
       type: "dose_unconfirmed",

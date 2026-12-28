@@ -10,6 +10,7 @@ import {
   resumeInTimeZone,
   scheduledTimes,
   slotKey,
+  takenAtProblem,
   zonedInstant,
   type MedicationSchedule,
 } from "./dose-schedule";
@@ -249,5 +250,37 @@ describe("datas", () => {
   it("usa o dia local perto da meia-noite", () => {
     expect(localDate(new Date("2026-12-23T02:59:00Z"), SP)).toBe("2026-12-22");
     expect(localDate(new Date("2026-12-23T03:00:00Z"), SP)).toBe("2026-12-23");
+  });
+});
+
+describe("takenAtProblem", () => {
+  const MINUTE = 60_000;
+  const HOUR = 60 * MINUTE;
+  const DAY = 24 * HOUR;
+  const morning = { scheduledFor: new Date("2027-03-10T11:00:00Z"), timeZone: "America/Sao_Paulo" };
+  const night = { scheduledFor: new Date("2027-03-11T02:50:00Z"), timeZone: "America/Sao_Paulo" };
+  const after = (from: Date, milliseconds: number) => new Date(from.getTime() + milliseconds);
+
+  it.each([
+    ["5 minutos à frente", 5 * MINUTE, null],
+    ["mais de 5 minutos à frente", 5 * MINUTE + 1, "future"],
+    ["agora", 0, null],
+    ["há 7 dias", -7 * DAY, null],
+    ["há mais de 7 dias", -7 * DAY - 1, "expired"],
+  ])("relógio %s", (_name, difference, expected) => {
+    const takenAt = after(morning.scheduledFor, 5 * MINUTE);
+    expect(takenAtProblem(morning, takenAt, after(takenAt, -difference))).toBe(expected);
+  });
+
+  it.each([
+    ["uma hora antes", morning, -HOUR, null],
+    ["mais de uma hora antes", morning, -HOUR - 1, "closed"],
+    ["no fim do mesmo dia", morning, 16 * HOUR - 1, null],
+    ["no dia seguinte, depois de 12 horas", morning, 16 * HOUR, "closed"],
+    ["12 horas depois, já no dia seguinte", night, 12 * HOUR, null],
+    ["mais de 12 horas depois, no dia seguinte", night, 12 * HOUR + 1, "closed"],
+  ])("toque %s", (_name, dose, difference, expected) => {
+    const takenAt = after(dose.scheduledFor, difference);
+    expect(takenAtProblem(dose, takenAt, after(takenAt, 2 * DAY))).toBe(expected);
   });
 });

@@ -1,6 +1,6 @@
 import { button, link } from "./support/screens";
 import { expect, test } from "./support/test";
-import { MINUTE, Session, settled, type Person } from "./support/world";
+import { MINUTE, Person, Session, settled, type World } from "./support/world";
 
 type Call = [method: string, path: string, body?: unknown];
 
@@ -98,6 +98,57 @@ test("o celular da pessoa só lê e confirma, mesmo chamando o servidor direto",
     ],
     200,
   );
+});
+
+async function helperWithPhone(world: World) {
+  const { ana, lucia } = await world.family();
+  const jorge = await (await world.account("Jorge")).join(ana, lucia, "responsible");
+  const { personId } = await jorge.ok<{ personId: string }>("GET", "/care/me");
+  await world.sql(
+    `INSERT INTO care_memberships (id, "personId", "userId", role, relationship, position)
+     SELECT gen_random_uuid(), $1, "userId", 'responsible', 'Irmã', 0 FROM care_memberships WHERE "personId" = $2 AND "userId" <> $1`,
+    [personId, lucia.id],
+  );
+  const own = new Person(world, ana, personId, "Jorge");
+  return { ana, lucia, jorge, own, phone: await own.phone() };
+}
+
+test("o celular conectado vale só para a própria pessoa", async ({ world }) => {
+  const { ana, lucia, jorge, own, phone } = await helperWithPhone(world);
+  const { ids, stepId, dose, snapshot } = await prepare({ ana, lucia });
+  await own.medication();
+  const activity = await own.activity("Regar as plantas", ["Encher o regador"]);
+  const key = { medicationId: dose.medicationId, scheduledFor: dose.scheduledFor };
+  const before = await snapshot();
+  const calls = ({ path }: Person): Call[] => [
+    ["GET", `${path}/day`],
+    ["GET", `${path}/alarms`],
+    ["POST", `${path}/doses/confirm`, key],
+    ["POST", `${path}/doses/snooze`, key],
+  ];
+  await expectAll(
+    phone,
+    [
+      ...calls(lucia),
+      ["GET", `${lucia.path.toUpperCase().replace("/CARE/PEOPLE", "/care/people")}/day`],
+      ["PATCH", `/tasks/${ids.taskId}/steps/${stepId}/complete`],
+    ],
+    404,
+  );
+  expect(await snapshot()).toEqual(before);
+  expect((await ana.day(lucia)).doses[0]).toEqual(dose);
+
+  expect(await phone.ok("GET", "/care/me")).toMatchObject({ personId: own.id, access: "device", caringFor: [] });
+  expect(await phone.ok("GET", "/profile")).toMatchObject({ id: own.id });
+  expect(await phone.ok<{ id: string }[]>("GET", "/tasks")).toMatchObject([{ id: activity.id }]);
+  const [mine] = (await phone.alarms(own)).body.alarms;
+  expect((await phone.dose("snooze", own, mine!)).status).toBe(200);
+  expect((await phone.dose("confirm", own, mine!)).status).toBe(200);
+  await expectAll(phone, [["PATCH", `/tasks/${activity.id}/steps/${activity.steps[0]!.id}/complete`]], 200);
+
+  expect(await jorge.ok("GET", "/care/me")).toMatchObject({ caringFor: [{ personId: lucia.id }] });
+  await expectAll(jorge, reads(lucia), 200);
+  expect((await jorge.dose("confirm", lucia, dose)).status).toBe(200);
 });
 
 test("quem é apoio lê, confirma e avisa, mas não muda os cadastros", async ({ world }) => {

@@ -4,7 +4,7 @@ import { LoginDto } from "../auth/dto/login.dto";
 import { RegisterDto } from "../auth/dto/register.dto";
 import { deviceLabel } from "./device-label";
 import { CareTaskDto } from "./dto/care-task.dto";
-import { DoseKeyDto } from "./dto/dose.dto";
+import { ConfirmDoseDto, DoseKeyDto } from "./dto/dose.dto";
 import { CodeDto } from "./dto/invite.dto";
 import { MedicationDto } from "./dto/medication.dto";
 import { UpdateMemberDto } from "./dto/network.dto";
@@ -100,6 +100,17 @@ describe("outras entradas", () => {
     expect(dose("2026-12-22T11:00:00.000Z")).toEqual([]);
     expect(dose("2026-13-22T11:00:00.000Z")).toEqual(["scheduledFor"]);
     expect(dose("amanhã")).toEqual(["scheduledFor"]);
+  });
+
+  it("aceita a hora em que a pessoa tomou, e só se for uma hora de verdade", () => {
+    const confirm = (takenAt?: unknown) =>
+      invalidFields(ConfirmDoseDto, { medicationId: ID, scheduledFor: "2026-12-22T11:00:00.000Z", takenAt });
+    expect(confirm()).toEqual([]);
+    expect(confirm(null)).toEqual([]);
+    expect(confirm("2026-12-22T11:05:00.000Z")).toEqual([]);
+    for (const invalid of ["", "agora", "2026-12-22", "2026-13-22T11:00:00.000Z", 1, ["2026-12-22T11:05:00.000Z"]]) {
+      expect(confirm(invalid)).toEqual(["takenAt"]);
+    }
   });
 
   it("limita a espera e o papel", () => {

@@ -4,6 +4,8 @@ import type { CareOverview } from "@seniorease/domain";
 import { usePathname, useRouter } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ApiError, UNAUTHORIZED_EVENT } from "@/lib/api-client";
+import { watchAlarmStatus } from "@/modules/app-bridge/alarm-status";
+import { announceSession } from "@/modules/app-bridge/app-bridge";
 import { careClient } from "./care-client";
 import { errorText } from "./care-text";
 import { singleLoad } from "./single-load";
@@ -11,9 +13,9 @@ import {
   dropToken,
   endSession,
   expireSession,
-  hasToken,
   isCurrentToken,
   readAccess,
+  readToken,
   rememberAccess,
   type Access,
 } from "./session";
@@ -60,7 +62,8 @@ export function CareProvider({ children }: { children: ReactNode }) {
   }, [router]);
 
   const refresh = useCallback(async () => {
-    if (!hasToken()) {
+    const token = readToken();
+    if (token === null) {
       leave(false);
       return;
     }
@@ -71,6 +74,7 @@ export function CareProvider({ children }: { children: ReactNode }) {
         setAccess(next.access);
         setOverview(next);
         setError(null);
+        if (isCurrentToken(token)) announceSession(next, token);
       } catch (failure) {
         if (failure instanceof ApiError && failure.status === 401) {
           leave(true);
@@ -80,6 +84,8 @@ export function CareProvider({ children }: { children: ReactNode }) {
       }
     });
   }, [loads, leave]);
+
+  useEffect(() => watchAlarmStatus(() => undefined), []);
 
   useEffect(() => {
     setAccess(readAccess());

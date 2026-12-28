@@ -1,6 +1,8 @@
 import { Injectable } from "@nestjs/common";
 import type { CareDoseRecord, Prisma } from "@prisma/client";
 import {
+  addDays,
+  DOSE_DELIVERY_DAYS,
   localDate,
   missedDoses,
   plannedDoses,
@@ -58,6 +60,31 @@ export class CareScheduleService {
       }),
       recordOf: (id, scheduledFor) => byInstant.get(instantKey(id, scheduledFor)),
     };
+  }
+
+  async replaced(
+    client: Prisma.TransactionClient,
+    personId: string,
+    medicationId: string,
+    scheduledFor: Date,
+  ): Promise<PlannedDose<CareSchedule> | undefined> {
+    const versions = await client.careMedicationVersion.findMany({
+      where: {
+        medicationId,
+        medication: { personId },
+        effectiveFrom: { lte: scheduledFor },
+        effectiveUntil: { gte: new Date(scheduledFor.getTime() - DOSE_DELIVERY_DAYS * DAY_MS) },
+      },
+      orderBy: { effectiveFrom: "desc" },
+      include: withRemoval,
+    });
+    return versions
+      .flatMap((version) => {
+        const date = localDate(scheduledFor, version.timeZone);
+        const schedule = { ...version, effectiveUntil: null };
+        return [date, addDays(date, -1)].flatMap((day) => plannedDoses([schedule], day));
+      })
+      .find((dose) => dose.scheduledFor.getTime() === scheduledFor.getTime());
   }
 
   async missed(client: Prisma.TransactionClient, personId: string, query: MissedDosesQuery): Promise<CareEvent[]> {

@@ -1,0 +1,155 @@
+.time-field,
+.time-period {
+  display: flex;
+  flex-direction: column;
+}
+
+.time-field {
+  gap: var(--space-2);
+}
+
+.time-period {
+  gap: calc(var(--space-1) * 0.75);
+}
+
+.time-period-title {
+  display: flex;
+  align-items: center;
+  gap: 0.4em;
+  font-weight: 600;
+}
+
+.time-period-title .se-icon {
+  color: var(--color-primary);
+}
+
+.time-options,
+.time-days,
+.time-halves {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.time-options {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, max(4.6em, 30%)), 1fr));
+}
+
+.time-days {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 7em), 1fr));
+}
+
+.time-halves {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12em), 1fr));
+}
+
+.time-options .se-button,
+.time-days .se-button,
+.time-halves .se-button {
+  justify-content: flex-start;
+  min-height: 56px;
+}
+
+.time-options .se-button {
+  gap: 0.3em;
+  padding-inline: 0.35em;
+}
+
+.time-days .se-button {
+  gap: 0.4em;
+  padding-inline: 0.5em;
+}
+
+.time-options .se-button-mark {
+  width: 1em;
+  height: 1em;
+}
+
+.time-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--gutter);
+  border: 2px solid var(--color-primary);
+  border-radius: var(--radius-large);
+  background: var(--color-surface);
+}
+
+.time-panel-title {
+  font-size: 1.1em;
+  font-weight: 700;
+}
+
+.time-panel-title:focus {
+  outline: none;
+}
+
+.time-panel-title:focus-visible {
+  outline: 4px solid var(--color-focus);
+  outline-offset: 3px;
+}
+
+.time-dials {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: var(--space-1);
+}
+
+.time-dial {
+  display: flex;
+  flex: 0 1 7em;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+  text-align: center;
+}
+
+.time-dial label,
+.time-question {
+  font-weight: 600;
+}
+
+.time-dial label {
+  font-size: min(1em, 6.5vw);
+}
+
+.time-dial .se-input {
+  min-height: 72px;
+  margin: 0;
+  padding: 0;
+  font-size: min(2.2rem, 16vw);
+  font-weight: 700;
+  text-align: center;
+}
+
+.time-dial .se-input::placeholder {
+  color: var(--color-text-muted);
+  font-weight: 400;
+}
+
+.time-colon {
+  align-self: center;
+  margin-top: 0.95em;
+  font-size: min(2.2rem, 12vw);
+  font-weight: 700;
+  line-height: 1;
+}
+
+.time-summary,
+.time-moment {
+  padding: var(--space-2);
+  border-left: 6px solid var(--color-primary);
+  border-radius: 4px var(--radius) var(--radius) 4px;
+  background: var(--color-primary-soft);
+}
+
+.time-moment,
+.time-summary li {
+  font-weight: 700;
+}
+
+.time-summary ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}

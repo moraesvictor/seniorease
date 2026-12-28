@@ -13,6 +13,9 @@ import { ApiError } from "@/lib/api-client";
 import { careClient } from "@/modules/care/care-client";
 import { errorText } from "@/modules/care/care-text";
 import { startSession } from "@/modules/care/session";
+import { InstallBeforePairing } from "@/modules/install/install-before-pairing";
+import { pairInBrowserAnyway, shouldInstallBeforePairing } from "@/modules/install/install-state";
+import { useInstall } from "@/modules/install/use-install";
 
 const CODE_LENGTH = 8;
 
@@ -33,6 +36,10 @@ export default function PairPage() {
   const [error, setError] = useState<string | null>(null);
   const [isWaiting, setIsWaiting] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
+  const start = useRef<HTMLHeadingElement>(null);
+  const install = useInstall();
+  const shouldWarn = install && shouldInstallBeforePairing(install);
+  const [hasContinued, setHasContinued] = useState(false);
   const isBusy = useRef(false);
 
   const look = useCallback(async (value: string) => {
@@ -55,6 +62,7 @@ export default function PairPage() {
   }, []);
 
   useEffect(() => {
+    if (shouldWarn !== false) return;
     function readLink() {
       if (!window.location.hash) return;
       const linked = cleanCode(window.location.hash);
@@ -66,7 +74,11 @@ export default function PairPage() {
     readLink();
     window.addEventListener("hashchange", readLink);
     return () => window.removeEventListener("hashchange", readLink);
-  }, [look]);
+  }, [look, shouldWarn]);
+
+  useEffect(() => {
+    if (hasContinued) start.current?.focus();
+  }, [hasContinued]);
 
   useEffect(() => {
     if (found) heading.current?.focus();
@@ -101,6 +113,13 @@ export default function PairPage() {
     setError("Este celular não foi conectado. O mesmo código ainda serve: use no celular da pessoa certa antes de ele vencer.");
   }
 
+  function handleContinue() {
+    pairInBrowserAnyway();
+    setHasContinued(true);
+  }
+
+  if (install && shouldWarn) return <InstallBeforePairing device={install.device} onContinue={handleContinue} />;
+
   if (found) {
     return (
       <AuthShell>
@@ -124,7 +143,9 @@ export default function PairPage() {
   return (
     <AuthShell>
       <BackToStart />
-      <h1>Digite o código que aparece no celular da rede de apoio</h1>
+      <h1 ref={start} tabIndex={-1} className="pe-focus">
+        Digite o código que aparece no celular da rede de apoio
+      </h1>
       <form className="se-form" onSubmit={handleSubmit} noValidate>
         <Input
           label="Código de 8 letras e números"

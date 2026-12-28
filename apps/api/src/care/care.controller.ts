@@ -217,7 +217,6 @@ export class CareController {
   }
 
   @Post("people/:personId/doses/undo")
-  @DeviceAllowed()
   @HttpCode(200)
   undoDose(
     @CurrentUser() actor: Actor,

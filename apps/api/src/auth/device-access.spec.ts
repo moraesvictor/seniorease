@@ -15,7 +15,6 @@ const DEVICE_ROUTES = [
   "PATCH /tasks/:taskId/steps/:stepId/complete",
   "POST /care/people/:personId/doses/confirm",
   "POST /care/people/:personId/doses/snooze",
-  "POST /care/people/:personId/doses/undo",
 ];
 
 const PUBLIC_ROUTES = [

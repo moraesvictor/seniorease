@@ -21,8 +21,9 @@ import { CareEventsService } from "./care-events.service";
 import { CareScheduleService, type CarePlan, type CareSchedule } from "./care-schedule.service";
 import type { DoseKeyDto } from "./dto/dose.dto";
 
-const SNOOZE_REPEAT_MS = 60_000;
 const SNOOZE_MS = 10 * 60_000;
+const PHONE_CLOCK_TOLERANCE_MS = 60_000;
+const SNOOZE_REPEAT_MS = SNOOZE_MS - PHONE_CLOCK_TOLERANCE_MS;
 
 @Injectable()
 export class CareDosesService {
@@ -98,7 +99,8 @@ export class CareDosesService {
       const record = await tx.careDoseRecord.findFirst({ where });
       if (record?.confirmedAt) {
         if (!canUndoConfirmation(context.relation, record.confirmedById === actorId)) {
-          throw new ForbiddenException(`Só ${record.confirmedByName} ou quem é responsável pode desfazer.`);
+          const who = record.confirmedById === personId ? "Só" : `Só ${record.confirmedByName} ou`;
+          throw new ForbiddenException(`${who} quem é responsável pode desfazer.`);
         }
         await tx.careDoseRecord.updateMany({
           where,

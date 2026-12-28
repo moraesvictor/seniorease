@@ -83,6 +83,7 @@ export default function FamilyDaysPage() {
 
       <div className="se-section">
         {isLoaded && isRecent && <p>Para confirmar ou desfazer, volte para Hoje.</p>}
+        {isLoaded && !isRecent && <p>Só dá para confirmar ou desfazer os remédios de hoje e de ontem.</p>}
         <div className="se-actions">
           <ButtonLink href="/family" variant="secondary">
             Voltar para Hoje

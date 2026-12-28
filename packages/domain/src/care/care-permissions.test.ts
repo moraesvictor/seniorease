@@ -34,9 +34,15 @@ describe("decideCareAccess", () => {
     }
   });
 
-  it("deixa a pessoa desfazer as próprias doses, mas não mexer na rede", () => {
+  it("deixa a pessoa desfazer só quando ninguém é responsável por ela, e nunca mexer na rede", () => {
     expect(canRemoveMember(managed, false)).toBe(false);
-    expect(canUndoConfirmation(managed, false)).toBe(true);
+    expect(canUndoConfirmation(managed, true)).toBe(false);
+    expect(canUndoConfirmation(managed, false)).toBe(false);
+    expect(canUndoConfirmation(unmanaged, true)).toBe(true);
+  });
+
+  it("deixa quem é responsável desfazer a confirmação de qualquer pessoa", () => {
+    expect(canUndoConfirmation(responsible, false)).toBe(true);
   });
 
   it("limita o apoio ao que é dele", () => {

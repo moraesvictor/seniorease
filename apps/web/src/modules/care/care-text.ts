@@ -1,9 +1,9 @@
 import type { CareMember } from "@seniorease/domain";
 import { ApiError } from "@/lib/api-client";
 
-export function joinNames(names: string[]) {
+export function joinNames(names: string[], conjunction: "e" | "ou" = "e") {
   if (names.length < 2) return names[0] ?? "";
-  return `${names.slice(0, -1).join(", ")} e ${names[names.length - 1]}`;
+  return `${names.slice(0, -1).join(", ")} ${conjunction} ${names[names.length - 1]}`;
 }
 
 export function firstName(name: string) {

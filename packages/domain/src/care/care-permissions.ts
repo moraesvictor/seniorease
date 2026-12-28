@@ -24,5 +24,5 @@ export function canRemoveMember(relation: CareRelation, isOwnMembership: boolean
 }
 
 export function canUndoConfirmation(relation: CareRelation, isOwnConfirmation: boolean): boolean {
-  return relation.kind === "self" || canRemoveMember(relation, isOwnConfirmation);
+  return relation.kind === "self" ? !relation.managed : canRemoveMember(relation, isOwnConfirmation);
 }

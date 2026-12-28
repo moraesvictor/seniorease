@@ -1,4 +1,4 @@
-import { button, link, region } from "./support/screens";
+import { alert, choosePlace, chosenPlace, button, link, region } from "./support/screens";
 import { expect, test } from "./support/test";
 import { MINUTE, settled } from "./support/world";
 
@@ -48,11 +48,17 @@ test.describe("perto da meia-noite", () => {
     await expect(region(phone, "Losartana")).toContainText("Agora, 23h50 de ontem");
     await button(phone, "Já tomei").click();
     await expect(region(phone, "Tudo certo!")).toContainText("Losartana, ontem às 23h50");
-    await button(phone, "Desfazer").click();
+    const family = await world.open(ana);
+    await button(family, "Desfazer: Losartana, 23h50 de ontem").click();
+    await expect(region(family, "Precisa de atenção")).toBeVisible();
+    await expect.poll(async () => (await ana.day(lucia, "2027-03-10")).doses[0]?.confirmedBy).toBeNull();
+    await world.travel(MINUTE);
+    await expect(region(phone, "Losartana")).toContainText("Agora, 23h50 de ontem");
     await button(phone, "Já tomei").click();
     await expect(phone.getByRole("heading", { name: "Tudo certo!" })).toBeVisible();
     await phone.reload();
-    await expect(button(phone, "Desfazer Losartana, 23h50 de ontem")).toBeVisible();
+    await expect(region(phone, "Já confirmados")).toContainText("Ontem, 23h50");
+    await expect(button(phone, /desfazer/i)).toHaveCount(0);
     expect((await ana.day(lucia, "2027-03-10")).doses[0]?.status).toBe("confirmed");
   });
 
@@ -68,7 +74,8 @@ test.describe("perto da meia-noite", () => {
     await expect(button(phone, /ontem/)).toHaveCount(1);
     expect((await session.dose("confirm", lucia, morning!)).status).toBe(400);
     expect((await session.dose("confirm", lucia, night!)).status).toBe(200);
-    expect((await session.dose("undo", lucia, night!)).status).toBe(200);
+    expect((await session.dose("undo", lucia, night!)).status).toBe(403);
+    expect((await ana.dose("undo", lucia, night!)).status).toBe(200);
     await world.travelTo("2027-03-11T11:51:00-03:00");
     await expect(phone.getByText(/ontem/i)).toHaveCount(0);
     expect((await session.dose("confirm", lucia, night!)).status).toBe(400);
@@ -129,18 +136,47 @@ test.describe("no dia da mudança para o horário de verão", () => {
 test("o cadastro já vem com o fuso de quem cadastra e deixa escolher outro", async ({ world }) => {
   const ana = await world.account("Ana");
   const page = await world.open(ana, { path: "/family/new-person", timezoneId: "America/Cuiaba" });
-  const field = page.getByLabel("Horário do lugar onde a pessoa mora");
-  await expect(field).toHaveValue("America/Cuiaba");
-  await expect(page.getByText("Horário de Cuiabá. Hora de lá agora: 9h05.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Sim, no mesmo", pressed: true })).toBeVisible();
+  await expect(chosenPlace(page)).toHaveText("Horário de CuiabáIgual ao seuLá agora 9h05");
   await page.getByLabel("Nome da pessoa").fill("Lúcia");
   await page.getByLabel(/^Você é o quê dela/).fill("Filha");
-  await field.selectOption({ label: "Horário do Recife" });
-  await expect(page.getByText("Horário do Recife. Hora de lá agora: 10h05.")).toBeVisible();
   await page.getByRole("checkbox").check();
+  await button(page, "Não, em outro lugar").click();
+  await button(page, "Cadastrar e conectar o celular").click();
+  await expect(alert(page)).toHaveText("Procure e escolha o lugar onde a pessoa mora.");
+  await choosePlace(page, "Recife", /^Recife/);
+  await expect(chosenPlace(page)).toHaveText("RecifeHorário do RecifeLá agora 10h05");
   await button(page, "Cadastrar e conectar o celular").click();
   await expect(page.getByRole("heading", { name: "Cadastro de Lúcia pronto" })).toBeVisible();
   await link(page, "Cadastrar remédios").click();
   await expect(page.getByText("As horas seguem o relógio de Lúcia: Horário do Recife.")).toBeVisible();
+});
+
+test("a busca de lugares mostra a hora de cada um e separa quem tem horas diferentes", async ({ world }) => {
+  const { ana, lucia } = await world.family();
+  const page = await world.open(ana, { path: "/family/time-zone" });
+  await button(page, "Não, em outro lugar").click();
+  const search = page.getByLabel("Em que cidade, estado ou país?");
+  const results = page.getByRole("list", { name: "Lugares encontrados" }).getByRole("listitem");
+  const expected: [string, string[]][] = [
+    ["amazonas", ["Amazonas, maior parte", "9h05", "Amazonas, parte oeste", "8h05"]],
+    ["acre", ["Acre", "8h05"]],
+    ["noronha", ["Fernando de Noronha", "11h05"]],
+    ["portugal", ["Portugal, continente e Madeira", "13h05", "Portugal, Açores", "12h05"]],
+  ];
+  for (const [text, places] of expected) {
+    await search.fill(text);
+    for (let index = 0; index < places.length; index += 2) {
+      await expect(results.nth(index / 2)).toContainText(places[index]!);
+      await expect(results.nth(index / 2)).toContainText(places[index + 1]!);
+    }
+  }
+  await search.fill("lugar nenhum");
+  await expect(page.getByText("Não achamos esse lugar. Procure pelo estado ou pelo país.")).toBeVisible();
+  await choosePlace(page, "Acre", /^Acre/);
+  await button(page, "Mudar horário").click();
+  await expect(page.getByText("As horas seguem o relógio de Lúcia: Horário de Rio Branco.")).toBeVisible();
+  expect((await ana.day(lucia)).timeZone).toBe("America/Rio_Branco");
 });
 
 test("mudar o fuso com uma dose esperando não repete, não perde e guarda o passado", async ({ world }) => {
@@ -156,7 +192,8 @@ test("mudar o fuso com uma dose esperando não repete, não perde e guarda o pas
 
   const page = await world.open(ana, { path: "/family/medications" });
   await link(page, "Mudar o horário do lugar").click();
-  await page.getByLabel("Horário do lugar onde Lúcia mora").selectOption({ label: "Horário de Manaus" });
+  await expect(page.getByText("Hoje está assim: Horário de Brasília. É o mesmo horário que você.")).toBeVisible();
+  await choosePlace(page, "Amazonas", /^Amazonas, maior parte/);
   await button(page, "Mudar horário").click();
   await expect(page.getByText("As horas seguem o relógio de Lúcia: Horário de Manaus.")).toBeVisible();
 

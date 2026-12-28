@@ -8,6 +8,7 @@ import { Waiting } from "@/components/waiting";
 import { useCare } from "@/modules/care/care-provider";
 import { LoadError } from "@/modules/care/family/ui";
 import { PeopleHelped, ProfileType } from "@/modules/care/profile-type";
+import { InstallSection } from "@/modules/install/install-invite";
 import { useProfile } from "@/modules/profile/use-profile";
 
 export default function ProfilePage() {
@@ -70,6 +71,8 @@ export default function ProfilePage() {
         </dl>
         <p className="se-muted">Para ajustar isso, vá até o Painel.</p>
       </Card>
+
+      <InstallSection />
 
       <section className="se-section se-apart" aria-labelledby="delete-heading">
         <h2 id="delete-heading">Excluir minha conta</h2>

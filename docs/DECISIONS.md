@@ -130,3 +130,19 @@ Cada ADR corresponde a uma decisão discutida e fechada em conjunto durante o pl
 - Adicionar o toggle de `reducedMotion` sem nenhuma animação real para controlar — rejeitado por criar uma configuração decorativa, sem efeito observável, o que não cumpre de fato "animações... controláveis".
 
 **Consequências:** o Painel de Personalização agora tem paridade completa de funcionalidade entre Web e Mobile (as 6 opções do item 1 do briefing nas duas plataformas); a seção de lembretes do Perfil Mobile volta a ser alcançável assim que o usuário liga o modo avançado. `FeedbackBanner` (Mobile) e chamadas em `TasksScreen`/`ProfileScreen` precisaram passar a receber `reducedMotion` como prop.
+
+---
+
+## ADR 0010: O site pode ser instalado como aplicativo (PWA)
+
+**Contexto:** a família e a pessoa idosa abrem o SeniorEase pelo navegador do celular. O aplicativo Expo ficou só com as funções do hackathon e precisa de instalação manual a cada versão.
+
+**Decisão:** o próprio site é instalável. `app/manifest.ts` descreve o aplicativo e os ícones em `public/icons` saem do desenho de `app/icon.svg`. Nos ícones `maskable` e no `apple-icon.png` o fundo vai até a borda e o sol fica no círculo central de 80%, porque o sistema corta os cantos.
+
+O ícone abre `/open`, que só decide o destino: celular da pessoa idosa vai para `/today`, conta conectada vai para `/family` e os demais veem a primeira tela. Quem abre `/` pelo navegador continua com o comportamento de antes.
+
+**Alternativas consideradas:**
+- Abrir `/` e descobrir por `display-mode` se veio do ícone: a pergunta da primeira tela piscaria antes do destino, e "Voltar ao início" dentro do aplicativo deixaria de funcionar para quem tem conta.
+- Continuar com o aplicativo Expo: seriam duas versões das telas para manter, e ele não se atualiza sozinho.
+
+**Consequências:** em tela cheia não existe botão voltar no iPhone, então toda tela precisa de uma saída própria (há um teste para isso). A página usa a tela toda (`viewport-fit=cover`) e soma as áreas seguras nas margens. No iPhone, o aplicativo instalado não enxerga o que foi guardado pelo Safari: instale primeiro e conecte depois.

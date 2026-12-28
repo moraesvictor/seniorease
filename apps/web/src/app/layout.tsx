@@ -1,7 +1,8 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import type { ReactNode } from "react";
 import { AccessibilityProvider } from "../accessibility/accessibility-provider";
+import { APP_DESCRIPTION, BRAND_COLOR } from "../modules/app/identity";
 import "./globals.css";
 import "./person.css";
 
@@ -16,8 +17,13 @@ const atkinson = localFont({
 
 export const metadata: Metadata = {
   title: "SeniorEase",
-  description: "Remédios e tarefas do dia organizados em telas simples para pessoas idosas",
+  description: APP_DESCRIPTION,
+  applicationName: "SeniorEase",
+  appleWebApp: { capable: true, title: "SeniorEase", statusBarStyle: "default" },
+  other: { "apple-mobile-web-app-capable": "yes" },
 };
+
+export const viewport: Viewport = { themeColor: BRAND_COLOR, viewportFit: "cover" };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (

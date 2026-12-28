@@ -122,7 +122,7 @@ test("site e API respondem com os cabeçalhos combinados", async ({ world }) => 
     expect(headers.has("x-powered-by")).toBe(false);
   }
   const page = await world.open(null, { path: "/nao-existe" });
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("404");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Esta página não existe");
   await page.goto("/login");
   expect(await page.evaluate(() => [...document.fonts].some(({ status }) => status === "loaded"))).toBe(true);
 });

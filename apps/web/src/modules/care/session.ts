@@ -21,6 +21,11 @@ export function readAccess(): Access | null {
 
 export const rememberAccess = (access: Access) => window.localStorage.setItem(ACCESS_KEY, access);
 
+export function startPath() {
+  if (readAccess() === "device") return "/today";
+  return hasToken() ? HOME : "/";
+}
+
 export function startSession(token: string, access: Access) {
   window.localStorage.setItem(TOKEN_KEY, token);
   rememberAccess(access);

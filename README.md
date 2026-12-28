@@ -27,12 +27,13 @@ Fictional data.
 - **Family view.** Doses without confirmation come first. "Not confirmed" is never shown as "not taken", because the app cannot know that.
 - **Support network.** Responsible members change the routine; supporters follow it and help confirm. The server refuses changes from anyone else, including the older person's phone.
 - **History.** Who confirmed, postponed or changed something, and when. Events cannot be edited.
+- **Installable.** The site can be added to the home screen. The icon opens the day on the older person's phone and the family view on a signed-in phone.
 - **Data deletion.** A responsible member can delete a person and all their records, and anyone can delete their own account.
 - **Personalisation.** Font size, contrast, spacing, simpler navigation and reduced motion apply immediately.
 
 ## Technical decisions
 
-The full reasoning is in nine decision records in [docs/DECISIONS.md](docs/DECISIONS.md) (Portuguese). The main ones:
+The full reasoning is in ten decision records in [docs/DECISIONS.md](docs/DECISIONS.md) (Portuguese). The main ones:
 
 - **Doses are calculated, not stored in advance.** The schedule keeps versions, so editing a medication never rewrites the past. Each dose keeps its own time zone, including daylight saving changes.
 - **Safe when two people act at once.** Changes to one person's routine run one at a time, and the first confirmation wins.

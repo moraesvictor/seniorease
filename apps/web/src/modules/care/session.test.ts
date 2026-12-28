@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { readPersonDraft, savePersonDraft } from "./family/person-draft";
-import { endSession, expireSession, forgetAccount, internalPath, sessionExpired, signOut, startSession, takeReturnPath } from "./session";
+import { endSession, expireSession, forgetAccount, internalPath, sessionExpired, signOut, startPath, startSession, takeReturnPath } from "./session";
 
 describe("volta depois de entrar", () => {
   afterEach(() => {
@@ -52,5 +52,28 @@ describe("volta depois de entrar", () => {
     null,
   ])("troca %s pela tela da família", (path) => {
     expect(internalPath(path)).toBe("/family");
+  });
+});
+
+describe("tela de abertura do aplicativo", () => {
+  afterEach(() => window.localStorage.clear());
+
+  it("celular da pessoa idosa vai para Hoje, mesmo se precisar conectar de novo", () => {
+    startSession("token", "device");
+    expect(startPath()).toBe("/today");
+    window.localStorage.removeItem("seniorease:token");
+    expect(startPath()).toBe("/today");
+  });
+
+  it("conta conectada vai para Família", () => {
+    startSession("token", "account");
+    expect(startPath()).toBe("/family");
+  });
+
+  it("sem ninguém conectado, e depois de sair, mostra a primeira tela", () => {
+    expect(startPath()).toBe("/");
+    startSession("token", "account");
+    signOut();
+    expect(startPath()).toBe("/");
   });
 });

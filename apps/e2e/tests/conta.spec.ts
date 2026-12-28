@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { Page } from "@playwright/test";
-import { alert, button, link, logIn, signUp } from "./support/screens";
+import { choosePlace, chosenPlace, alert, button, link, logIn, signUp } from "./support/screens";
 import { expect, test } from "./support/test";
 import { DAY } from "./support/world";
 
@@ -224,13 +224,14 @@ test("o cadastro começado volta preenchido, sem a concordância, até sair da c
   const name = page.getByLabel("Nome da pessoa");
   await name.fill("Lúcia");
   await page.getByLabel(/^Você é o quê dela/).fill("Filha");
-  await page.getByLabel("Horário do lugar onde a pessoa mora").selectOption("America/Manaus");
+  await choosePlace(page, "Manaus", /^Manaus/);
   await page.getByRole("checkbox").check();
   await page.reload();
   await expect(page.getByRole("heading", { name: "Guardamos o que você já escreveu" })).toBeVisible();
   await expect(name).toHaveValue("Lúcia");
   await expect(page.getByLabel(/^Você é o quê dela/)).toHaveValue("Filha");
-  await expect(page.getByLabel("Horário do lugar onde a pessoa mora")).toHaveValue("America/Manaus");
+  await expect(page.getByRole("button", { name: "Não, em outro lugar", pressed: true })).toBeVisible();
+  await expect(chosenPlace(page)).toContainText("Horário de Manaus");
   await expect(page.getByRole("checkbox")).not.toBeChecked();
 
   await button(page, "Começar de novo").click();

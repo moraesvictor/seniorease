@@ -137,6 +137,11 @@ for (const { name, viewport, large } of looks) {
       await page.getByLabel("Dia", { exact: true }).fill("2027-03-12");
       await addOtherTime(page, "22:30");
       await check(page, "formulário de atividade", large);
+      await page.goto("/family/time-zone");
+      await button(page, "Não, em outro lugar").click();
+      await page.getByLabel("Em que cidade, estado ou país?").fill("amazonas");
+      await expect(page.getByRole("list", { name: "Lugares encontrados" })).toBeVisible();
+      await check(page, "busca de lugares", large);
       await page.goto("/family/device");
       await button(page, /^Desconectar/).click();
       await page.getByRole("alertdialog").getByRole("button", { name: "Desconectar" }).click();

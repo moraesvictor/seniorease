@@ -365,12 +365,6 @@
   overflow-wrap: anywhere;
 }
 
-.fam-select {
-  font: inherit;
-  font-weight: 400;
-  text-overflow: ellipsis;
-}
-
 .fam-event + .fam-event {
   border-top: 2px solid var(--color-border);
 }

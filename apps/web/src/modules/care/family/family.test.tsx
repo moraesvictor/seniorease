@@ -170,6 +170,11 @@ function renderPage(page: ReactNode, pathname = "/family") {
 const click = (name: string | RegExp) => fireEvent.click(screen.getByRole("button", { name }));
 const type = (label: string | RegExp, value: string) =>
   fireEvent.change(screen.getByLabelText(label), { target: { value } });
+const chosenPlace = () => screen.getByRole("group", { name: "Horário escolhido" });
+const choosePlace = (text: string, name: RegExp) => {
+  type("Em que cidade, estado ou país?", text);
+  click(name);
+};
 const confirmDialog = (name: string) =>
   fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name }));
 
@@ -461,15 +466,21 @@ describe("Fuso da pessoa", () => {
   it("muda o horário do lugar e volta para os remédios", async () => {
     client.changeTimeZone.mockResolvedValue({ ...overview, caringFor: [{ ...lucia, timeZone: "America/Manaus" }] });
     renderPage(<TimeZonePage />, "/family/time-zone");
-    const field = await screen.findByLabelText("Horário do lugar onde Lúcia mora");
-    expect(within(field).getAllByRole("group").map((group) => group.getAttribute("label"))).toEqual([
-      "Brasil",
-      "Outros lugares",
-    ]);
+    const question = await screen.findByRole("group", { name: "Lúcia está no mesmo horário que você?" });
+    expect(within(question).getByRole("button", { pressed: true })).toHaveTextContent("Sim, no mesmo");
+    expect(screen.getByText("Hoje está assim: Horário de Brasília. É o mesmo horário que você.")).toBeInTheDocument();
     click("Mudar horário");
     expect(screen.getByRole("alert")).toHaveTextContent("Escolha um horário diferente");
-    type("Horário do lugar onde Lúcia mora", "America/Manaus");
-    expect(screen.getByText(/^Horário de Manaus\. Hora de lá agora:/)).toBeInTheDocument();
+    click("Não, em outro lugar");
+    expect(screen.getByLabelText("Em que cidade, estado ou país?")).toHaveFocus();
+    click("Mudar horário");
+    expect(screen.getByRole("alert")).toHaveTextContent("Procure e escolha o lugar");
+    type("Em que cidade, estado ou país?", "Nárnia");
+    expect(screen.getByText(/Não achamos esse lugar/)).toBeInTheDocument();
+    choosePlace("manaus", /^Manaus/);
+    expect(chosenPlace()).toHaveTextContent(/^ManausHorário de ManausLá agora \d+h/);
+    expect(chosenPlace()).toHaveFocus();
+    expect(client.changeTimeZone).not.toHaveBeenCalled();
     click("Mudar horário");
     await waitFor(() => expect(navigation.push).toHaveBeenCalledWith("/family/medications"));
     expect(client.changeTimeZone).toHaveBeenCalledWith("lucia", "America/Manaus");
@@ -479,7 +490,20 @@ describe("Fuso da pessoa", () => {
     window.localStorage.setItem("seniorease:family-person", "jorge");
     renderPage(<TimeZonePage />, "/family/time-zone");
     expect(await screen.findByText("Só quem é responsável pode mudar o horário.")).toBeInTheDocument();
-    expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Não, em outro lugar" })).not.toBeInTheDocument();
+  });
+
+  it("horário salvo fora da lista aparece, não é chamado de igual e pode ser mantido", async () => {
+    client.overview.mockResolvedValue({ ...overview, caringFor: [{ ...lucia, timeZone: "Pacific/Fiji" }] });
+    renderPage(<TimeZonePage />, "/family/time-zone");
+    expect(await screen.findByText("Hoje está assim: Horário de Fiji.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Não, em outro lugar", pressed: true })).toBeInTheDocument();
+    expect(chosenPlace()).toHaveTextContent("Horário de Fiji");
+    click("Procurar outro lugar");
+    click("Deixar como estava");
+    expect(chosenPlace()).toHaveTextContent("Horário de Fiji");
+    click("Mudar horário");
+    expect(screen.getByRole("alert")).toHaveTextContent("Escolha um horário diferente");
   });
 });
 
@@ -852,7 +876,8 @@ describe("Cadastro da pessoa e do celular", () => {
     expect(client.createPerson).not.toHaveBeenCalled();
 
     fireEvent.click(screen.getByRole("checkbox"));
-    type("Horário do lugar onde a pessoa mora", "America/Manaus");
+    click("Não, em outro lugar");
+    choosePlace("Amazonas", /^Amazonas, maior parte/);
     click("Cadastrar e conectar o celular");
     await act(() => vi.advanceTimersByTimeAsync(0));
     expect(client.createPerson).toHaveBeenCalledWith({ name: "Lúcia", relationship: "filha", consentConfirmed: true, timeZone: "America/Manaus" });
@@ -999,7 +1024,8 @@ describe("Rascunho do cadastro", () => {
     const view = await open();
     type("Nome da pessoa", "Lúcia");
     type(/Você é o quê dela/, "filha");
-    type("Horário do lugar onde a pessoa mora", "America/Manaus");
+    click("Não, em outro lugar");
+    choosePlace("Amazonas", /^Amazonas, maior parte/);
     fireEvent.click(screen.getByRole("checkbox"));
     return view;
   };
@@ -1019,11 +1045,14 @@ describe("Rascunho do cadastro", () => {
     expect(screen.getByRole("heading", { name: "Guardamos o que você já escreveu" })).toBeInTheDocument();
     expect(screen.getByLabelText("Nome da pessoa")).toHaveValue("Lúcia");
     expect(screen.getByLabelText(/Você é o quê dela/)).toHaveValue("filha");
-    expect(screen.getByLabelText("Horário do lugar onde a pessoa mora")).toHaveValue("America/Manaus");
+    expect(screen.getByRole("button", { name: "Não, em outro lugar", pressed: true })).toBeInTheDocument();
+    expect(chosenPlace()).toHaveTextContent("Horário de Manaus");
     expect(screen.getByRole("checkbox")).not.toBeChecked();
 
     click("Começar de novo");
     expect(screen.getByLabelText("Nome da pessoa")).toHaveValue("");
+    expect(screen.getByRole("button", { name: "Sim, no mesmo", pressed: true })).toBeInTheDocument();
+    expect(chosenPlace()).toHaveTextContent("Horário de Brasília");
     expect(screen.queryByRole("button", { name: "Começar de novo" })).not.toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 1 })).toHaveFocus();
     expect(window.localStorage.getItem(DRAFT_KEY)).toBeNull();

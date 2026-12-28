@@ -65,6 +65,16 @@ export async function chooseTimes(page: Page, times: string[]) {
   await expect(chosenTimes(page)).toHaveCount(times.length);
 }
 
+export const chosenPlace = (page: Page) => page.getByRole("group", { name: "Horário escolhido" });
+
+export async function choosePlace(page: Page, text: string, name: RegExp) {
+  const search = page.getByLabel("Em que cidade, estado ou país?");
+  if ((await search.count()) === 0) await button(page, "Não, em outro lugar").click();
+  await search.fill(text);
+  await button(page, name).click();
+  await expect(chosenPlace(page)).toBeFocused();
+}
+
 export async function saveMedication(page: Page) {
   await button(page, "Conferir e salvar").click();
   await expect(page.getByRole("heading", { name: "Confira antes de salvar" })).toBeVisible();

@@ -17,6 +17,7 @@ export interface HistoryDay {
 
 const ACTIVITY_TYPES: CareHistoryType[] = [
   "dose_confirmed",
+  "dose_confirmation_late",
   "dose_undone",
   "dose_snoozed",
   "dose_claimed",
@@ -55,6 +56,8 @@ export function describeEvent(event: CareEvent, personName: string) {
       return `${dose}: não confirmado`;
     case "dose_confirmed":
       return `${actorName} confirmou ${dose}${actorIsPerson ? "" : ` no lugar de ${personName}`}`;
+    case "dose_confirmation_late":
+      return `A confirmação de ${dose} demorou a chegar do celular de ${personName}`;
     case "dose_undone":
       return `${actorName} desfez a confirmação de ${dose}`;
     case "dose_snoozed":

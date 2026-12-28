@@ -1,6 +1,7 @@
 import { randomInt, randomUUID } from "node:crypto";
 import { expect, type Browser, type BrowserContext, type Page } from "@playwright/test";
 import type {
+  CareAlarms,
   CareDay,
   CaredPerson,
   CareHistoryPage,
@@ -37,12 +38,21 @@ interface PhoneOptions {
   viewport?: { width: number; height: number };
   timezoneId?: string;
   path?: string;
+  inApp?: boolean;
+}
+
+export interface AppMessage {
+  type: string;
+  access?: string | null;
+  token?: string;
+  personId?: string;
 }
 
 export class World {
   private offset: number;
   private readonly contexts: BrowserContext[] = [];
   private readonly crashes: string[] = [];
+  private readonly messages = new Map<Page, AppMessage[]>();
   readonly address = `10.${randomInt(256)}.${randomInt(256)}.${randomInt(1, 255)}`;
 
   constructor(
@@ -72,7 +82,7 @@ export class World {
   }
 
   async open(session: Session | null, options: PhoneOptions = {}) {
-    const { viewport = PHONE, timezoneId = "America/Sao_Paulo", path = session?.home ?? "/" } = options;
+    const { viewport = PHONE, timezoneId = "America/Sao_Paulo", path = session?.home ?? "/", inApp = false } = options;
     const context = await this.browser.newContext({
       viewport,
       timezoneId,
@@ -85,12 +95,34 @@ export class World {
     this.contexts.push(context);
     await context.clock.install({ time: this.now() });
     const page = await context.newPage();
+    if (inApp) await this.connectApp(page);
     page.on("pageerror", (error) => this.crashes.push(String(error)));
     page.on("console", (message) => {
       if (message.text().includes("Content Security Policy")) this.crashes.push(message.text());
     });
     await page.goto(path);
     return page;
+  }
+
+  private async connectApp(page: Page) {
+    const messages: AppMessage[] = [];
+    this.messages.set(page, messages);
+    await page.exposeFunction("receiveInApp", (message: string) => void messages.push(JSON.parse(message)));
+    await page.addInitScript(() => {
+      const { receiveInApp } = window as unknown as { receiveInApp: (message: string) => void };
+      Object.assign(window, {
+        SeniorEaseApp: { platform: "android", version: "1.0.0" },
+        ReactNativeWebView: { postMessage: receiveInApp },
+      });
+    });
+  }
+
+  sentToApp(page: Page) {
+    return this.messages.get(page) ?? [];
+  }
+
+  async sendFromApp(page: Page, detail: object) {
+    await page.evaluate((message) => window.dispatchEvent(new CustomEvent("seniorease:app", { detail: message })), detail);
   }
 
   async account(name: string) {
@@ -170,6 +202,14 @@ export class Session {
 
   day(person: Person, date?: string) {
     return this.ok<CareDay>("GET", `${person.path}/day${date ? `?date=${date}` : ""}`);
+  }
+
+  alarms(person: Person, days?: number | string) {
+    return this.send<CareAlarms>("GET", `${person.path}/alarms${days === undefined ? "" : `?days=${days}`}`);
+  }
+
+  taken(person: Person, { medicationId, scheduledFor }: Pick<Dose, "medicationId" | "scheduledFor">, takenAt: string) {
+    return this.send<CareDay>("POST", `${person.path}/doses/confirm`, { medicationId, scheduledFor, takenAt });
   }
 
   dose(action: "confirm" | "undo" | "snooze" | "claim", person: Person, dose: Pick<Dose, "medicationId" | "scheduledFor">) {

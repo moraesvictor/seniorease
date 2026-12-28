@@ -3,26 +3,36 @@ import type { CareDoseRecord, Prisma } from "@prisma/client";
 import {
   addDays,
   canUndoConfirmation,
+  dayBounds,
   DOSE_CARRY_HOURS,
+  DOSE_DELIVERY_DAYS,
   doseStatus,
   isCalendarDate,
   isDoseCarried,
   isDoseOpen,
   localDate,
+  takenAtProblem,
+  type CareAlarms,
   type CareDay,
   type Dose,
   type DoseActor,
   type DoseSnooze,
   type PlannedDose,
 } from "@seniorease/domain";
+import type { RequestUser } from "../auth/current-user.decorator";
 import { PrismaService } from "../prisma/prisma.service";
 import { CareAccessService, type CareContext } from "./care-access.service";
 import { CareEventsService } from "./care-events.service";
 import { CareScheduleService, type CarePlan, type CareSchedule } from "./care-schedule.service";
-import type { DoseKeyDto } from "./dto/dose.dto";
+import type { ConfirmDoseDto, DoseKeyDto } from "./dto/dose.dto";
 
 const SNOOZE_REPEAT_MS = 60_000;
 const SNOOZE_MS = 10 * 60_000;
+const LATE_MS = 2 * 60_000;
+const DEFAULT_ALARM_DAYS = 7;
+const MAX_ALARM_DAYS = 14;
+
+type DoseActorAccess = Pick<RequestUser, "userId" | "access">;
 
 @Injectable()
 export class CareDosesService {
@@ -41,22 +51,73 @@ export class CareDosesService {
     return this.buildDay(this.prisma, person, date ?? localDate(new Date(), person.timeZone));
   }
 
-  async confirm(actorId: string, personId: string, key: DoseKeyDto): Promise<CareDay> {
+  async alarms({ userId, access }: DoseActorAccess, personId: string, asked?: string): Promise<CareAlarms> {
+    if (access !== "device") throw new ForbiddenException("Só o celular conectado da pessoa recebe os alarmes.");
+    if (userId !== personId) throw new NotFoundException("Pessoa não encontrada.");
+    const days = asked === undefined ? DEFAULT_ALARM_DAYS : /^\d{1,2}$/.test(asked) ? Number(asked) : 0;
+    if (days < 1 || days > MAX_ALARM_DAYS) {
+      throw new BadRequestException(`Informe de 1 a ${MAX_ALARM_DAYS} dias.`);
+    }
+    const { person } = await this.access.check(userId, personId, "read");
+    return this.access.snapshot(async (tx) => {
+      const now = new Date();
+      const today = localDate(now, person.timeZone);
+      const yesterday = addDays(today, -1);
+      const dates = Array.from({ length: days + 1 }, (_, index) => addDays(today, index));
+      const plan = await this.schedule.plan(tx, personId, [yesterday, addDays(today, days)]);
+      const doses = [
+        ...this.toCarriedDoses(plan, yesterday, now),
+        ...dates.flatMap((date) => this.toDoses(plan, date, now)),
+      ];
+      return {
+        personId,
+        personName: person.name,
+        timeZone: person.timeZone,
+        generatedAt: now.toISOString(),
+        until: dayBounds(addDays(today, days), person.timeZone).end.toISOString(),
+        alarms: doses
+          .sort((a, b) => a.scheduledFor.localeCompare(b.scheduledFor))
+          .map(({ medicationId, scheduledFor, time, name, instructions, status, snooze }) => ({
+            medicationId,
+            scheduledFor,
+            time,
+            name,
+            instructions,
+            confirmed: status === "confirmed",
+            snoozedUntil: snooze?.until ?? null,
+          })),
+      };
+    });
+  }
+
+  async confirm({ userId: actorId, access }: DoseActorAccess, personId: string, key: ConfirmDoseDto): Promise<CareDay> {
+    if (key.takenAt && (access !== "device" || actorId !== personId)) {
+      throw new ForbiddenException("Só o celular da própria pessoa informa a hora em que ela tomou.");
+    }
     return this.access.change(actorId, personId, "confirm", async (tx, context) => {
-      const { where, dose, shownDate, name } = await this.openDose(tx, context, key);
+      const takenAt = key.takenAt ? new Date(key.takenAt) : undefined;
+      const { where, dose, shownDate, name, isKnown } = await this.openDose(tx, context, key, takenAt);
+      if (takenAt && isKnown && (await this.wasUndone(tx, personId, where, takenAt))) {
+        return this.buildDay(tx, context.person, shownDate);
+      }
+      const now = new Date();
+      const confirmedAt = takenAt && takenAt < now ? takenAt : now;
       const actor = await this.actor(tx, actorId);
       const { count } = await tx.careDoseRecord.updateMany({
         where: { ...where, confirmedAt: null },
         data: {
           confirmedById: actor.userId,
           confirmedByName: actor.name,
-          confirmedAt: new Date(),
+          confirmedAt,
           snoozeCount: 0,
           snoozedAt: null,
         },
       });
       if (count > 0) {
-        await this.events.record(tx, { personId, actorId }, "dose_confirmed", name, dose);
+        await this.events.record(tx, { personId, actorId }, "dose_confirmed", name, dose, confirmedAt);
+        if (now.getTime() - confirmedAt.getTime() > LATE_MS) {
+          await this.events.record(tx, { personId, actorId }, "dose_confirmation_late", name, dose, now);
+        }
       }
       return this.buildDay(tx, context.person, shownDate);
     });
@@ -110,7 +171,22 @@ export class CareDosesService {
     });
   }
 
-  private async openDose(tx: Prisma.TransactionClient, { person, relation }: CareContext, key: DoseKeyDto) {
+  private async wasUndone(
+    tx: Prisma.TransactionClient,
+    personId: string,
+    where: { medicationId: string; scheduledFor: Date },
+    since: Date,
+  ): Promise<boolean> {
+    const record = await tx.careDoseRecord.findFirst({ where });
+    return Boolean(record && !record.confirmedAt && (await this.events.wasUndone(tx, personId, record, since)));
+  }
+
+  private async openDose(
+    tx: Prisma.TransactionClient,
+    { person, relation }: CareContext,
+    key: DoseKeyDto,
+    takenAt?: Date,
+  ) {
     const now = new Date();
     const scheduledFor = new Date(key.scheduledFor);
     const { medicationId } = key;
@@ -118,25 +194,50 @@ export class CareDosesService {
     const dates = [near, addDays(near, -1), addDays(near, 1)];
     const plan = await this.schedule.plan(tx, person.id, [dates[1]!, dates[2]!], medicationId);
     const isAsked = (dose: { scheduledFor: Date }) => dose.scheduledFor.getTime() === scheduledFor.getTime();
-    const planned = dates.flatMap((date) => plan.dosesOf(date).pending).find(isAsked);
     const confirmed = dates.flatMap((date) => plan.dosesOf(date).confirmed).find(isAsked);
+    const current = dates.flatMap((date) => plan.dosesOf(date).pending).find(isAsked);
+    const planned =
+      current ??
+      (takenAt && !confirmed ? await this.schedule.replaced(tx, person.id, medicationId, scheduledFor) : undefined);
     const known = confirmed ?? (planned && this.toPlanned(planned));
     if (!known) throw new NotFoundException("Não encontramos este horário de remédio.");
 
     const today = localDate(now, person.timeZone);
     const date = localDate(scheduledFor, known.timeZone);
     const forPerson = relation.kind === "self";
-    const isOpen = isDoseOpen({ date, scheduledFor }, { now, today }, forPerson);
-    if (!isOpen || (forPerson && date !== today && planned?.schedule.medication.removedAt)) {
-      throw new BadRequestException(this.explainClosed(scheduledFor > now, forPerson));
+    if (takenAt) {
+      this.checkTakenAt(known, takenAt, now);
+    } else {
+      const isOpen = isDoseOpen({ date, scheduledFor }, { now, today }, forPerson);
+      if (!isOpen || (forPerson && date !== today && planned?.schedule.medication.removedAt)) {
+        throw new BadRequestException(this.explainClosed(scheduledFor > now, forPerson));
+      }
     }
-    if (!confirmed) await tx.careDoseRecord.createMany({ data: [known], skipDuplicates: true });
+    const { count: created } = confirmed
+      ? { count: 0 }
+      : await tx.careDoseRecord.createMany({ data: [known], skipDuplicates: true });
     return {
       where: { medicationId, scheduledFor },
       name: known.name,
       dose: { scheduledFor, timeZone: known.timeZone },
       shownDate: forPerson ? today : date,
+      isKnown: created === 0,
     };
+  }
+
+  private checkTakenAt(dose: { scheduledFor: Date; timeZone: string }, takenAt: Date, now: Date) {
+    const problem = takenAtProblem(dose, takenAt, now);
+    if (problem === "future") {
+      throw new BadRequestException("A hora deste celular parece errada. Confira o relógio e tente de novo.");
+    }
+    if (problem === "expired") {
+      throw new BadRequestException(
+        `Já passaram mais de ${DOSE_DELIVERY_DAYS} dias desta confirmação. Fale com a sua rede de apoio.`,
+      );
+    }
+    if (problem) {
+      throw new BadRequestException("Este remédio não podia ser confirmado nessa hora. Fale com a sua rede de apoio.");
+    }
   }
 
   private explainClosed(isEarly: boolean, forPerson: boolean): string {
@@ -164,10 +265,17 @@ export class CareDosesService {
       date,
       timeZone: person.timeZone,
       doses: this.toDoses(plan, date, now),
-      fromYesterday: isToday
-        ? this.toDoses(plan, yesterday, now, ({ scheduledFor, removedAt }) => !removedAt && isDoseCarried(scheduledFor, now))
-        : [],
+      fromYesterday: isToday ? this.toCarriedDoses(plan, yesterday, now) : [],
     };
+  }
+
+  private toCarriedDoses(plan: CarePlan, yesterday: string, now: Date): Dose[] {
+    return this.toDoses(
+      plan,
+      yesterday,
+      now,
+      ({ scheduledFor, removedAt }) => !removedAt && isDoseCarried(scheduledFor, now),
+    );
   }
 
   private toDoses(

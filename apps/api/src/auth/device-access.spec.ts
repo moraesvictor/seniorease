@@ -8,6 +8,7 @@ const ID = "3f0c2d4e-6a51-4c7b-9a52-0d5b7f1e2a34";
 
 const DEVICE_ROUTES = [
   "GET /care/me",
+  "GET /care/people/:personId/alarms",
   "GET /care/people/:personId/day",
   "GET /profile",
   "GET /tasks",

@@ -23,7 +23,7 @@ import { CareMedicationsService } from "./care-medications.service";
 import { CareNetworkService } from "./care-network.service";
 import { CareTasksService } from "./care-tasks.service";
 import { CareTaskDto } from "./dto/care-task.dto";
-import { DoseKeyDto } from "./dto/dose.dto";
+import { ConfirmDoseDto, DoseKeyDto } from "./dto/dose.dto";
 import { CodeDto, CreateInviteDto } from "./dto/invite.dto";
 import { MedicationDto } from "./dto/medication.dto";
 import { ReorderNetworkDto, UpdateMemberDto } from "./dto/network.dto";
@@ -185,15 +185,25 @@ export class CareController {
     return this.doses.day(actor.userId, personId, date);
   }
 
+  @Get("people/:personId/alarms")
+  @DeviceAllowed()
+  alarms(
+    @CurrentUser() actor: RequestUser,
+    @Param("personId", CareIdPipe) personId: string,
+    @Query("days") days?: string,
+  ) {
+    return this.doses.alarms(actor, personId, days);
+  }
+
   @Post("people/:personId/doses/confirm")
   @DeviceAllowed()
   @HttpCode(200)
   confirmDose(
-    @CurrentUser() actor: Actor,
+    @CurrentUser() actor: RequestUser,
     @Param("personId", CareIdPipe) personId: string,
-    @Body() dto: DoseKeyDto,
+    @Body() dto: ConfirmDoseDto,
   ) {
-    return this.doses.confirm(actor.userId, personId, dto);
+    return this.doses.confirm(actor, personId, dto);
   }
 
   @Post("people/:personId/doses/snooze")

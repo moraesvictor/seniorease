@@ -126,9 +126,14 @@ for (const { name, viewport, large } of looks) {
       await button(page, "Escolher dias").click();
       await check(page, "formulário de remédio", large);
       await page.goto("/family/device");
+      await button(page, /^Desconectar/).click();
+      await page.getByRole("alertdialog").getByRole("button", { name: "Desconectar" }).click();
       await button(page, "Criar código").click();
       await expect(page.locator(".fam-code")).toBeVisible();
       await check(page, "código do celular", large);
+      await page.goto("/family/person");
+      await expect(page.getByRole("link", { name: "Conectar celular", exact: true })).toBeVisible();
+      await check(page, "cadastro sem celular", large);
     });
   });
 }

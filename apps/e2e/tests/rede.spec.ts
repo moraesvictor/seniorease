@@ -194,14 +194,17 @@ test("desconectar o celular e excluir a pessoa pela tela do cadastro", async ({ 
   const joao = await ana.addPerson("João");
   await lucia.phone();
   const page = await world.open(ana, { path: "/family/person" });
-  await expect(region(page, "Celular conectado")).toContainText("Conectado:");
-  await link(page, "Conectar ou desconectar celular").click();
-  await button(page, /^Remover/).click();
-  await page.getByRole("alertdialog").getByRole("button", { name: "Remover" }).click();
-  await expect(page.getByText("Nenhum celular conectado ainda.")).toBeVisible();
+  await expect(region(page, "Celular de Lúcia")).toContainText("Conectado:");
+  await expect(link(page, "Conectar celular")).toHaveCount(0);
+  await link(page, "Desconectar celular").click();
+  await button(page, /^Desconectar/).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Desconectar" }).click();
+  await expect(button(page, "Criar código")).toBeVisible();
   expect(await ana.ok("GET", `${lucia.path}/devices`)).toEqual([]);
 
   await page.goto("/family/person");
+  await expect(link(page, "Conectar celular")).toBeVisible();
+  await expect(link(page, /^Desconectar/)).toHaveCount(0);
   await link(page, "Excluir pessoa").click();
   await button(page, "Excluir Lúcia").click();
   await expect(alert(page)).toContainText("O nome não confere.");

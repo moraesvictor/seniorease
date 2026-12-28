@@ -7,7 +7,7 @@ import { useConnectedPhones } from "./use-connected-phones";
 
 export function ConnectPhoneNotice() {
   const { person } = useCaredPerson();
-  const phones = useConnectedPhones();
+  const { phones } = useConnectedPhones();
   if (phones?.length !== 0) return null;
 
   return (

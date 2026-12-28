@@ -25,6 +25,17 @@ export async function requestPairingCode(personId: string): Promise<PairingCode>
   return { ...created, validUntil: Date.now() + VALIDITY, knownDeviceIds: known.map(({ id }) => id) };
 }
 
+export function LinkedNote({ label, name }: { label: string; name: string }) {
+  return (
+    <p role="status" className="fam-status fam-status-confirmed">
+      <CheckCircleIcon />
+      <span>
+        {label} já mostra o dia de {name}.
+      </span>
+    </p>
+  );
+}
+
 interface LinkPhoneProps {
   personId: string;
   name: string;
@@ -86,7 +97,6 @@ export function LinkPhone({ personId, name, initialCode = null, initialError = n
     try {
       setPairing(await requestPairingCode(personId));
       setIsExpired(false);
-      setLinkedLabel(null);
       heading.current?.focus();
     } catch (cause) {
       setError(explain(cause));
@@ -101,14 +111,7 @@ export function LinkPhone({ personId, name, initialCode = null, initialError = n
         {linkedLabel === null ? `Conectar o celular de ${name}` : "Celular conectado"}
       </h2>
 
-      {linkedLabel !== null && (
-        <p role="status" className="fam-status fam-status-confirmed">
-          <CheckCircleIcon />
-          <span>
-            {linkedLabel} já mostra o dia de {name}.
-          </span>
-        </p>
-      )}
+      {linkedLabel !== null && <LinkedNote label={linkedLabel} name={name} />}
 
       {pairing && (
         <>
@@ -149,21 +152,13 @@ export function LinkPhone({ personId, name, initialCode = null, initialError = n
       )}
       {error && <ErrorNote>{error}</ErrorNote>}
 
-      <div className="se-actions">
-        <Button
-          variant={pairing || linkedLabel !== null ? "secondary" : "primary"}
-          aria-disabled={isCreating}
-          onClick={() => void createCode()}
-        >
-          {isCreating
-            ? "Criando..."
-            : linkedLabel !== null
-              ? "Conectar outro celular"
-              : pairing || isExpired
-                ? "Criar um código novo"
-                : "Criar código"}
-        </Button>
-      </div>
+      {linkedLabel === null && (
+        <div className="se-actions">
+          <Button variant={pairing ? "secondary" : "primary"} aria-disabled={isCreating} onClick={() => void createCode()}>
+            {isCreating ? "Criando..." : pairing || isExpired ? "Criar um código novo" : "Criar código"}
+          </Button>
+        </div>
+      )}
       {pairing && <p className="se-muted">Um código novo cancela este.</p>}
     </Card>
   );

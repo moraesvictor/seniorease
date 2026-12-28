@@ -1,6 +1,6 @@
 "use client";
 
-import type { CareMember, PairedDevice } from "@seniorease/domain";
+import type { CareMember } from "@seniorease/domain";
 import { useRouter } from "next/navigation";
 import { useCallback, useRef, useState } from "react";
 import { Button } from "@/components/ui/Button";
@@ -16,31 +16,56 @@ import { ErrorNote, LoadError, PageTitle, roleLabel, whoIsResponsible } from "@/
 import { useConnectedPhones } from "@/modules/care/family/use-connected-phones";
 import { useLoaded } from "@/modules/care/family/use-loaded";
 
-function describePhones(phones: PairedDevice[]) {
-  if (phones.length === 0) return "Nenhum celular conectado ainda.";
-  return `${phones.length > 1 ? "Conectados" : "Conectado"}: ${joinNames(phones.map(({ label }) => label))}.`;
+type ConnectedPhones = Pick<ReturnType<typeof useConnectedPhones>, "phones" | "error">;
+
+function phoneTask({ phones }: ConnectedPhones) {
+  if (!phones) return "cuida do celular";
+  if (phones.length === 0) return "conecta o celular";
+  return phones.length > 1 ? "desconecta os celulares" : "desconecta o celular";
 }
 
-function PhoneSection({ members }: { members: CareMember[] }) {
+function PhoneStatus({ phones, error }: ConnectedPhones) {
+  const { person } = useCaredPerson();
+  if (!phones) {
+    return error ? <p>Não deu para conferir o celular agora.</p> : <p role="status">Carregando o celular...</p>;
+  }
+  if (phones.length === 0) return <p>Nenhum celular conectado.</p>;
+  return (
+    <>
+      <p>
+        {phones.length > 1 ? "Conectados" : "Conectado"}: {joinNames(phones.map(({ label }) => label))}.
+      </p>
+      <p>
+        {phones.length > 1
+          ? `O celular desconectado para de mostrar o dia de ${person.name}. Para conectar outro, desconecte todos.`
+          : `Perdeu ou vai trocar de celular? Desconecte este e ele para de mostrar o dia de ${person.name}. A opção de conectar outro aparece em seguida.`}
+      </p>
+    </>
+  );
+}
+
+function PhoneLink({ phones, error }: ConnectedPhones) {
+  if (!phones && !error) return null;
+  let label = "Ver celular";
+  if (phones) label = phones.length === 0 ? "Conectar celular" : phones.length > 1 ? "Desconectar celulares" : "Desconectar celular";
+  return (
+    <div className="se-actions">
+      <ButtonLink href="/family/device" variant="secondary">
+        {label}
+      </ButtonLink>
+    </div>
+  );
+}
+
+function PhoneSection({ members, ...connected }: ConnectedPhones & { members: CareMember[] }) {
   const { person, canEdit } = useCaredPerson();
-  const phones = useConnectedPhones();
   return (
     <Card as="section" className="se-section" aria-labelledby="phone-heading">
-      <h2 id="phone-heading">Celular conectado</h2>
+      <h2 id="phone-heading">Celular de {person.name}</h2>
       {canEdit ? (
         <>
-          {phones && <p>{describePhones(phones)}</p>}
-          {phones?.length !== 0 && (
-            <p>
-              Perdeu ou trocou de celular? Desconecte o antigo e ele para de mostrar o dia de {person.name}. Remédios e
-              histórico continuam guardados.
-            </p>
-          )}
-          <div className="se-actions">
-            <ButtonLink href="/family/device" variant="secondary">
-              Conectar ou desconectar celular
-            </ButtonLink>
-          </div>
+          <PhoneStatus {...connected} />
+          <PhoneLink {...connected} />
         </>
       ) : (
         <p>{whoIsResponsible(members, "conectar ou desconectar o celular")}</p>
@@ -123,6 +148,7 @@ function LeaveSection({ members, onRefused }: { members: CareMember[]; onRefused
 
 export default function PersonPage() {
   const { person, canEdit } = useCaredPerson();
+  const { phones, error: phonesError } = useConnectedPhones();
   const { data: members, error, reload } = useLoaded(careClient.network);
 
   return (
@@ -132,7 +158,7 @@ export default function PersonPage() {
         <p className="se-lead">
           Seu papel: {roleLabel(person.role)}.{" "}
           {canEdit
-            ? "Aqui você conecta ou desconecta o celular, para de acompanhar ou exclui a pessoa."
+            ? `Aqui você ${phoneTask({ phones, error: phonesError })}, para de acompanhar ou exclui a pessoa.`
             : "Aqui você pode parar de acompanhar."}
         </p>
       </div>
@@ -140,7 +166,7 @@ export default function PersonPage() {
       {!members && !error && <p role="status">Carregando o cadastro...</p>}
       {members && (
         <>
-          <PhoneSection members={members} />
+          <PhoneSection members={members} phones={phones} error={phonesError} />
           <LeaveSection members={members} onRefused={() => void reload()} />
           <DeletePersonSection members={members} />
         </>

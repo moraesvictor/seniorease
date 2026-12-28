@@ -186,13 +186,13 @@ test("a tela de quem é apoio não oferece o que ela não pode fazer", async ({ 
   await expect(page.getByText("Só quem é responsável pode conectar ou desconectar o celular: Ana.")).toBeVisible();
   await expect(page.getByText("Só quem é responsável pode excluir Lúcia: Ana.")).toBeVisible();
   await expect(button(page, "Sair da rede")).toBeVisible();
-  await expect(link(page, /Excluir|desconectar/)).toHaveCount(0);
+  await expect(link(page, /Excluir|conectar/i)).toHaveCount(0);
   for (const [path, hidden] of [
     ["/family/medications", /^(Adicionar remédio|Mudar|Remover)/],
     ["/family/activities", /^(Criar atividade|Excluir)/],
     ["/family/network", /^(Criar código|Mudar|Remover|Subir|Descer)/],
     ["/family/time-zone", /^Mudar horário/],
-    ["/family/device", /^(Criar código|Remover)/],
+    ["/family/device", /^(Criar código|Desconectar)/],
   ] as const) {
     await page.goto(path);
     await settled(page);

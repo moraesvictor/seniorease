@@ -49,9 +49,8 @@ async function connect() {
     return found.includes("Conectado") ? "yes" : found.includes("Desconectado") && "no";
   }, 60);
   if (!isOn) throw new Error(`O site não abriu. Na tela: ${phone.texts().join(" | ").slice(0, 400)}`);
-  if (isOn === "yes") return;
-  await phone.tap("Conectar celular");
-  if (await phone.sees("Ajustes do alarme", 15)) shell("input keyevent KEYCODE_BACK");
+  if (isOn === "no") await phone.tap("Conectar celular");
+  if (await phone.sees("Ajustes do alarme", 8)) shell("input keyevent KEYCODE_BACK");
   if (!(await phone.sees("Conectado", 15))) throw new Error("Não conectou");
 }
 
@@ -185,13 +184,13 @@ const scenarios = {
   },
 
   async "Sem internet, aplicativo fechado e sono profundo"() {
-    const at = phone.deviceNow() + 90_000;
+    const at = phone.deviceNow() + 200_000;
     await plan(dose(LOSARTANA, at), dose(VITAMINA, at + 6 * HOUR));
     await phone.goOffline();
     const closed = await phone.closeProcess();
     check("aplicativo fechado de verdade", closed, closed);
     const deep = await phone.sleepDeeplyUntil(at);
-    check("sono profundo até a hora do alarme", deep.isIdle, deep.detail);
+    check("sono profundo antes do alarme", deep.isIdle, deep.detail);
     await ringsAt(at);
     check("som no canal de alarme", phone.hasSound());
     check("tela cheia sobre o bloqueio", phone.alarmOnTop());
@@ -251,7 +250,7 @@ const scenarios = {
     check("a família fica sabendo", await until(() => server.snoozes.length === 1, 20));
     await refresh();
     check("prazo antigo não apaga o próximo toque", phone.armed() === 1, phone.armed());
-    phone.setClock(asked + 8.5 * MINUTE);
+    await phone.setClock(asked + 8.5 * MINUTE);
     matchClocks();
     await sleep(5);
     phone.lock();
@@ -386,20 +385,20 @@ const scenarios = {
     const at = start + 25 * HOUR;
     await plan(dose(LOSARTANA, at), dose(VITAMINA, start + 72 * HOUR));
     await phone.goOffline();
-    phone.setClock(at - 25_000);
+    await phone.setClock(at - 25_000);
     matchClocks();
     phone.lock();
     await ringsAt(at);
     check("diz que a lista está antiga", await phone.sees("sem atualizar desde ontem", 10));
     shot("14-lista-antiga");
     await answer("Já tomei");
-    phone.setClock(start + 48 * HOUR + 2 * MINUTE);
+    await phone.setClock(start + 48 * HOUR + 2 * MINUTE);
     matchClocks();
     check("avisa depois de 2 dias", await until(() => phone.notices().includes("Alarmes sem atualizar"), 200, 3));
     await phone.goOnline();
     await refresh();
     check("aviso some ao atualizar", await until(() => !/android.title=String \(Alarmes sem atualizar\)/.test(phone.notices().split("Archive")[0]), 30));
-    phone.setClock(Date.now());
+    await phone.setClock(Date.now());
     matchClocks();
   },
 
@@ -430,6 +429,7 @@ async function prepare() {
   const isRoot = await phone.becomeRoot();
   shell("cmd alarm set-timezone America/Sao_Paulo || service call alarm 3 s16 America/Sao_Paulo");
   shell("settings put system time_12_24 24; settings put system screen_off_timeout 600000; svc power stayon false");
+  phone.keepClock();
   adb("logcat", "-G", "8M");
   adb("logcat", "-c");
   phone.wake();

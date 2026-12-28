@@ -64,7 +64,7 @@ Roda quando `apps/mobile` muda. Compila um APK de teste, roda os testes de unida
 - `phone.mjs`: comandos do emulador.
 - `lab.mjs`: cenários e conferências.
 
-O sono profundo exige dois cuidados: o Android não entra nele quando há um alarme nos próximos minutos, então o teste reduz `min_time_to_alarm`; e a bateria é simulada como fora da tomada, com a tela apagada. Nos testes de soneca e de lista antiga, o relógio do emulador é adiantado.
+O sono profundo exige dois cuidados: o Android não entra nele quando há um alarme nos próximos minutos, então o teste reduz `min_time_to_alarm`; e a bateria é simulada como fora da tomada, com a tela apagada. O próprio Android sai do sono profundo um pouco antes de um despertador, em um momento sorteado. Por isso o teste exige 20 segundos seguidos de sono profundo com o alarme marcado, e não o sono até o último segundo. Nos testes de soneca e de lista antiga, o relógio do emulador é adiantado.
 
 Prints e o resumo de cada versão ficam nos artefatos da execução por 14 dias. Os cenários são divididos em cinco partes que rodam em paralelo.
 

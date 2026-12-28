@@ -136,23 +136,34 @@ export async function closeProcess() {
 }
 
 export async function sleepDeeplyUntil(at) {
-  shell("device_config put device_idle min_time_to_alarm 1000");
-  shell("settings put global device_idle_constants min_time_to_alarm=1000");
   shell("dumpsys battery unplug");
   lock();
   await sleep(3);
   shell("dumpsys deviceidle enable all");
   const states = [];
   let answer = "";
+  let longest = 0;
+  let since = 0;
   while (at - deviceNow() > 4_000) {
-    if (deepState() !== "IDLE") answer = shell("dumpsys deviceidle force-idle deep").trim();
+    if (deepState() !== "IDLE") {
+      since = 0;
+      shell("device_config put device_idle min_time_to_alarm 1000; settings put global device_idle_constants min_time_to_alarm=1000");
+      answer = shell("dumpsys deviceidle force-idle deep").trim();
+    }
     states.push(deepState());
+    if (states.at(-1) === "IDLE") {
+      since ||= Date.now();
+      longest = Math.max(longest, Date.now() - since);
+    }
     await sleep(1);
   }
-  const isIdle = states.length > 0 && states.at(-1) === "IDLE";
   const asleep = states.filter((state) => state === "IDLE").length;
-  return { isIdle, detail: isIdle ? `IDLE em ${asleep} de ${states.length} leituras, inclusive na última antes da hora` : `${states.at(-1)}: ${answer} ${idleReport()}` };
+  const summary = `${Math.round(longest / 1000)} s seguidos em IDLE, ${asleep} de ${states.length} leituras, última: ${states.at(-1)}`;
+  const isIdle = longest >= DEEP_MS;
+  return { isIdle, detail: isIdle ? summary : `${summary}. ${answer} ${idleReport()}` };
 }
+
+const DEEP_MS = 20_000;
 
 const deepState = () => shell("dumpsys deviceidle get deep").trim();
 
@@ -181,7 +192,17 @@ export async function reboot() {
   await becomeRoot();
 }
 
-export function setClock(milliseconds) {
-  shell("settings put global auto_time 0");
-  shell(`date @${Math.floor(milliseconds / 1000)}`);
+export const keepClock = () =>
+  shell("settings put global auto_time 0; cmd time_detector set_auto_detection_enabled false");
+
+export async function setClock(milliseconds) {
+  keepClock();
+  const start = Date.now();
+  const isHeld = await until(async () => {
+    const wanted = () => milliseconds + Date.now() - start;
+    if (Math.abs(deviceNow() - wanted()) > 1_500) shell(`date @${Math.floor(wanted() / 1000)}`);
+    await sleep(3);
+    return Math.abs(deviceNow() - wanted()) <= 1_500;
+  }, 30);
+  if (!isHeld) throw new Error("O emulador voltou o relógio sozinho");
 }

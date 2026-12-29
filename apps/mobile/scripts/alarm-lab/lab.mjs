@@ -47,11 +47,11 @@ async function connect() {
   const isOn = await until(() => {
     const found = phone.texts();
     return found.includes("Conectado") ? "yes" : found.includes("Desconectado") && "no";
-  }, 60);
+  }, 60) ?? (server.isConnected && phone.topPackage() === PKG && "yes");
   if (!isOn) throw new Error(`O site não abriu. Na tela: ${phone.texts().join(" | ").slice(0, 400)}`);
   if (isOn === "no") await phone.tap("Conectar celular");
   if (await phone.sees("Ajustes do alarme", 8)) shell("input keyevent KEYCODE_BACK");
-  if (!(await phone.sees("Conectado", 15))) throw new Error("Não conectou");
+  if (!(await until(() => server.isConnected || phone.texts().includes("Conectado"), 15))) throw new Error("Não conectou");
 }
 
 async function plan(...alarms) {
@@ -87,7 +87,7 @@ async function restartLocked() {
   await ringsAt(at, 60);
   check("som no canal de alarme", phone.hasSound());
   check("tela cheia antes do desbloqueio", phone.alarmOnTop());
-  shot("12-reiniciado-com-senha");
+  shot("19-reiniciado-com-senha");
   await answer("Já tomei");
   check("para ao responder", await phone.waitQuiet(8));
   check("espera o desbloqueio para enviar", server.confirmations.length === 0);
@@ -234,8 +234,13 @@ const scenarios = {
     await phone.tap(`Já tomei ${METFORMINA[1]}`);
     check("anota na hora", await phone.sees("Anotado!", 10));
     shot("11-anotado");
+    const { opened } = server;
     await phone.goOnline();
-    check("entrega e reabre o site", (await confirmed(METFORMINA, 120)) && (await phone.sees("Conectado", 60)));
+    check("entrega e reabre o site", (await confirmed(METFORMINA, 120)) && (await until(() => server.opened > opened, 60)));
+    await sleep(5);
+    shot("12-site-de-volta");
+    const isReadable = await phone.sees("Conectado", 40, 6);
+    check("leitor de tela enxerga o site reaberto", isReadable, isReadable ? "" : phone.outline());
   },
 
   async "Lembrar daqui a pouco com prazo antigo do servidor"() {

@@ -31,6 +31,7 @@ let reloads = 0;
 function announce() {
   const token = localStorage.getItem("token");
   show("session", token ? "Conectado" : "Desconectado");
+  fetch("/opened?" + (token ? "connected" : "disconnected"));
   if (token) say({ type: "session", access: "device", token, personId: "${PERSON}" });
 }
 function connect() { localStorage.setItem("token", "${TOKEN}"); announce(); }
@@ -70,6 +71,8 @@ export async function startServer({ webPort = 8080, apiPort = 8081 } = {}) {
     confirmations: [],
     snoozes: [],
     lists: 0,
+    opened: 0,
+    isConnected: false,
     now: () => Date.now() + server.clockOffset,
     reset() {
       Object.assign(server, { mode: "ok", delay: 0, webDelay: 0, refuse: null, oldDeadline: null });
@@ -79,6 +82,11 @@ export async function startServer({ webPort = 8080, apiPort = 8081 } = {}) {
 
   const web = createServer(async (request, response) => {
     if (request.url.startsWith("/_next/")) return response.writeHead(200, { "Content-Type": "text/javascript" }).end("");
+    if (request.url.startsWith("/opened")) {
+      server.opened += 1;
+      server.isConnected = request.url.endsWith("?connected");
+      return response.writeHead(204).end();
+    }
     const { webDelay } = server;
     server.webDelay = 0;
     await wait(webDelay);

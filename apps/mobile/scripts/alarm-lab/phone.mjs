@@ -46,13 +46,21 @@ export function nodes(isEveryWindow = false) {
   return [...xml.matchAll(/<node [^>]*>/g)].map(([node]) => {
     const read = (name) => decode(node.match(new RegExp(` ${name}="([^"]*)"`))?.[1] ?? "");
     const [left, top, right, bottom] = (read("bounds").match(/-?\d+/g) ?? [0, 0, 0, 0]).map(Number);
-    return { text: read("text"), label: read("content-desc"), pkg: read("package"), left, top, right, bottom };
+    return { text: read("text"), label: read("content-desc"), pkg: read("package"), type: read("class"), left, top, right, bottom };
   });
 }
 
 export const texts = () => nodes().flatMap(({ text, label }) => [text, label]).filter(Boolean);
 
-export const sees = (text, seconds = 20) => until(() => texts().some((item) => item.includes(text)), seconds);
+export const sees = (text, seconds = 20, pause = 0.5) =>
+  until(() => texts().some((item) => item.includes(text)), seconds, pause);
+
+export const outline = () =>
+  nodes()
+    .filter(({ pkg }) => pkg === PKG)
+    .map(({ type, text, label }) => `${type.split(".").pop()}:${text || label}`)
+    .join(" ")
+    .slice(0, 500);
 
 export async function tap(text, { seconds = 25, scroll = false, isEveryWindow = false } = {}) {
   const found = await until(() => {
@@ -185,12 +193,16 @@ export function leaveDeepIdle() {
 
 export async function waitGoogleServices() {
   const pid = () => shell("pidof com.google.android.gms.persistent").trim();
-  let last = pid();
+  const uptime = () => Number(shell("cat /proc/uptime").split(" ")[0]);
+  const first = pid();
+  let last = first;
   let since = Date.now();
   return until(() => {
-    if (pid() !== last) [last, since] = [pid(), Date.now()];
-    return Date.now() - since > 45_000;
-  }, 240, 3);
+    const now = pid();
+    if (now !== last) [last, since] = [now, Date.now()];
+    const isPastFirstUpdate = last !== first || uptime() > 240;
+    return isPastFirstUpdate && Date.now() - since > 45_000;
+  }, 400, 3);
 }
 
 export async function becomeRoot() {

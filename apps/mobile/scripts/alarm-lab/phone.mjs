@@ -83,6 +83,19 @@ export function wake() {
   shell("wm dismiss-keyguard");
 }
 
+export const isUnlocked = () =>
+  /RUNNING_UNLOCKED/.test(shell("dumpsys user").split("UserInfo{0")[1]?.slice(0, 400) ?? "");
+
+export const unlock = (pin) =>
+  until(async () => {
+    wake();
+    await sleep(2);
+    shell(`input text ${pin}`);
+    shell("input keyevent KEYCODE_ENTER");
+    await sleep(4);
+    return isUnlocked();
+  }, 40, 1);
+
 export const lock = () => shell("input keyevent KEYCODE_SLEEP");
 
 export async function goHome() {

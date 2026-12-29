@@ -83,7 +83,7 @@ async function restartLocked() {
   const at = phone.deviceNow() + 210_000;
   await plan(dose(LOSARTANA, at), dose(VITAMINA, at + 24 * HOUR));
   await phone.reboot();
-  check("ainda bloqueado por senha", !/RUNNING_UNLOCKED/.test(shell("dumpsys user").split("UserInfo{0")[1]?.slice(0, 400) ?? ""));
+  check("ainda bloqueado por senha", !phone.isUnlocked());
   await ringsAt(at, 60);
   check("som no canal de alarme", phone.hasSound());
   check("tela cheia antes do desbloqueio", phone.alarmOnTop());
@@ -92,11 +92,8 @@ async function restartLocked() {
   check("para ao responder", await phone.waitQuiet(8));
   check("espera o desbloqueio para enviar", server.confirmations.length === 0);
   await sleep(6);
-  shell("input keyevent KEYCODE_WAKEUP");
-  shell("input swipe 500 1800 500 300 200");
-  await sleep(2);
-  shell("input text 1234");
-  shell("input keyevent KEYCODE_ENTER");
+  check("continua sem enviar enquanto não desbloqueia", !phone.isUnlocked() && server.confirmations.length === 0);
+  check("a senha desbloqueou o emulador", await phone.unlock("1234"));
   check("entrega depois do desbloqueio", await confirmed(LOSARTANA, 150));
   check("outros alarmes continuam marcados", phone.armed() === 1, phone.armed());
 }

@@ -23,6 +23,8 @@ function QrCode({ path, title }: { path: string; title: string }) {
 function AndroidSteps({ name, code }: Pick<PhoneStepsProps, "name" | "code">) {
   return (
     <>
+      <h3>Se o celular tem o aplicativo com alarme</h3>
+      <p>Abra o aplicativo, toque em &quot;Idoso&quot; e digite o código nele. O QR code abre no navegador, que não toca alarme.</p>
       <h3>Aponte a câmera</h3>
       <p>Aponte a câmera do celular de {name} para este QR code. Ele abre a tela com o código.</p>
       <QrCode path={`/pair#${code}`} title={`QR code que leva ao código ${code}`} />
@@ -36,8 +38,6 @@ function AndroidSteps({ name, code }: Pick<PhoneStepsProps, "name" | "code">) {
         <li>Digite o código acima.</li>
       </ol>
       <p>Quer o ícone na tela inicial? Depois de conectar, toque em &quot;Ajustes&quot;.</p>
-      <h3>Se o celular tem o aplicativo com alarme</h3>
-      <p>Abra o aplicativo, toque em &quot;Idoso&quot; e digite o código nele. O QR code abre no navegador, que não toca alarme.</p>
     </>
   );
 }

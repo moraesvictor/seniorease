@@ -27,6 +27,7 @@ export class CareEventsService {
     type: CareEventType,
     subject: string,
     dose?: { scheduledFor: Date; timeZone: string },
+    at = new Date(),
   ): Promise<void> {
     const actorIsPerson = actorId === personId;
     if (actorIsPerson && !(await this.access.isManaged(tx, personId))) return;
@@ -36,7 +37,7 @@ export class CareEventsService {
       data: {
         personId,
         type,
-        at: new Date(),
+        at,
         actorId,
         actorName: actor.name,
         actorIsPerson,
@@ -46,6 +47,24 @@ export class CareEventsService {
         doseTimeZone: dose?.timeZone,
       },
     });
+  }
+
+  async wasUndone(
+    tx: Prisma.TransactionClient,
+    personId: string,
+    dose: { name: string; scheduledFor: Date },
+    since: Date,
+  ): Promise<boolean> {
+    const undone = await tx.careEvent.count({
+      where: {
+        personId,
+        type: "dose_undone" satisfies CareEventType,
+        subject: dose.name,
+        scheduledFor: dose.scheduledFor,
+        at: { gte: since },
+      },
+    });
+    return undone > 0;
   }
 
   async history(actorId: string, personId: string, cursor?: string): Promise<CareHistoryPage> {

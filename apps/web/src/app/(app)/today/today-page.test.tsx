@@ -40,7 +40,30 @@ describe("TodayPage", () => {
     window.localStorage.clear();
   });
 
+  it("libera Já tomei 10 minutos antes, sem oferecer mais tempo", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-22T22:49:00Z") });
+    const calls = mockApi({
+      [DAY]: makeDay([later]),
+      [TASKS]: [],
+      [CONFIRM]: makeDay([{ ...later, status: "confirmed", confirmedBy: mine }]),
+    });
+    renderWithCare(<TodayPage />);
+    expect(await screen.findByText("O próximo é às 20h. Você pode confirmar 10 minutos antes.")).toBeInTheDocument();
+    expect(screen.queryByRole("button")).toBeNull();
+    cleanup();
+
+    vi.setSystemTime(new Date("2026-12-22T22:50:00Z"));
+    renderWithCare(<TodayPage />);
+    expect(await screen.findByText("Daqui a pouco, às 20h")).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Depois" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Lembrar daqui a pouco" })).toBeNull();
+    fireEvent.click(await ready("Já tomei"));
+    expect(await screen.findByRole("heading", { name: "Tudo certo!" })).toBeInTheDocument();
+    expect(calls.find((call) => call.route === CONFIRM)?.body).toMatchObject({ medicationId: "colesterol" });
+  });
+
   it("confirma a dose de agora e mostra o sucesso, sem oferecer desfazer", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-22T11:05:00Z") });
     const calls = mockApi({
       [DAY]: makeDay([makeDose(), later]),
       [TASKS]: [],

@@ -1,0 +1,113 @@
+name: Android app
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "apps/mobile/**"
+      - "pnpm-lock.yaml"
+      - ".github/workflows/android-app.yml"
+  pull_request:
+    paths:
+      - "apps/mobile/**"
+      - "pnpm-lock.yaml"
+      - ".github/workflows/android-app.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-app-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      SENIOREASE_LAB: "1"
+      EXPO_PUBLIC_WEB_URL: http://10.0.2.2:8080
+      EXPO_PUBLIC_API_URL: http://10.0.2.2:8081
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9.7.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: "pnpm"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml', 'apps/mobile/modules/**/build.gradle') }}
+          restore-keys: gradle-${{ runner.os }}-
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec expo prebuild --platform android --no-install
+        working-directory: apps/mobile
+      - name: Native unit tests
+        run: ./gradlew :medication-alarm:testReleaseUnitTest --no-daemon --console=plain
+        working-directory: apps/mobile/android
+      - name: Build the test APK
+        run: ./gradlew assembleRelease --no-daemon --console=plain -PreactNativeArchitectures=x86_64
+        working-directory: apps/mobile/android
+      - uses: actions/upload-artifact@v4
+        with:
+          name: seniorease-lab-apk
+          path: apps/mobile/android/app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error
+          retention-days: 7
+
+  device:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        api: ["30", "34", "36.1"]
+        part:
+          - name: telas
+            only: Site por dentro,Teste do alarme,Vários alarmes,Letra grande
+          - name: sem-internet
+            only: Sem internet,Confirmar na lista,Celular em uso
+          - name: relogio
+            only: Lembrar daqui,Reiniciar,Mudança de fuso
+          - name: servidor
+            only: Confirmado pelo site,Servidor lento,Resposta recusada
+          - name: acesso
+            only: Lista antiga,Família desconecta,Sair pelo site
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: seniorease-lab-apk
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api }}
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim
+          script: node apps/mobile/scripts/alarm-lab/lab.mjs app-release.apk
+        env:
+          LAB_ONLY: ${{ matrix.part.only }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: results-android-api-${{ matrix.api }}-${{ matrix.part.name }}
+          path: alarm-lab-results
+          retention-days: 14

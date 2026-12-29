@@ -120,8 +120,26 @@ export interface CareDay {
   fromYesterday?: Dose[];
 }
 
+export interface CareAlarm extends DoseKey {
+  time: string;
+  name: string;
+  instructions: string;
+  confirmed: boolean;
+  snoozedUntil: string | null;
+}
+
+export interface CareAlarms {
+  personId: string;
+  personName: string;
+  timeZone: string;
+  generatedAt: string;
+  until: string;
+  alarms: CareAlarm[];
+}
+
 export const CARE_EVENT_TYPES = [
   "dose_confirmed",
+  "dose_confirmation_late",
   "dose_undone",
   "dose_snoozed",
   "dose_claimed",

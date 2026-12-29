@@ -1,8 +1,9 @@
 "use client";
 
-import type { CareDay, Dose } from "@seniorease/domain";
+import { isDoseSoon, type CareDay, type Dose } from "@seniorease/domain";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError } from "@/lib/api-client";
+import { announceDay, onAppMessage } from "@/modules/app-bridge/app-bridge";
 import { careClient } from "./care-client";
 import { errorText } from "./care-text";
 import { singleLoad } from "./single-load";
@@ -16,7 +17,10 @@ const ACTIONS = {
   snooze: { send: careClient.snoozeDose, failed: "Não foi possível avisar a sua rede agora. Tente de novo." },
 };
 
-const isPending = (dose: Dose) => dose.status === "now" || dose.status === "unconfirmed";
+const isPending = (dose: Dose) =>
+  dose.status === "now" ||
+  dose.status === "unconfirmed" ||
+  (dose.status === "later" && isDoseSoon(new Date(dose.scheduledFor), new Date()));
 
 export const allDoses = ({ doses, fromYesterday = [] }: CareDay) =>
   [...fromYesterday, ...doses].sort((a, b) => a.scheduledFor.localeCompare(b.scheduledFor));
@@ -25,7 +29,7 @@ export function splitDoses(day: CareDay) {
   const doses = allDoses(day);
   return {
     pending: doses.filter(isPending),
-    later: doses.filter((dose) => dose.status === "later"),
+    later: doses.filter((dose) => dose.status === "later" && !isPending(dose)),
     confirmed: doses.filter((dose) => dose.status === "confirmed"),
   };
 }
@@ -58,6 +62,19 @@ export function useToday(personId: string | undefined, onUnauthorized: () => Pro
     void load();
     return loads.cancel;
   }, [loads, load]);
+
+  useEffect(() => {
+    if (day) announceDay(day);
+  }, [day]);
+
+  useEffect(
+    () =>
+      onAppMessage("doses-changed", () => {
+        loads.cancel();
+        void load();
+      }),
+    [loads, load],
+  );
 
   async function change(action: DoseAction, dose: Dose): Promise<DoseResult> {
     if (!personId || busy.current) return "failed";

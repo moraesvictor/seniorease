@@ -5,9 +5,11 @@ import type { AddressInfo } from "node:net";
 import { PrismaService } from "../prisma/prisma.service";
 
 const ID = "3f0c2d4e-6a51-4c7b-9a52-0d5b7f1e2a34";
+const OTHER = "7b1d9c52-0f3e-4f6a-8d21-6c4e5a9b0f13";
 
 const DEVICE_ROUTES = [
   "GET /care/me",
+  "GET /care/people/:personId/alarms",
   "GET /care/people/:personId/day",
   "GET /profile",
   "GET /tasks",
@@ -71,9 +73,9 @@ describe("acesso do celular ligado", () => {
 
   afterAll(() => app.close());
 
-  async function statusOf(route: string, payload?: object): Promise<number> {
+  async function statusOf(route: string, payload?: object, personId = ID, search = ""): Promise<number> {
     const [method, path] = route.split(" ") as [string, string];
-    const response = await fetch(baseUrl + path.replace(/:\w+/g, ID), {
+    const response = await fetch(baseUrl + path.replace(":personId", personId).replace(/:\w+/g, ID) + search, {
       method,
       headers: payload ? { Authorization: `Bearer ${jwt.sign(payload)}` } : {},
     });
@@ -91,6 +93,20 @@ describe("acesso do celular ligado", () => {
   it("deixa passar só as rotas permitidas", async () => {
     expect(routes).toEqual(expect.arrayContaining(DEVICE_ROUTES));
     for (const route of DEVICE_ROUTES) expect([401, 403]).not.toContain(await statusOf(route, device));
+  });
+
+  it("vale só para a própria pessoa em toda rota permitida", async () => {
+    const ofPerson = DEVICE_ROUTES.filter((route) => route.includes(":personId"));
+    expect(ofPerson.length).toBeGreaterThan(3);
+    for (const route of ofPerson) expect([route, await statusOf(route, device, OTHER)]).toEqual([route, 404]);
+    for (const route of DEVICE_ROUTES) {
+      expect([route, await statusOf(route, device, ID, `?personId=${OTHER}`)]).toEqual([route, 404]);
+    }
+  });
+
+  it("só usa identificadores conhecidos nas rotas permitidas", () => {
+    const names = DEVICE_ROUTES.flatMap((route) => route.match(/:\w+/g) ?? []);
+    expect([...new Set(names)].sort()).toEqual([":personId", ":stepId", ":taskId"]);
   });
 
   it("exige acesso em toda rota que não é pública", async () => {

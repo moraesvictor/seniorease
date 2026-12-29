@@ -38,9 +38,9 @@ Ver `docs/ACCESSIBILITY.md` para o mapeamento completo de cada requisito de aces
 ## Stack
 
 - **Web:** Next.js (App Router) + TypeScript
-- **Mobile:** React Native com Expo + TypeScript
+- **Android:** Expo + WebView com o site, e alarme nativo em Kotlin
 - **API:** NestJS + Prisma + PostgreSQL
-- **Domínio compartilhado:** `packages/domain` (entidades e casos de uso reaproveitados por Web e Mobile)
+- **Domínio compartilhado:** `packages/domain` (entidades e casos de uso reaproveitados por Web e API)
 - **Componentização:** camada de componentes de UI (`Button`, `Input`, `Card`, ...) própria por plataforma, com a mesma API de props — ver ADR 0007
 - **Monorepo:** pnpm workspaces + Turborepo
 - **Infra:** Docker / docker-compose, deploy em Render (Web + API + Postgres), builds mobile via EAS Build
@@ -54,10 +54,10 @@ seniorease/
 │   ├── web/      → Next.js
 │   │   ├── src/components/ui/  → Button, Input, Card, PageContainer (compartilhados entre telas)
 │   │   └── src/modules/        → hooks de dados por tela (dashboard, tasks, profile) — ver ADR 0008
-│   └── mobile/   → Expo/React Native (mesmas telas, mesma lógica de domínio)
+│   └── mobile/   → aplicativo Android: o site por dentro e o alarme nativo
 │       └── src/components/ui/  → Button, Input, Card (equivalentes aos da Web)
 ├── packages/
-│   ├── domain/   → Entidades + casos de uso compartilhados entre web e mobile
+│   ├── domain/   → Entidades + casos de uso compartilhados entre web e API
 │   └── config/   → tsconfig e eslint compartilhados
 └── docs/         → Documentação do projeto
 ```

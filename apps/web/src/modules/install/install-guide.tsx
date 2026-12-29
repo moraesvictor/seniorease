@@ -134,26 +134,18 @@ function AfterOnApple({ device, isConnected }: { device: InstallDevice; isConnec
   );
 }
 
-function Benefits({ hasOldApp }: { hasOldApp: boolean }) {
+function Benefits() {
   return (
-    <>
-      <section className="se-section" aria-labelledby="benefits-heading">
-        <h2 id="benefits-heading">O que você ganha</h2>
-        <ul className="se-plain-list">
-          <li>O ícone fica na tela inicial do celular.</li>
-          <li>Abre em tela cheia, com um toque.</li>
-          <li>Está sempre atualizado, sem baixar nada de novo.</li>
-          <li>Não precisa de loja de aplicativos.</li>
-        </ul>
-        <p className="se-note">Ele ainda não toca alarme na hora do remédio. É preciso abrir para ver.</p>
-      </section>
-      {hasOldApp && (
-        <section className="se-section" aria-labelledby="old-app-heading">
-          <h2 id="old-app-heading">Tem o aplicativo antigo?</h2>
-          <p>O aplicativo antigo para Android não recebe as telas novas. Depois de instalar este, pode desinstalar o antigo.</p>
-        </section>
-      )}
-    </>
+    <section className="se-section" aria-labelledby="benefits-heading">
+      <h2 id="benefits-heading">O que você ganha</h2>
+      <ul className="se-plain-list">
+        <li>O ícone fica na tela inicial do celular.</li>
+        <li>Abre em tela cheia, com um toque.</li>
+        <li>Está sempre atualizado, sem baixar nada de novo.</li>
+        <li>Não precisa de loja de aplicativos.</li>
+      </ul>
+      <p className="se-note">Ele ainda não toca alarme na hora do remédio. É preciso abrir para ver.</p>
+    </section>
   );
 }
 
@@ -207,7 +199,7 @@ export function InstallGuide() {
       {install && isApple(install.device) && install.way !== "in-app" && (
         <AfterOnApple device={install.device} isConnected={access === "device"} />
       )}
-      <Benefits hasOldApp={Boolean(install) && !isApple(install!.device)} />
+      <Benefits />
     </AuthShell>
   );
 }

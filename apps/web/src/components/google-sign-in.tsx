@@ -6,6 +6,8 @@ import { useAccessibility } from "@/accessibility/use-accessibility";
 import { HourglassIcon } from "@/components/ui/icons";
 import { WaitNotice } from "@/components/waiting";
 import { apiFetch, timeoutSignal, WAKE_TIMEOUT_MS } from "@/lib/api-client";
+import { isInsideApp } from "@/modules/app-bridge/app-bridge";
+import { useInsideApp } from "@/modules/app-bridge/use-inside-app";
 import { entryError } from "@/modules/care/entry-error";
 import { startSession, takeReturnPath } from "@/modules/care/session";
 
@@ -73,13 +75,14 @@ export function GoogleSignIn() {
   const clientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID;
   const router = useRouter();
   const { syncFromAccount } = useAccessibility();
+  const isInside = useInsideApp();
   const google = useRef<GoogleApi | null>(null);
   const [isWaiting, setIsWaiting] = useState(false);
   const [isEntering, setIsEntering] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!clientId) return;
+    if (!clientId || isInsideApp()) return;
     loadGoogle().then(
       (api) => {
         google.current = api;
@@ -89,6 +92,13 @@ export function GoogleSignIn() {
   }, [clientId]);
 
   if (!clientId) return null;
+  if (isInside) {
+    return (
+      <p className="se-muted">
+        Se você entra com o Google, abra o SeniorEase no navegador, porque o Google não deixa entrar por dentro de aplicativos.
+      </p>
+    );
+  }
 
   async function finish(response: CodeResponse, state: string) {
     if (response.error === "access_denied") {

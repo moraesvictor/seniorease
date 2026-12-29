@@ -1,5 +1,3 @@
-// Config de monorepo recomendada pela Expo: https://docs.expo.dev/guides/monorepos/
-// Sem isso, o Metro não enxerga @seniorease/domain fora de apps/mobile.
 const { getDefaultConfig } = require("expo/metro-config");
 const path = require("path");
 

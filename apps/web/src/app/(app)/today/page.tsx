@@ -1,6 +1,6 @@
 "use client";
 
-import { addDays, nextPendingStep, type Dose, type DoseKey, type Task } from "@seniorease/domain";
+import { addDays, DOSE_SOON_MINUTES, nextPendingStep, type Dose, type DoseKey, type Task } from "@seniorease/domain";
 import { useEffect, useRef, useState } from "react";
 import { FeedbackBanner } from "@/components/feedback-banner";
 import { LoadButton } from "@/components/load-button";
@@ -8,6 +8,8 @@ import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { CheckCircleIcon } from "@/components/ui/icons";
 import { PageContainer } from "@/components/ui/PageContainer";
+import { AlarmNotice } from "@/modules/app-bridge/alarm-card";
+import { useAlarmProblem } from "@/modules/app-bridge/alarm-status";
 import { CarePending } from "@/modules/care/care-pending";
 import { useCare } from "@/modules/care/care-provider";
 import {
@@ -40,6 +42,8 @@ function isSnoozed({ snooze }: Dose) {
   const now = Date.now();
   return snooze !== null && now < Date.parse(snooze.until) && now > Date.parse(snooze.lastAt) - CLOCK_TOLERANCE_MS;
 }
+
+const WAITING_TEXT = { later: "Daqui a pouco", now: "Agora", unconfirmed: "Não confirmado", confirmed: "" };
 
 const doseKey = (dose: DoseKey) => `${dose.medicationId}-${dose.scheduledFor}`;
 
@@ -86,6 +90,7 @@ export default function TodayPage() {
   const { overview, refresh } = care;
   const today = useToday(overview?.personId, refresh);
   const tasks = useTasks();
+  const hasAlarmProblem = useAlarmProblem();
   const [justConfirmed, setJustConfirmed] = useState<DoseKey | null>(null);
   const [focusRequest, setFocusRequest] = useState(0);
   const [endedSnooze, setEndedSnooze] = useState<string | null>(null);
@@ -157,6 +162,7 @@ export default function TodayPage() {
     today.loadError,
     today.actionError,
     tasks.feedback,
+    hasAlarmProblem,
   ].join("|");
   const isSettled = useSettled(day && overview ? layout : null);
 
@@ -191,6 +197,7 @@ export default function TodayPage() {
 
   function momentText(dose: Dose) {
     const time = formatTime(dose.time);
+    if (dose.status === "later") return `Daqui a pouco, ${atTime(dose.time)}`;
     if (dose.status === "now") return `Agora, ${time}${isYesterday(dose) ? " de ontem" : ""}`;
     return `${isYesterday(dose) ? `Ontem, ${time}` : `Era ${atTime(dose.time)}`}. Não confirmado.`;
   }
@@ -294,7 +301,7 @@ export default function TodayPage() {
             <p>{main.claimedBy.name} avisou que vai ver isso.</p>
           )}
           {takeButton(main)}
-          {!isWaiting && (
+          {!isWaiting && main.status !== "later" && (
             <Button
               key={`snooze-${doseKey(main)}`}
               variant="secondary"
@@ -316,7 +323,11 @@ export default function TodayPage() {
           <h2 id="main-heading" ref={mainHeading} tabIndex={-1} className="pe-focus">
             {later.length + confirmed.length > 0 ? "Nenhum remédio para confirmar agora" : "Nenhum remédio para hoje"}
           </h2>
-          {later[0] && <p>O próximo é {atTime(later[0].time)}.</p>}
+          {later[0] && (
+            <p>
+              O próximo é {atTime(later[0].time)}. Você pode confirmar {DOSE_SOON_MINUTES} minutos antes.
+            </p>
+          )}
         </Card>
       )}
 
@@ -334,7 +345,7 @@ export default function TodayPage() {
                   <div>
                     <strong id={`dose-${doseKey(dose)}`}>{dose.name}</strong>
                     {dose.instructions && <p>{dose.instructions}</p>}
-                    <p className="se-muted">{dose.status === "now" ? "Agora" : "Não confirmado"}</p>
+                    <p className="se-muted">{WAITING_TEXT[dose.status]}</p>
                   </div>
                 </div>
                 {takeButton(dose)}
@@ -343,6 +354,8 @@ export default function TodayPage() {
           </ul>
         </section>
       )}
+
+      <AlarmNotice />
 
       {later.length > 0 && (
         <section className="se-section" aria-labelledby="later-heading">

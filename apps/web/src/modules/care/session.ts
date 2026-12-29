@@ -1,3 +1,4 @@
+import { announceSessionEnd } from "@/modules/app-bridge/app-bridge";
 import { forgetPersonDrafts } from "./family/person-draft";
 
 export type Access = "account" | "device";
@@ -31,7 +32,10 @@ export function startSession(token: string, access: Access) {
   rememberAccess(access);
 }
 
-export const dropToken = () => window.localStorage.removeItem(TOKEN_KEY);
+export function dropToken() {
+  if (hasToken()) announceSessionEnd();
+  window.localStorage.removeItem(TOKEN_KEY);
+}
 
 export function endSession() {
   dropToken();

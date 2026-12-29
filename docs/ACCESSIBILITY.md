@@ -4,7 +4,7 @@ Este documento mapeia cada exigência **obrigatória** do briefing para uma deci
 
 ## 1. Ajustes reais de legibilidade (fonte, contraste, espaçamento)
 
-- **Fonte:** escala de tamanho em passos discretos (não um slider livre, que exige mais precisão motora): `pequeno (100%) / médio (125%) / grande (150%) / muito grande (200%)`. Implementado como variável CSS `--font-scale` no Web (`apps/web/src/accessibility`) e como multiplicador aplicado via `PixelRatio`/estilos no Mobile.
+- **Fonte:** escala de tamanho em passos discretos (não um slider livre, que exige mais precisão motora): `pequeno (100%) / médio (125%) / grande (150%) / muito grande (200%)`. Implementado como variável CSS `--font-scale` no Web (`apps/web/src/accessibility`).
 - **Contraste:** três níveis (`normal`, `alto`, `altíssimo`), cada um mapeado a um par de tokens de cor (texto/fundo) com contraste mínimo AA (4.5:1) e AAA (7:1) no nível mais alto — validado com a mesma fórmula/checklist da skill de *dataviz* para paletas.
 - **Espaçamento:** `--spacing-scale` controla `padding`/`gap` de todos os componentes base (multiplicador 1x/1.25x/1.5x), nunca espaçamento fixo em px hardcoded nos componentes de tela.
 - **Família de fonte:** no Web, uma única família em todas as telas, a Atkinson Hyperlegible Next, criada para baixa visão. O arquivo fica no repositório (`apps/web/src/app/fonts`) e é servido pelo próprio app, sem pedido a terceiros.
@@ -39,9 +39,17 @@ Este documento mapeia cada exigência **obrigatória** do briefing para uma deci
 ## 7. Animações suaves e controláveis
 
 - Todas as transições usam easing suave (`ease-out`, 200–300ms), nunca abruptas.
-- Um toggle no Painel de Personalização (`AccessibilitySettings.reducedMotion`, presente nas duas plataformas) controla isso: na Web zera `--transition-duration` (usado pela transição de fundo/cor e pelo fade-in do `feedback-banner`); no Mobile, o fade-in do `FeedbackBanner` (`Animated.timing`) cai de 250ms para 0ms.
+- Um toggle no Painel de Personalização (`AccessibilitySettings.reducedMotion`) controla isso: zera `--transition-duration` (usado pela transição de fundo/cor e pelo fade-in do `feedback-banner`).
 
 ## 8. Onde isso é testado
 
 - Testes de unidade dos casos de uso garantem que valores inválidos de acessibilidade (ex.: escala de fonte fora do intervalo permitido) são rejeitados na camada de domínio, independente da UI.
-- Recomenda-se rodar `axe-core`/`eslint-plugin-jsx-a11y` no Web e o linter de acessibilidade do Expo (`eslint-plugin-react-native-a11y`) como parte do `pnpm lint` — já configurados em `packages/config`.
+- Recomenda-se rodar `axe-core`/`eslint-plugin-jsx-a11y` no Web e o linter de acessibilidade do React Native (`eslint-plugin-react-native-a11y`) como parte do `pnpm lint` — já configurados em `packages/config`.
+
+## 9. Tela do alarme no Android
+
+- Nome do remédio com letra de 34 dp, que cresce com a letra do sistema até 1,25 vez, para os dois botões continuarem na tela. Uma palavra comprida diminui um pouco em vez de quebrar no meio.
+- "Já tomei" é amarelo, cheio e fica dentro do cartão do remédio. "Lembrar daqui a pouco" é só contorno e fica no pé da tela, separado.
+- No TalkBack, cada botão diz o nome e o horário do remédio, e a confirmação é anunciada.
+- Os botões de volume silenciam o toque atual sem baixar o volume do próximo alarme.
+- Toques no primeiro segundo, ou logo depois de a tela mudar, são ignorados.

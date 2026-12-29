@@ -2,13 +2,14 @@
 
 ## Visão geral
 
-Três workflows no GitHub Actions (`.github/workflows/`), cada um com uma responsabilidade única:
+Quatro workflows no GitHub Actions (`.github/workflows/`), cada um com uma responsabilidade única:
 
 ```mermaid
 graph LR
     PR[Pull Request / push em qualquer branch] --> CI[ci.yml<br/>lint + typecheck + test + build]
     CI -->|push em main| CDWEB[cd-web-api.yml<br/>build imagem → GHCR → deploy Render]
     CI -->|push em main| CDMOB[mobile-cd.yml<br/>eas build --profile preview]
+    PR -->|mudou apps/mobile| LAB[android-app.yml<br/>testes em emuladores]
 ```
 
 ## 1. `ci.yml` — Integração Contínua (todo push e PR)
@@ -39,13 +40,15 @@ Porque assim o deploy só acontece **depois** que a imagem passou pelo build do 
 | `RENDER_DEPLOY_HOOK_WEB` | URL de deploy hook do serviço Web no Render |
 | `RENDER_DEPLOY_HOOK_API` | URL de deploy hook do serviço API no Render |
 
-## 3. `mobile-cd.yml` — Entrega Contínua do Mobile (push em `main` ou manual)
+## 3. `mobile-cd.yml`: aplicativo Android assinado (push em `main` ou manual)
 
 1. `pnpm install`
-2. `eas build --platform android --profile preview --non-interactive` via `expo/expo-github-action`.
-3. O EAS gera um APK instalável com link/QR code de instalação — usado no vídeo de demonstração (ver `VIDEO_GUIDE.md`, fora do git).
+2. `eas build --platform android --profile preview --non-interactive`
+3. O EAS gera um APK assinado com a chave guardada na conta Expo e mostra o link e o QR code para instalar.
 
-Builds de iOS (`.ipa`) ficam disparados manualmente (`workflow_dispatch`) porque exigem uma conta Apple Developer paga — fora do escopo gratuito do hackathon.
+**Assinatura:** o Android só instala por cima do aplicativo antigo se a chave e o pacote (`br.com.seniorease.app`) forem os mesmos. A chave fica no EAS e nunca entra no repositório. O APK de teste do GitHub usa outra chave e não serve para instalar no celular da família.
+
+**Versão:** `version` vem de `apps/mobile/package.json`. O `versionCode` fica no EAS (`appVersionSource: remote`) e aumenta a cada build. O valor de `app.config.ts` só vale para builds locais.
 
 ### Secrets necessários
 
@@ -53,7 +56,19 @@ Builds de iOS (`.ipa`) ficam disparados manualmente (`workflow_dispatch`) porque
 |---|---|
 | `EXPO_TOKEN` | Autenticação da Action com a conta Expo/EAS |
 
-## 4. Ambiente local (`docker-compose.yml`)
+## 4. `android-app.yml`: alarme testado em emuladores
+
+Roda quando `apps/mobile` muda. Compila um APK de teste, roda os testes de unidade em Kotlin e abre emuladores com Android 11, 14 e 16. O roteiro fica em `apps/mobile/scripts/alarm-lab`:
+
+- `server.mjs`: site e API falsos, que seguem o mesmo contrato. Nada fala com os endereços publicados.
+- `phone.mjs`: comandos do emulador.
+- `lab.mjs`: cenários e conferências.
+
+O sono profundo exige preparo: o Android não entra nele com um alarme próximo (`min_time_to_alarm`) e sai sozinho alguns minutos antes de um despertador (`min_device_idle_fuzz`). O teste reduz os dois limites para 1 segundo, simula o celular fora da tomada com a tela apagada e exige pelo menos 20 segundos seguidos de sono profundo. Nos testes de soneca e de lista antiga, o relógio do emulador é adiantado.
+
+Prints e o resumo de cada versão ficam nos artefatos da execução por 14 dias. Os cenários são divididos em cinco partes que rodam em paralelo.
+
+## 5. Ambiente local (`docker-compose.yml`)
 
 Para desenvolvimento, sem depender de nenhum serviço externo:
 
@@ -64,7 +79,7 @@ pnpm dev                        # web + api + mobile em modo dev, com hot reload
 
 O `docker-compose.yml` completo (web + api + postgres, todos containerizados) serve para validar que as imagens de produção funcionam antes do push — útil para reproduzir localmente exatamente o que roda no Render.
 
-## 5. Produção (Render)
+## 6. Produção (Render)
 
 `render.yaml` na raiz descreve os serviços como *Blueprint*:
 - `seniorease-api` — Web Service a partir de imagem Docker (GHCR), variáveis `DATABASE_URL`, `JWT_SECRET` como secrets do Render.

@@ -188,3 +188,39 @@ self.addEventListener("activate", (event) =>
 - Usar o SHA do commit: exigiria passar um argumento no build da imagem e falharia calado se alguém esquecesse.
 
 **Consequências:** a tela sem internet só existe depois da primeira visita com internet. Suas cores e tamanhos são uma cópia pequena dos tokens de `globals.css` e precisam acompanhar mudanças de marca.
+
+---
+
+## ADR 0012: Aplicativo Android com o site por dentro
+
+**Contexto:** as telas do aplicativo copiavam as do site e ficaram para trás. O celular da pessoa idosa precisa de telas atuais sem instalar uma versão nova a cada mudança.
+
+**Decisão:** o aplicativo abre o site em um WebView e só mantém como código próprio o que o site não consegue fazer: alarme, espera, tela sem internet e ajustes do celular. Substitui a parte Mobile dos ADRs 0007 e 0009. O iPhone fica de fora: o alarme usa recursos do Android.
+
+**Alternativas consideradas:**
+- Manter telas nativas: exige fazer tudo duas vezes.
+- Atualizar o JavaScript a distância: mantém as telas duplicadas.
+- Site instalado pelo navegador (PWA): não consegue tocar um alarme com o celular bloqueado e sem internet.
+
+**Consequências:** mudar o site muda o aplicativo na hora. Mudanças no alarme ou nas mensagens entre os dois exigem instalar uma versão nova. O aplicativo só aceita mensagens vindas do endereço do site. O login com Google não funciona dentro do WebView, por regra do Google.
+
+---
+
+## ADR 0013: Alarme nativo que não depende de tela, rede ou servidor
+
+**Contexto:** o site não toca com o celular bloqueado. A hospedagem gratuita pode levar 1 minuto para responder. Um alarme perdido é pior que um alarme repetido.
+
+**Decisão:**
+- Guardar 14 dias no aparelho e marcar todos com `setAlarmClock`, que toca até no sono profundo.
+- Tocar primeiro e conferir com o servidor ao mesmo tempo.
+- Gravar o "Já tomei" no aparelho antes de enviar e reenviar até o servidor responder. Uma recusa definitiva vira aviso para a pessoa, nunca silêncio, e a mesma dose não toca de novo: a pessoa disse que já tomou.
+- Um botão por remédio. A notificação só confirma direto quando há um remédio só.
+- Ignorar toques no primeiro segundo da tela, para um toque sem querer não confirmar.
+- Mostrar o nome e a instrução do remédio na tela bloqueada só enquanto o alarme espera resposta. A pessoa precisa saber qual remédio tomar, e exigir a senha nessa hora atrapalha mais do que protege. Avisos posteriores escondem o nome na tela bloqueada.
+- Quando a família desconecta o celular, apagar alarmes, acesso, remédios e fila, e avisar que os alarmes pararam. Respostas ainda não enviadas se perdem, porque o servidor já não aceita aquele acesso. Ao sair pelo site, há uma última tentativa de envio.
+
+**Alternativas consideradas:**
+- Notificação enviada pelo servidor: depende de internet, do servidor acordado e pode atrasar.
+- `expo-notifications`: não repete até a resposta nem abre a tela sobre o bloqueio do mesmo jeito.
+
+**Consequências:** uma mudança de horário feita com o celular sem internet só chega depois. Para reduzir o risco de repetir um remédio, a tela avisa quando a lista está velha e quando o mesmo remédio foi confirmado nas últimas 4 horas. "Forçar parada" nos ajustes do Android cancela os alarmes até o aplicativo ser aberto de novo.

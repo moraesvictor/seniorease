@@ -114,7 +114,8 @@ object Plan {
   )
 
   fun snooze(doses: List<Dose>, keys: Set<DoseKey>, now: Long) = doses.map { dose ->
-    if (dose.key in keys && dose.waiting) dose.copy(snoozedUntil = now + SNOOZE_MS, rounds = 0, retryAt = null) else dose
+    if (dose.key in keys && dose.waiting) dose.copy(snoozedUntil = now + SNOOZE_MS, rounds = 0, retryAt = null)
+    else postpone(dose, now)
   }
 
   fun asksAgain(doses: List<Dose>) = doses.isNotEmpty() && doses.all { it.repeated }

@@ -167,10 +167,19 @@ const scenarios = {
     const minutes = (phone.deviceNow() - opened) / MINUTE;
     check("sem marcar, toca de novo em 3 minutos", again && minutes > 2.9 && minutes < 3.3, `${minutes.toFixed(1)} min`);
     await sleep(3);
-    check("pergunta se já tomou", (await phone.sees("Você já tomou seu remédio?", 10)) && (await phone.sees("Ainda não", 5)));
+    check("pergunta se já tomou", (await phone.sees("Você já tomou este remédio?", 10)) && (await phone.sees("Ainda não", 5)));
     shot("23-pergunta");
     await answer("Sim, já tomei");
     check("confirma e não toca mais", (await confirmed(LOSARTANA)) && (await phone.waitQuiet(8)) && phone.armed() === 0, phone.armed());
+    const next = phone.deviceNow() + 30_000;
+    await plan(dose(LOSARTANA, next));
+    phone.lock();
+    await ringsAt(next);
+    check("avisa que este remédio já foi tomado há pouco", await phone.sees("Você tomou este remédio às", 10));
+    shot("24-tomado-ha-pouco");
+    server.alarms[0].confirmed = true;
+    await refresh();
+    check("para quando a dose é confirmada", await phone.waitQuiet(15));
   },
 
   async "Vários alarmes e o mesmo horário"() {
@@ -189,13 +198,18 @@ const scenarios = {
     await ringsAt(at);
     check("som no canal de alarme", phone.hasSound());
     check("tela cheia sobre o bloqueio", phone.alarmOnTop());
-    check("mostra os dois remédios", (await phone.sees(LOSARTANA[1], 10)) && (await phone.sees(METFORMINA[1], 5)));
+    check("pergunta de um remédio por vez", (await phone.sees(LOSARTANA[1], 10)) && !phone.texts().some((text) => text.includes(METFORMINA[1])));
+    check("a pergunta não traz outros avisos", !phone.texts().some((text) => /família|marcou/i.test(text)));
     shot("05-dois-remedios");
     await phone.tap(`Sim, já tomei ${LOSARTANA[1]}`);
+    await sleep(1);
+    shot("06-um-respondido");
     check("confirma um", await confirmed(LOSARTANA));
     check("não confirma o outro sozinho", !(await confirmed(METFORMINA, 3)));
     check("para o som ao responder", await phone.waitQuiet(8));
-    shot("06-um-respondido");
+    check("depois pergunta do segundo", await phone.sees(METFORMINA[1], 10));
+    await sleep(2);
+    shot("25-segundo-remedio");
     await phone.tap(`Sim, já tomei ${METFORMINA[1]}`);
     check("confirma o segundo", await confirmed(METFORMINA));
     await sleep(1);
@@ -277,6 +291,7 @@ const scenarios = {
     await ringsAt(at);
     const asked = phone.deviceNow();
     await answer("Ainda não");
+    check("diz quando volta a tocar", await phone.sees("O alarme toca de novo em 10 minutos", 3, 0));
     check("para o som", await phone.waitQuiet(8));
     check("a família fica sabendo", await until(() => server.snoozes.length === 1, 20));
     await refresh();
@@ -339,10 +354,14 @@ const scenarios = {
       await ringsAt(at);
       check("os dois botões cabem na tela", (await phone.sees("Sim, já tomei", 10)) && (await phone.sees("Ainda não", 5)));
       shot("18-letra-grande-alarme");
-      await phone.tap("Sim, já tomei Hidroclorotiazida");
+      await phone.tap("Ainda não");
+      await sleep(1);
+      shot("26-letra-grande-ainda-nao");
+      check("depois pergunta do segundo", await phone.sees(LOSARTANA[1], 10));
       await sleep(2);
-      await phone.tap(`Sim, já tomei ${LOSARTANA[1]}`, { scroll: true });
-      check("chega ao segundo remédio rolando a tela", await until(() => server.confirmations.length === 2, 30));
+      await phone.tap(`Sim, já tomei ${LOSARTANA[1]}`);
+      check("confirma só o segundo", (await confirmed(LOSARTANA)) && server.confirmations.length === 1, server.confirmations.length);
+      check("o primeiro fica para daqui a pouco", server.snoozes.length === 1 && phone.armed() === 1, phone.armed());
     } finally {
       shell("settings put system font_scale 1.0");
     }

@@ -127,7 +127,7 @@ graph LR
 | `Vault.kt` | Acesso do celular, cifrado com chave do Android Keystore |
 | `Readiness.kt` | Confere os ajustes do celular e abre a tela certa |
 
-**Ciclo do toque:** toca por 1 minuto, para por 2 e repete até 10 vezes. O primeiro toque só oferece "Meus remédios", que para o som e abre a tela Hoje. Sem resposta, ele volta 3 minutos depois com a pergunta "Você já tomou seu remédio?". "Ainda não" adia por 10 minutos. Remédios do mesmo horário tocam juntos e, na pergunta, cada um tem seu botão. Três minutos antes de cada horário, o aplicativo consulta o servidor: isso acorda a hospedagem gratuita e evita tocar algo já confirmado. Na hora, o toque começa sem esperar a resposta.
+**Ciclo do toque:** toca por 1 minuto, para por 2 e repete até 10 vezes. O primeiro toque só oferece "Meus remédios", que para o som e abre a tela Hoje. Sem resposta, ele volta 3 minutos depois com a pergunta "Você já tomou seu remédio?". "Ainda não" adia por 10 minutos. Remédios do mesmo horário tocam juntos e, a pergunta é feita de um remédio por vez. Três minutos antes de cada horário, o aplicativo consulta o servidor: isso acorda a hospedagem gratuita e evita tocar algo já confirmado. Na hora, o toque começa sem esperar a resposta.
 
 **Quando a lista é atualizada:** ao abrir, quando o site avisa mudança, de hora em hora, antes de cada alarme, quando a internet volta e depois de reiniciar. São guardados 14 dias. Falha do servidor nunca apaga alarmes. Depois de 24 horas sem atualizar, a tela do alarme avisa. Depois de 48 horas, aparece uma notificação.
 

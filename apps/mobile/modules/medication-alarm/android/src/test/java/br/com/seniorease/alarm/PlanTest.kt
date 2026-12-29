@@ -194,6 +194,15 @@ class PlanTest {
   }
 
   @Test
+  fun `postponing one medicine keeps asking about the other`() {
+    val ringing = Plan.fire(listOf(dose("a"), dose("b")), NOW)!!
+    val (a, b) = Plan.snooze(ringing, setOf(DoseKey("a", NOW)), NOW + 60_000)
+    assertEquals(NOW + 60_000 + SNOOZE_MS, a.ringAt)
+    assertEquals(NOW + 60_000 + REPEAT_MS, b.ringAt)
+    assertTrue(b.waiting)
+  }
+
+  @Test
   fun `remembers a medicine taken in the last hours`() {
     val state = Plan.confirm(AlarmState(personId = "p", doses = listOf(dose("a"))), DoseKey("a", NOW), NOW)
     assertEquals(mapOf("a" to NOW), Plan.recentlyTaken(state, NOW + HOUR))

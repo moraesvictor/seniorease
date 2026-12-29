@@ -30,7 +30,7 @@ function dose([medicationId, name, instructions], at, extra = {}) {
   return { medicationId, name, instructions, time, scheduledFor: new Date(at).toISOString(), confirmed: false, snoozedUntil: null, ...extra };
 }
 
-const asked = (medicine, at) => dose(medicine, at - 10 * MINUTE, { snoozedUntil: new Date(at).toISOString() });
+const snoozedDose = (medicine, at) => dose(medicine, at - 10 * MINUTE, { snoozedUntil: new Date(at).toISOString() });
 
 const matchClocks = () => (server.clockOffset = phone.deviceNow() - Date.now());
 
@@ -83,7 +83,7 @@ const confirmed = (medicine, seconds = 30) =>
 
 async function restartLocked() {
   const at = phone.deviceNow() + 210_000;
-  await plan(asked(LOSARTANA, at), dose(VITAMINA, at + 24 * HOUR));
+  await plan(snoozedDose(LOSARTANA, at), dose(VITAMINA, at + 24 * HOUR));
   await phone.reboot();
   check("ainda bloqueado por senha", !phone.isUnlocked());
   await ringsAt(at, 60);
@@ -176,10 +176,12 @@ const scenarios = {
   async "Vários alarmes e o mesmo horário"() {
     const at = phone.deviceNow() + 35_000;
     const later = at + 100_000;
+    const reloads = () => Number(phone.texts().find((text) => text.startsWith("Recarregou"))?.split(" ")[1]);
+    const before = reloads();
     await plan(
-      asked(LOSARTANA, at),
-      asked(METFORMINA, at),
-      asked(VITAMINA, later),
+      snoozedDose(LOSARTANA, at),
+      snoozedDose(METFORMINA, at),
+      snoozedDose(VITAMINA, later),
       ...Array.from({ length: 13 }, (_, day) => dose(LOSARTANA, at + (day + 1) * 24 * HOUR)),
     );
     check("marca todos os horários", phone.armed() === 15, `${phone.armed()} de 15`);
@@ -204,12 +206,12 @@ const scenarios = {
     check("alarme seguinte também toca e confirma", await confirmed(VITAMINA));
     check("uma confirmação por remédio", server.confirmations.length === 3, server.confirmations.length);
     await phone.openApp();
-    check("o site é avisado", await phone.sees("Recarregou 3", 15));
+    check("o site é avisado", await until(() => reloads() >= before + 3, 15), `${before} para ${reloads()}`);
   },
 
   async "Sem internet, aplicativo fechado e sono profundo"() {
     const at = phone.deviceNow() + 200_000;
-    await plan(asked(LOSARTANA, at), dose(VITAMINA, at + 6 * HOUR));
+    await plan(snoozedDose(LOSARTANA, at), dose(VITAMINA, at + 6 * HOUR));
     await phone.goOffline();
     const closed = await phone.closeProcess();
     check("aplicativo fechado de verdade", closed, closed);
@@ -269,7 +271,7 @@ const scenarios = {
 
   async "Lembrar daqui a pouco com prazo antigo do servidor"() {
     const at = phone.deviceNow() + 25_000;
-    await plan(asked(LOSARTANA, at));
+    await plan(snoozedDose(LOSARTANA, at));
     server.oldDeadline = phone.deviceNow() - 3 * MINUTE;
     phone.lock();
     await ringsAt(at);
@@ -304,7 +306,7 @@ const scenarios = {
 
   async "Celular em uso"() {
     const at = phone.deviceNow() + 25_000;
-    await plan(dose(LOSARTANA, at), asked(METFORMINA, at + 100_000));
+    await plan(dose(LOSARTANA, at), snoozedDose(METFORMINA, at + 100_000));
     await phone.goHome();
     await ringsAt(at);
     check("aviso aparece por cima", await until(() => phone.nodes(true).some(({ text }) => text === "Meus remédios"), 15));
@@ -328,7 +330,7 @@ const scenarios = {
       shell(`am force-stop ${PKG}`);
       await connect();
       const at = phone.deviceNow() + 50_000;
-      await plan(asked(LOSARTANA, at), asked(["0b6f7a52-0d53-4d0f-8a5c-444444444444", "Hidroclorotiazida 25 mg", "Meio comprimido depois do almoço, com um copo cheio de água"], at));
+      await plan(snoozedDose(LOSARTANA, at), snoozedDose(["0b6f7a52-0d53-4d0f-8a5c-444444444444", "Hidroclorotiazida 25 mg", "Meio comprimido depois do almoço, com um copo cheio de água"], at));
       shot("16-letra-grande-site");
       await phone.tap("Abrir ajustes");
       await sleep(2);
@@ -365,7 +367,7 @@ const scenarios = {
 
   async "Servidor lento e fora do ar"() {
     const at = phone.deviceNow() + 45_000;
-    await plan(asked(LOSARTANA, at), dose(VITAMINA, at + 24 * HOUR));
+    await plan(snoozedDose(LOSARTANA, at), dose(VITAMINA, at + 24 * HOUR));
     server.mode = "down";
     await phone.openApp();
     await sleep(6);
@@ -382,7 +384,7 @@ const scenarios = {
 
   async "Resposta recusada pelo servidor"() {
     const at = phone.deviceNow() + 25_000;
-    await plan(asked(LOSARTANA, at));
+    await plan(snoozedDose(LOSARTANA, at));
     server.refuse = 400;
     phone.lock();
     await ringsAt(at);
@@ -404,7 +406,7 @@ const scenarios = {
 
   async "Mudança de fuso"() {
     const at = phone.deviceNow() + 60_000;
-    await plan(asked(LOSARTANA, at));
+    await plan(snoozedDose(LOSARTANA, at));
     const before = shell("date +%H").trim();
     shell("cmd alarm set-timezone America/Manaus || true");
     if (shell("getprop persist.sys.timezone").trim() !== "America/Manaus") shell("service call alarm 3 s16 America/Manaus");
@@ -421,7 +423,7 @@ const scenarios = {
   async "Lista antiga e muito tempo sem atualizar"() {
     const start = phone.deviceNow();
     const at = start + 25 * HOUR;
-    await plan(asked(LOSARTANA, at), dose(VITAMINA, start + 72 * HOUR));
+    await plan(snoozedDose(LOSARTANA, at), dose(VITAMINA, start + 72 * HOUR));
     await phone.goOffline();
     await phone.setClock(at - 25_000);
     matchClocks();

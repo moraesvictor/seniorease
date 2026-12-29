@@ -147,7 +147,7 @@ export async function sleepDeeplyUntil(at) {
   while (at - deviceNow() > 4_000) {
     if (deepState() !== "IDLE") {
       since = 0;
-      shell("device_config put device_idle min_time_to_alarm 1000; settings put global device_idle_constants min_time_to_alarm=1000");
+      shell(IDLE_NEAR_ALARMS);
       answer = shell("dumpsys deviceidle force-idle deep").trim();
     }
     states.push(deepState());
@@ -164,6 +164,12 @@ export async function sleepDeeplyUntil(at) {
 }
 
 const DEEP_MS = 20_000;
+const IDLE_NEAR_ALARMS = [
+  "device_config put device_idle min_time_to_alarm 1000",
+  "settings put global device_idle_constants min_time_to_alarm=1000",
+  "device_config put alarm_manager min_device_idle_fuzz 1000",
+  "device_config put alarm_manager max_device_idle_fuzz 1000",
+].join("; ");
 
 const deepState = () => shell("dumpsys deviceidle get deep").trim();
 
@@ -175,6 +181,16 @@ const idleReport = () =>
 export function leaveDeepIdle() {
   shell("dumpsys deviceidle unforce");
   shell("dumpsys battery reset");
+}
+
+export async function waitGoogleServices() {
+  const pid = () => shell("pidof com.google.android.gms.persistent").trim();
+  let last = pid();
+  let since = Date.now();
+  return until(() => {
+    if (pid() !== last) [last, since] = [pid(), Date.now()];
+    return Date.now() - since > 45_000;
+  }, 240, 3);
 }
 
 export async function becomeRoot() {

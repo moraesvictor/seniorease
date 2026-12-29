@@ -433,8 +433,9 @@ async function prepare() {
   adb("logcat", "-G", "8M");
   adb("logcat", "-c");
   phone.wake();
-  await sleep(20);
+  const isSettled = await phone.waitGoogleServices();
   current = "Preparo";
+  check("emulador terminou de se atualizar", isSettled);
   check("acesso de teste ao emulador", isRoot, `Android ${shell("getprop ro.build.version.release").trim()}, API ${phone.sdk()}`);
 }
 

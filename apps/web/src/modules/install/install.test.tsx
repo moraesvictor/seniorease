@@ -54,7 +54,7 @@ describe("InstallGuide", () => {
     fireEvent.click(screen.getByRole("button", { name: "Instalar" }));
     expect(await screen.findByRole("heading", { name: "O celular está instalando" })).toBeInTheDocument();
     expect(calls).toEqual(["prompt"]);
-    expect(screen.getByRole("heading", { level: 1 })).toHaveFocus();
+    await waitFor(() => expect(screen.getByRole("heading", { level: 1 })).toHaveFocus());
     act(() => void window.dispatchEvent(new Event("appinstalled")));
     expect(heading("SeniorEase instalado")).toBeInTheDocument();
   });

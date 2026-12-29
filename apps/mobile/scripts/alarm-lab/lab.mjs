@@ -121,7 +121,7 @@ const scenarios = {
     await phone.sees("Segunda página", 15);
     shell("input keyevent KEYCODE_BACK");
     check("voltar do Android volta a página", await phone.sees("Hoje", 15));
-    await phone.tap("Avançar por dentro");
+    await phone.tap("Avançar");
     await phone.sees("Tela interna", 10);
     shell("input keyevent KEYCODE_BACK");
     check("voltar funciona nas telas internas do site", await phone.sees("Hoje", 10));

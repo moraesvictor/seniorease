@@ -15,7 +15,7 @@ button,a{display:block;width:100%;box-sizing:border-box;margin:10px 0;padding:14
 </head>
 <body>
 <h1>${title}</h1>
-<p id="app"></p><p id="status">Situação: nenhuma</p><p id="reloads">Recarregou 0</p><p id="session"></p>
+<p id="app"></p><p id="path"></p><p id="status">Situação: nenhuma</p><p id="reloads">Recarregou 0</p><p id="session"></p>
 <button onclick="connect()">Conectar celular</button>
 <button onclick="say({type:'doses-changed'})">Dia mudou</button>
 <button onclick="say({type:'open-alarm-settings'})">Abrir ajustes</button>
@@ -41,6 +41,7 @@ window.addEventListener("seniorease:app", ({ detail }) => {
   if (detail.type === "alarm-status") show("status", "Situação: " + (detail.ready ? "pronto" : detail.problems.join(" ")));
 });
 show("app", "Aplicativo " + early);
+show("path", "Caminho " + location.pathname);
 addEventListener("popstate", () => { document.querySelector("h1").textContent = "Hoje"; });
 addEventListener("load", announce);
 </script>

@@ -24,7 +24,7 @@ Fictional data.
 
 - **No account for the older person.** A family member types a one-time code on their phone, or scans a QR code. No email, password or setup.
 - **One thing at a time.** The oldest pending dose comes first. Each dose has its own button with the hour, so it is hard to confirm the wrong one. Only the family can undo a confirmation, so a stray tap on this phone cannot erase one.
-- **A real alarm on Android.** It rings on the locked screen at alarm volume and repeats until someone answers. Each medication has its own "Já tomei" (I took it) button, which also works without internet.
+- **A real alarm on Android.** It rings on the locked screen at alarm volume and repeats until someone answers. The first ring opens the day in the app. If nobody marks the dose, it rings again three minutes later and asks whether it was taken, which also works without internet.
 - **Family view.** Doses without confirmation come first. "Not confirmed" is never shown as "not taken", because the app cannot know that.
 - **Support network.** Responsible members change the routine; supporters follow it and help confirm. The server refuses changes from anyone else, including the older person's phone.
 - **History.** Who confirmed, postponed or changed something, and when. Events cannot be edited.

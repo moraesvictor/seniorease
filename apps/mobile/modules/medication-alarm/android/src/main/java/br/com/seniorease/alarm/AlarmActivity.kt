@@ -1,6 +1,7 @@
 package br.com.seniorease.alarm
 
 import android.app.Activity
+import android.app.KeyguardManager
 import android.content.Context
 import android.content.Intent
 import android.content.res.ColorStateList
@@ -34,9 +35,11 @@ class AlarmActivity : Activity(), AlarmCenter.Listener {
   private lateinit var list: LinearLayout
   private lateinit var footer: LinearLayout
   private lateinit var heading: TextView
+  private lateinit var reminder: TextView
   private lateinit var warning: TextView
   private var taken = emptyMap<String, Long>()
   private var ignoreTouchesUntil = 0L
+  private var opensMedicines = false
 
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
@@ -47,25 +50,17 @@ class AlarmActivity : Activity(), AlarmCenter.Listener {
       if (Build.VERSION.SDK_INT >= 28) isAccessibilityHeading = true
       setPadding(0, dp(20), 0, dp(20))
     }
+    reminder = text("Você ainda não marcou que tomou.", 24f, Color.WHITE).apply {
+      gravity = Gravity.CENTER
+      setPadding(0, 0, 0, dp(20))
+    }
     warning = text("", 20f, INK).apply {
       background = shape(WARM, WARM)
       setPadding(dp(16), dp(14), dp(16), dp(14))
       (layoutParams as LinearLayout.LayoutParams).bottomMargin = dp(16)
     }
     list = column()
-    footer = column().apply {
-      setPadding(0, dp(28), 0, dp(20))
-      addView(
-        button("Lembrar daqui a pouco", 24f, Color.TRANSPARENT, Color.WHITE, Color.WHITE) {
-          AlarmCenter.snooze(this@AlarmActivity, shown.keys - answered.keys)
-          finish()
-        }
-      )
-      addView(text("Toca de novo em 10 minutos", 19f, Color.WHITE).apply {
-        gravity = Gravity.CENTER
-        setPadding(0, dp(10), 0, 0)
-      })
-    }
+    footer = column().apply { setPadding(0, dp(28), 0, dp(20)) }
     setContentView(column().apply {
       setBackgroundColor(TEAL)
       setPadding(dp(20), 0, dp(20), 0)
@@ -74,6 +69,7 @@ class AlarmActivity : Activity(), AlarmCenter.Listener {
         addView(column().apply {
           gravity = Gravity.CENTER_VERTICAL
           addView(heading)
+          addView(reminder)
           addView(warning)
           addView(list)
         })
@@ -82,12 +78,20 @@ class AlarmActivity : Activity(), AlarmCenter.Listener {
       setOnApplyWindowInsetsListener { view, insets -> pad(view, insets) }
     })
     if (Build.VERSION.SDK_INT >= 28) heading.accessibilityPaneTitle = getString(R.string.alarm_title)
+    opensMedicines = savedInstanceState == null && intent.action == MEDICINES
   }
 
   override fun onStart() {
     super.onStart()
     AlarmCenter.listen(this)
     refresh()
+  }
+
+  override fun onResume() {
+    super.onResume()
+    if (!opensMedicines) return
+    opensMedicines = false
+    openMedicines()
   }
 
   override fun onStop() {
@@ -97,6 +101,7 @@ class AlarmActivity : Activity(), AlarmCenter.Listener {
 
   override fun onNewIntent(intent: Intent) {
     super.onNewIntent(intent)
+    opensMedicines = intent.action == MEDICINES
     refresh()
   }
 
@@ -138,14 +143,54 @@ class AlarmActivity : Activity(), AlarmCenter.Listener {
   private fun render() {
     ignoreTouchesUntil = SystemClock.uptimeMillis() + SETTLE_MS
     val isDone = shown.keys.all { it in answered }
-    heading.text = if (isDone) "Tudo certo!" else getString(R.string.alarm_title)
+    val open = shown.values.filter { it.key !in answered }
+    val asks = Plan.asksAgain(open)
+    heading.text = if (isDone) "Tudo certo!" else if (asks) Plan.question(open) else getString(R.string.alarm_title)
+    reminder.visibility = if (asks) View.VISIBLE else View.GONE
     footer.visibility = if (isDone) View.GONE else View.VISIBLE
+    footer.removeAllViews()
+    if (asks) addNotYet() else addMedicines()
     list.removeAllViews()
-    shown.values.forEach { dose -> list.addView(answered[dose.key]?.let { done(dose, it) } ?: card(dose)) }
+    shown.values.forEach { dose -> list.addView(answered[dose.key]?.let { done(dose, it) } ?: card(dose, asks)) }
     if (isDone) handler.postDelayed({ finish() }, DONE_MS)
   }
 
-  private fun card(dose: Dose) = panel(CREAM).apply {
+  private fun addMedicines() {
+    footer.addView(button("Meus remédios", 32f, YELLOW, INK, YELLOW, ::openMedicines).apply { minimumHeight = dp(96) })
+    footer.addView(caption("O alarme para e o aplicativo abre"))
+  }
+
+  private fun addNotYet() {
+    footer.addView(button("Ainda não", 28f, Color.TRANSPARENT, Color.WHITE, Color.WHITE) {
+      AlarmCenter.snooze(this, shown.keys - answered.keys)
+      finish()
+    })
+    footer.addView(caption("Toca de novo em 10 minutos"))
+  }
+
+  private fun caption(value: String) = text(value, 19f, Color.WHITE).apply {
+    gravity = Gravity.CENTER
+    setPadding(0, dp(10), 0, 0)
+  }
+
+  private fun openMedicines() {
+    val open = shown.values.filter { it.key !in answered }
+    if (open.isNotEmpty() && open.all { it.isTest }) return open.forEach(::confirm)
+    AlarmCenter.silence(this)
+    val keyguard = getSystemService(KeyguardManager::class.java)
+    if (!keyguard.isKeyguardLocked) return openApp()
+    keyguard.requestDismissKeyguard(this, object : KeyguardManager.KeyguardDismissCallback() {
+      override fun onDismissSucceeded() = openApp()
+    })
+  }
+
+  private fun openApp() {
+    AlarmCenter.requestMedicines()
+    packageManager.getLaunchIntentForPackage(packageName)?.let(::startActivity)
+    finish()
+  }
+
+  private fun card(dose: Dose, asks: Boolean) = panel(CREAM).apply {
     if (!dose.isTest) addView(text("Das ${dose.time}", 22f, MUTED))
     addView(text(dose.name, 34f, INK, true).also(::keepWordsWhole))
     if (dose.instructions.isNotBlank()) {
@@ -156,9 +201,10 @@ class AlarmActivity : Activity(), AlarmCenter.Listener {
         setPadding(0, dp(12), 0, 0)
       })
     }
-    addView(button("Já tomei", 32f, YELLOW, INK, YELLOW) { confirm(dose) }.apply {
+    if (!asks) return@apply
+    addView(button("Sim, já tomei", 32f, YELLOW, INK, YELLOW) { confirm(dose) }.apply {
       minimumHeight = dp(96)
-      contentDescription = if (dose.isTest) "Já tomei, terminar o teste" else "Já tomei ${dose.name}, das ${dose.time}"
+      contentDescription = "Sim, já tomei ${dose.name}, das ${dose.time}"
       (layoutParams as LinearLayout.LayoutParams).topMargin = dp(20)
     })
   }
@@ -258,6 +304,10 @@ class AlarmActivity : Activity(), AlarmCenter.Listener {
     private val MUTED = Color.parseColor("#5A5048")
     private val GREEN = Color.parseColor("#1C5A2C")
     private val GREEN_SOFT = Color.parseColor("#E4F2E4")
+
+    private const val MEDICINES = "br.com.seniorease.alarm.MEDICINES"
+
+    fun medicinesIntent(context: Context): Intent = intent(context).setAction(MEDICINES)
 
     fun intent(context: Context): Intent =
       Intent(context, AlarmActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)

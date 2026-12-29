@@ -214,6 +214,7 @@ self.addEventListener("activate", (event) =>
 - Guardar 14 dias no aparelho e marcar todos com `setAlarmClock`, que toca até no sono profundo.
 - Tocar primeiro e conferir com o servidor ao mesmo tempo.
 - Gravar o "Já tomei" no aparelho antes de enviar e reenviar até o servidor responder. Uma recusa definitiva vira aviso para a pessoa, nunca silêncio, e a mesma dose não toca de novo: a pessoa disse que já tomou.
+- Separar parar o som de dizer que tomou. No primeiro toque, "Meus remédios" para o som e abre o aplicativo, com a senha do celular se houver. Quem não marca ouve de novo em 3 minutos, com uma pergunta que pode ser respondida sem desbloquear.
 - Um botão por remédio. A notificação só confirma direto quando há um remédio só.
 - Ignorar toques no primeiro segundo da tela, para um toque sem querer não confirmar.
 - Mostrar o nome e a instrução do remédio na tela bloqueada só enquanto o alarme espera resposta. A pessoa precisa saber qual remédio tomar, e exigir a senha nessa hora atrapalha mais do que protege. Avisos posteriores escondem o nome na tela bloqueada.

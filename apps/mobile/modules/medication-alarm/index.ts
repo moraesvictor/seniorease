@@ -28,6 +28,7 @@ type Events = {
   onChanged: () => void;
   onDelivered: () => void;
   onOnline: () => void;
+  onMedicinesRequested: () => void;
 };
 
 declare class MedicationAlarmModule extends NativeModule<Events> {
@@ -35,6 +36,7 @@ declare class MedicationAlarmModule extends NativeModule<Events> {
   disconnect(): void;
   sync(): void;
   confirm(medicationId: string, scheduledFor: number): void;
+  takeMedicinesRequest(): boolean;
   test(delay: number): void;
   getState(): AlarmState;
   getReadiness(): Readiness;

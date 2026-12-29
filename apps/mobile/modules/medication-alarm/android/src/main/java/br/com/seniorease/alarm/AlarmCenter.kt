@@ -8,6 +8,7 @@ object AlarmCenter {
   interface Listener {
     fun onAlarmsChanged()
     fun onDelivered() {}
+    fun onMedicinesRequested() {}
   }
 
   private val lock = Any()
@@ -16,6 +17,9 @@ object AlarmCenter {
   @Volatile
   private var ringingUntil = 0L
 
+  @Volatile
+  private var medicinesRequested = false
+
   val ringing get() = System.currentTimeMillis() < ringingUntil
 
   fun listen(listener: Listener) = listeners.add(listener)
@@ -23,6 +27,13 @@ object AlarmCenter {
   fun unlisten(listener: Listener) = listeners.remove(listener)
 
   fun delivered() = listeners.forEach { it.onDelivered() }
+
+  fun requestMedicines() {
+    medicinesRequested = true
+    listeners.forEach { it.onMedicinesRequested() }
+  }
+
+  fun takeMedicinesRequest() = medicinesRequested.also { medicinesRequested = false }
 
   fun state(context: Context) = synchronized(lock) { AlarmStore(context).read() }
 
@@ -106,7 +117,7 @@ object AlarmCenter {
       key = DoseKey(TEST_MEDICATION, now + delay),
       time = "agora",
       name = "Teste do alarme",
-      instructions = "Não é um remédio. Toque em Já tomei para terminar o teste.",
+      instructions = "Não é um remédio. Toque no botão para terminar o teste.",
       rounds = MAX_ROUNDS - 1,
       retryAt = now + delay
     )

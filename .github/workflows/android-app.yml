@@ -75,7 +75,7 @@ jobs:
         api: ["30", "34", "36.1"]
         part:
           - name: telas
-            only: Site por dentro,Teste do alarme,Vários alarmes,Letra grande
+            only: Site por dentro,Teste do alarme,Meus remédios,Vários alarmes,Letra grande
           - name: sem-internet
             only: Sem internet,Confirmar na lista,Celular em uso
           - name: relogio

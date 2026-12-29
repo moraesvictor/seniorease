@@ -36,7 +36,8 @@ function AndroidSteps({ name, code }: Pick<PhoneStepsProps, "name" | "code">) {
         <li>Digite o código acima.</li>
       </ol>
       <p>Quer o ícone na tela inicial? Depois de conectar, toque em &quot;Ajustes&quot;.</p>
-      <p>O aplicativo antigo não recebe as telas novas. Pode desinstalar.</p>
+      <h3>Se o celular tem o aplicativo com alarme</h3>
+      <p>Abra o aplicativo, toque em &quot;Idoso&quot; e digite o código nele. O QR code abre no navegador, que não toca alarme.</p>
     </>
   );
 }

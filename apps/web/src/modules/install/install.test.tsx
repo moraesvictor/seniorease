@@ -77,7 +77,6 @@ describe("InstallGuide", () => {
     act(() => void vi.advanceTimersByTime(2_000));
     expect(heading("Passo a passo no Android")).toBeInTheDocument();
     expect(steps()[1]).toContain("Instalar e criar atalho");
-    expect(heading("Tem o aplicativo antigo?")).toBeInTheDocument();
   });
 
   it("no iPhone, ensina o Safari e a ordem certa para o celular do idoso", () => {
@@ -86,7 +85,6 @@ describe("InstallGuide", () => {
     expect(steps().slice(0, 4).join(" ")).toMatch(/Compartilhar.*Adicionar à Tela de Início.*Abrir como App da Web.*Adicionar/);
     expect(heading("Se este iPhone é do idoso")).toBeInTheDocument();
     expect(screen.queryByText(/já está conectado aqui no navegador/)).not.toBeInTheDocument();
-    expect(heading("Tem o aplicativo antigo?")).not.toBeInTheDocument();
   });
 
   it("avisa o iPhone já conectado que o ícone vai precisar de outro código", () => {
@@ -151,7 +149,7 @@ describe("dentro do aplicativo", () => {
     cleanup();
     render(<InstallGuide />);
     expect(heading("O SeniorEase já está instalado")).toBeInTheDocument();
-    expect(screen.queryByText(/navegador|aplicativo antigo/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/navegador/)).not.toBeInTheDocument();
   });
 });
 

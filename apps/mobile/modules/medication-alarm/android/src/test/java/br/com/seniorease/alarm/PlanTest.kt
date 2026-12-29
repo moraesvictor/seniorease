@@ -30,6 +30,16 @@ class PlanTest {
   fun `nothing rings before its time`() = assertNull(Plan.fire(listOf(dose("a", NOW + MINUTE)), NOW))
 
   @Test
+  fun `a dose confirmed ten minutes early never rings`() {
+    val early = NOW - 10 * MINUTE
+    val state = Plan.confirm(AlarmState("p", "Lúcia", doses = listOf(dose("a"))), DoseKey("a", NOW), early)
+    assertTrue(Plan.alarmTimes(state.doses, early).isEmpty())
+    assertNull(Plan.fire(state.doses, NOW))
+    assertEquals(early, state.queue.single().takenAt)
+    assertNull(merge(listOf(dose("a")), listOf(dose("a").copy(confirmed = true)), early).single().ringAt)
+  }
+
+  @Test
   fun `a waiting dose joins the next one that rings`() {
     val first = Plan.fire(listOf(dose("a"), dose("b", NOW + MINUTE)), NOW)!!
     val both = Plan.fire(first, NOW + MINUTE)!!

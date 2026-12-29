@@ -301,3 +301,20 @@ test("só dá para confirmar horários reais de ontem, de hoje e da próxima hor
   await world.travel(HOUR);
   expect((await ana.day(lucia)).doses.map(({ status }) => status)).toEqual(["confirmed", "confirmed", "later"]);
 });
+
+test("a pessoa pode confirmar 10 minutos antes, e a família e o alarme ficam sabendo", async ({ world }) => {
+  const { ana, lucia } = await world.family();
+  await lucia.medication({ times: ["10:20"] });
+  const session = await lucia.phone();
+  const phone = await world.open(session);
+  await expect(phone.getByText("O próximo é às 10h20. Você pode confirmar 10 minutos antes.")).toBeVisible();
+  await expect(button(phone, "Já tomei")).toHaveCount(0);
+
+  await world.travel(6 * MINUTE);
+  await expect(region(phone, "Losartana")).toContainText("Daqui a pouco, às 10h20");
+  await expect(button(phone, "Lembrar daqui a pouco")).toHaveCount(0);
+  await button(phone, "Já tomei").click();
+  await expect(phone.getByRole("heading", { name: "Tudo certo!" })).toBeVisible();
+  expect((await ana.day(lucia)).doses[0]).toMatchObject({ status: "confirmed", confirmedBy: { name: "Lúcia" } });
+  expect((await session.alarms(lucia)).body.alarms[0]).toMatchObject({ time: "10:20", confirmed: true });
+});

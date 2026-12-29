@@ -4,6 +4,7 @@ import {
   doseStatus,
   isCalendarDate,
   isDoseOpen,
+  isDoseSoon,
   localDate,
   missedDoses,
   plannedDoses,
@@ -82,6 +83,14 @@ describe("doseStatus", () => {
     expect(doseStatus(scheduledFor, after(15 * 60_000), false)).toBe("now");
     expect(doseStatus(scheduledFor, after(15 * 60_000 + 1), false)).toBe("unconfirmed");
     expect(doseStatus(scheduledFor, after(-1), true)).toBe("confirmed");
+  });
+});
+
+describe("isDoseSoon", () => {
+  it("começa 10 minutos antes da hora", () => {
+    const scheduledFor = new Date("2026-12-22T11:00:00Z");
+    expect(isDoseSoon(scheduledFor, new Date("2026-12-22T10:49:59Z"))).toBe(false);
+    expect(isDoseSoon(scheduledFor, new Date("2026-12-22T10:50:00Z"))).toBe(true);
   });
 });
 

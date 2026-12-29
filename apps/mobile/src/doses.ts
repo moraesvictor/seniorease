@@ -2,6 +2,7 @@ import type { StoredDose } from "../modules/medication-alarm";
 
 const HOUR_MS = 60 * 60_000;
 const PAST_LIMIT_MS = 12 * HOUR_MS;
+const SOON_MS = 10 * 60_000;
 const NEXT_LIMIT = 6;
 
 export const isSameDose = (a: StoredDose, b: StoredDose) =>
@@ -9,10 +10,12 @@ export const isSameDose = (a: StoredDose, b: StoredDose) =>
 
 export function splitStoredDoses(doses: StoredDose[], now: number) {
   const recent = doses.filter((dose) => now - dose.scheduledFor <= PAST_LIMIT_MS);
+  const isOpen = ({ scheduledFor }: StoredDose) =>
+    scheduledFor <= now || (scheduledFor - now <= SOON_MS && dayNumber(new Date(scheduledFor)) === dayNumber(new Date(now)));
   return {
-    pending: recent.filter((dose) => !dose.confirmed && dose.scheduledFor <= now),
+    pending: recent.filter((dose) => !dose.confirmed && isOpen(dose)),
     confirmed: recent.filter((dose) => dose.confirmed),
-    next: recent.filter((dose) => !dose.confirmed && dose.scheduledFor > now).slice(0, NEXT_LIMIT),
+    next: recent.filter((dose) => !dose.confirmed && !isOpen(dose)).slice(0, NEXT_LIMIT),
   };
 }
 

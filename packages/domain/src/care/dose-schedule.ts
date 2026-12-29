@@ -4,6 +4,7 @@ const MINUTE = 60_000;
 const DAY = 24 * 60 * MINUTE;
 
 export const DOSE_NOW_MINUTES = 15;
+export const DOSE_SOON_MINUTES = 10;
 export const DOSE_EARLY_MINUTES = 60;
 export const DOSE_CARRY_HOURS = 12;
 export const DOSE_DELIVERY_DAYS = 7;
@@ -122,6 +123,10 @@ export function doseStatus(scheduledFor: Date, now: Date, confirmed: boolean): D
   const elapsed = now.getTime() - scheduledFor.getTime();
   if (elapsed < 0) return "later";
   return elapsed <= DOSE_NOW_MINUTES * MINUTE ? "now" : "unconfirmed";
+}
+
+export function isDoseSoon(scheduledFor: Date, now: Date): boolean {
+  return scheduledFor.getTime() - now.getTime() <= DOSE_SOON_MINUTES * MINUTE;
 }
 
 export function isDoseCarried(scheduledFor: Date, now: Date): boolean {

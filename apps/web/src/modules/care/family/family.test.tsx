@@ -927,7 +927,7 @@ describe("Cadastro da pessoa e do celular", () => {
     expect(screen.getByText(/Vale por 15 minutos/)).toBeInTheDocument();
     expect(screen.getByText('Toque em "Idoso".')).toBeInTheDocument();
     expect(screen.getByText(window.location.host)).toBeInTheDocument();
-    expect(screen.getByText(/O aplicativo antigo não recebe as telas novas/)).toBeInTheDocument();
+    expect(screen.getByText(/digite o código nele/)).toBeInTheDocument();
     expect(screen.getByText(/toque em "Conectar agora" para criar outro código/)).toBeInTheDocument();
 
     client.devices.mockResolvedValue([phone]);
@@ -958,7 +958,7 @@ describe("Cadastro da pessoa e do celular", () => {
     expect(screen.queryByRole("img", { name: /leva ao código/ })).not.toBeInTheDocument();
     expect(screen.getByRole("img", { name: "QR code que abre a tela de instalar" })).toBeInTheDocument();
     expect(screen.getByText(/serve só para instalar e não conecta/)).toBeInTheDocument();
-    expect(screen.queryByText(/aplicativo antigo/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/aplicativo com alarme/)).not.toBeInTheDocument();
     expect(screen.getByText("K7MP")).toBeInTheDocument();
     expect(client.createPairingCode).toHaveBeenCalledTimes(1);
 

@@ -175,9 +175,11 @@ test("sessão vencida volta para a entrada", async ({ world }) => {
   const { ana } = await world.family();
   const page = await world.open(ana);
   await expect(page.getByRole("heading", { name: "Lúcia", level: 1 })).toBeVisible();
+  await page.goto("about:blank");
   await world.travel(8 * DAY);
-  await page.reload();
+  await page.goto("/family");
   await expect(page).toHaveURL("/login");
+  await expect(page.getByRole("status").filter({ hasText: "Sua sessão terminou." })).toBeVisible();
 });
 
 test("conta nova com o Google entra de novo na mesma conta", async ({ world }) => {

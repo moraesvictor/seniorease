@@ -10,6 +10,7 @@ import {
   type CareOverview,
   type CareRole,
 } from "@seniorease/domain";
+import { alreadySaved, recordId } from "./attempt";
 import { CareAccessService } from "./care-access.service";
 import { CareEventsService } from "./care-events.service";
 import { CareMedicationsService } from "./care-medications.service";
@@ -51,9 +52,18 @@ export class CareNetworkService {
   }
 
   async createPerson(actorId: string, input: CreatePersonDto): Promise<CaredPerson> {
-    const person = await this.access.change(actorId, actorId, "read", async (tx, { person: actor }) => {
+    return this.access.change(actorId, actorId, "read", async (tx, { person: actor }) => {
+      const id = recordId(input.attemptId, "person", actorId);
+      const saved = input.attemptId ? await this.savedPerson(tx, actorId, id) : null;
+      if (saved) {
+        const isSame =
+          saved.name === input.name && saved.relationship === input.relationship && saved.timeZone === input.timeZone;
+        if (isSame) return saved;
+        throw alreadySaved("Esta pessoa já tinha sido cadastrada com outros dados.", { savedPerson: saved });
+      }
       const created = await tx.user.create({
         data: {
+          id,
           name: input.name,
           timeZone: input.timeZone,
           careConsentAt: new Date(),
@@ -65,10 +75,21 @@ export class CareNetworkService {
         },
       });
       await this.events.record(tx, { personId: created.id, actorId }, "member_joined", actor.name);
-      return created;
+      const { name, timeZone } = created;
+      return { personId: id, name, relationship: input.relationship, role: "responsible", timeZone };
     });
-    const { id, name, timeZone } = person;
-    return { personId: id, name, relationship: input.relationship, role: "responsible", timeZone };
+  }
+
+  private async savedPerson(tx: Prisma.TransactionClient, actorId: string, id: string): Promise<CaredPerson | null> {
+    const person = await tx.user.findUnique({
+      where: { id },
+      select: { name: true, timeZone: true, careNetwork: { where: { userId: actorId } } },
+    });
+    if (!person) return null;
+    const [membership] = person.careNetwork;
+    if (!membership) throw new ConflictException("Este cadastro já tinha sido feito. Toque em Cancelar e comece de novo.");
+    const { relationship, role } = membership;
+    return { personId: id, name: person.name, relationship, role: role as CareRole, timeZone: person.timeZone };
   }
 
   async changeTimeZone(actorId: string, personId: string, { timeZone }: ChangeTimeZoneDto): Promise<CareOverview> {

@@ -1,9 +1,9 @@
 import type { CareMember } from "@seniorease/domain";
 import { ApiError } from "@/lib/api-client";
 
-export function joinNames(names: string[]) {
+export function joinNames(names: string[], conjunction: "e" | "ou" = "e") {
   if (names.length < 2) return names[0] ?? "";
-  return `${names.slice(0, -1).join(", ")} e ${names[names.length - 1]}`;
+  return `${names.slice(0, -1).join(", ")} ${conjunction} ${names[names.length - 1]}`;
 }
 
 export function firstName(name: string) {
@@ -31,7 +31,7 @@ export const atTime = (time: string) => `${isSingular(time) ? "à" : "às"} ${fo
 
 export const ofTime = (time: string) => `${isSingular(time) ? "da" : "das"} ${formatTime(time)}`;
 
-export function formatInstant(instant: string, timeZone: string) {
+export function formatInstant(instant: string | Date, timeZone: string) {
   return formatTime(
     new Date(instant).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone }),
   );

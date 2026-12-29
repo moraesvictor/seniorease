@@ -8,7 +8,7 @@ const PERSON_KEY = "seniorease:family-person";
 const RETURN_KEY = "seniorease:return-to";
 const HOME = "/family";
 
-const readToken = () => window.localStorage.getItem(TOKEN_KEY);
+export const readToken = () => window.localStorage.getItem(TOKEN_KEY);
 
 export const hasToken = () => readToken() !== null;
 
@@ -20,6 +20,11 @@ export function readAccess(): Access | null {
 }
 
 export const rememberAccess = (access: Access) => window.localStorage.setItem(ACCESS_KEY, access);
+
+export function startPath() {
+  if (readAccess() === "device") return "/today";
+  return hasToken() ? HOME : "/";
+}
 
 export function startSession(token: string, access: Access) {
   window.localStorage.setItem(TOKEN_KEY, token);

@@ -4,8 +4,9 @@ import type { Medication, MedicationInput } from "@seniorease/domain";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
-import { PlusIcon } from "@/components/ui/icons";
 import { Input } from "@/components/ui/Input";
+import { draftProblem, type TimeDraft } from "@/modules/schedule/time";
+import { TimeField } from "@/modules/schedule/time-field";
 import {
   everyDay,
   formatTimes,
@@ -27,12 +28,14 @@ interface MedicationFormProps {
 export function MedicationForm({ personName, medication, onSave, onCancel }: MedicationFormProps) {
   const [name, setName] = useState(medication?.name ?? "");
   const [instructions, setInstructions] = useState(medication?.instructions ?? "");
-  const [times, setTimes] = useState(medication?.times ?? [""]);
+  const [times, setTimes] = useState(medication?.times ?? []);
+  const [timeDraft, setTimeDraft] = useState<TimeDraft | null>(null);
   const [weekdays, setWeekdays] = useState(medication?.weekdays ?? everyDay());
   const [isChoosingDays, setIsChoosingDays] = useState(!isEveryDay(weekdays));
   const [review, setReview] = useState<MedicationInput | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
+  const [wasReviewed, setWasReviewed] = useState(false);
   const isReviewing = review !== null;
   const savingRef = useRef(false);
 
@@ -41,9 +44,11 @@ export function MedicationForm({ personName, medication, onSave, onCancel }: Med
   function handleReview(event: FormEvent) {
     event.preventDefault();
     const input = { name, instructions, times, weekdays };
-    const problem = validateMedication(input);
+    const problem = draftProblem(timeDraft, times) ?? validateMedication(input);
     setError(problem);
-    if (!problem) setReview(normalizeMedication(input));
+    if (problem) return;
+    setReview(normalizeMedication(input));
+    setWasReviewed(true);
   }
 
   async function save(input: MedicationInput) {
@@ -63,7 +68,7 @@ export function MedicationForm({ personName, medication, onSave, onCancel }: Med
   if (review) {
     return (
       <>
-        <div className="se-page-intro">
+        <div className="se-page-intro" data-keep>
           <PageTitle>Confira antes de salvar</PageTitle>
           <p className="se-lead">Compare com a receita de {personName}.</p>
         </div>
@@ -116,7 +121,7 @@ export function MedicationForm({ personName, medication, onSave, onCancel }: Med
   return (
     <>
       <PageTitle>{medication ? "Mudar remédio" : "Novo remédio"} de {personName}</PageTitle>
-      <form onSubmit={handleReview} className="se-form" noValidate>
+      <form onSubmit={handleReview} className="se-form" noValidate data-keep={wasReviewed || undefined}>
         <Input label="Nome" type="text" autoComplete="off" value={name} onChange={(event) => setName(event.target.value)} />
         <Input
           label="Quanto tomar, como está na receita"
@@ -126,38 +131,7 @@ export function MedicationForm({ personName, medication, onSave, onCancel }: Med
           onChange={(event) => setInstructions(event.target.value)}
         />
 
-        <fieldset className="se-fieldset">
-          <legend className="se-legend">Horários</legend>
-          <div className="se-stack">
-            {times.map((time, index) => (
-              <div key={index} className="se-step-row">
-                <Input
-                  label={`Horário ${index + 1}`}
-                  type="time"
-                  value={time}
-                  onChange={(event) =>
-                    setTimes((current) => current.map((other, i) => (i === index ? event.target.value : other)))
-                  }
-                />
-                {times.length > 1 && (
-                  <Button
-                    variant="secondary"
-                    aria-label={`Remover horário ${index + 1}`}
-                    onClick={() => setTimes((current) => current.filter((_, i) => i !== index))}
-                  >
-                    Remover
-                  </Button>
-                )}
-              </div>
-            ))}
-            <div className="se-actions">
-              <Button variant="secondary" onClick={() => setTimes((current) => [...current, ""])}>
-                <PlusIcon />
-                Adicionar horário
-              </Button>
-            </div>
-          </div>
-        </fieldset>
+        <TimeField legend="Horários" times={times} draft={timeDraft} onChange={setTimes} onDraftChange={setTimeDraft} />
 
         <fieldset className="se-fieldset">
           <legend className="se-legend">Dias</legend>

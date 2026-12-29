@@ -22,16 +22,16 @@ ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL
 ARG NEXT_PUBLIC_GOOGLE_CLIENT_ID
 ENV NEXT_PUBLIC_GOOGLE_CLIENT_ID=$NEXT_PUBLIC_GOOGLE_CLIENT_ID
 RUN pnpm --filter @seniorease/domain build
-RUN pnpm --filter @seniorease/web build
+RUN pnpm --filter @seniorease/web build \
+  && cp -r apps/web/public apps/web/.next/standalone/apps/web/public \
+  && cp -r apps/web/.next/static apps/web/.next/standalone/apps/web/.next/static
 
 # ---- runtime ----
 FROM node:20-alpine AS runtime
 WORKDIR /app
 ENV NODE_ENV=production
 
-COPY --from=build /repo/apps/web/public ./public
 COPY --from=build /repo/apps/web/.next/standalone ./
-COPY --from=build /repo/apps/web/.next/static ./apps/web/.next/static
 
 EXPOSE 3000
 CMD ["sh", "-c", "HOSTNAME=0.0.0.0 exec node apps/web/server.js"]

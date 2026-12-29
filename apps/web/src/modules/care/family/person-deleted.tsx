@@ -9,7 +9,7 @@ export function PersonDeleted({ name, byMe }: DeletedPerson) {
   useEffect(() => focusMainHeading(), []);
 
   return (
-    <PageContainer>
+    <PageContainer data-keep>
       <PageTitle>{byMe ? `${name} não está mais no SeniorEase` : `${name} não aparece mais para você`}</PageTitle>
       {byMe ? (
         <>

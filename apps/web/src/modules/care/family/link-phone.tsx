@@ -1,7 +1,6 @@
 "use client";
 
 import type { CreatedCode, PairedDevice } from "@seniorease/domain";
-import { QRCodeSVG } from "qrcode.react";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
@@ -9,6 +8,7 @@ import { CheckCircleIcon } from "@/components/ui/icons";
 import { careClient } from "../care-client";
 import { useFamily } from "./family-context";
 import { formatInstant } from "./format";
+import { PhoneSteps, type PhoneKind } from "./phone-steps";
 import { CodeText, ErrorNote } from "./ui";
 
 const VALIDITY = 15 * 60_000;
@@ -41,14 +41,23 @@ interface LinkPhoneProps {
   name: string;
   initialCode?: PairingCode | null;
   initialError?: string | null;
+  wasLinked?: boolean;
   onLinked: (devices: PairedDevice[]) => void;
 }
 
-export function LinkPhone({ personId, name, initialCode = null, initialError = null, onLinked }: LinkPhoneProps) {
+export function LinkPhone({
+  personId,
+  name,
+  initialCode = null,
+  initialError = null,
+  wasLinked = false,
+  onLinked,
+}: LinkPhoneProps) {
   const { explain } = useFamily();
   const [pairing, setPairing] = useState(initialCode);
+  const [phoneKind, setPhoneKind] = useState<PhoneKind>("Android");
   const [isExpired, setIsExpired] = useState(false);
-  const [linkedLabel, setLinkedLabel] = useState<string | null>(null);
+  const [linkedLabel, setLinkedLabel] = useState(wasLinked ? "O celular" : null);
   const [error, setError] = useState(initialError);
   const [isCreating, setIsCreating] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -120,28 +129,7 @@ export function LinkPhone({ personId, name, initialCode = null, initialError = n
           <p>
             Vale por 15 minutos, até {formatInstant(pairing.validUntil)}. Serve para um celular só.
           </p>
-          <h3>Como fazer</h3>
-          <ol className="fam-steps">
-            <li>Pegue o celular de {name}.</li>
-            <li>
-              Nesse celular, abra o navegador de internet, como o Chrome, e digite este endereço:{" "}
-              <strong className="fam-address">{window.location.host}</strong>
-            </li>
-            <li>Toque em &quot;Idoso&quot;.</li>
-            <li>Digite o código acima.</li>
-          </ol>
-          <p>Use o site, no navegador. O aplicativo antigo do SeniorEase para Android não tem essa tela.</p>
-          <h3>Ou use a câmera</h3>
-          <p>Aponte a câmera do celular de {name} para este QR code. Ele abre a tela com o código.</p>
-          <div className="fam-qr">
-            <QRCodeSVG
-              value={`${window.location.origin}/pair#${pairing.code}`}
-              title={`QR code que leva ao código ${pairing.code}`}
-              level="M"
-              marginSize={4}
-              size={240}
-            />
-          </div>
+          <PhoneSteps name={name} code={pairing.code} kind={phoneKind} onChoose={setPhoneKind} />
           <p role="status">Esperando o celular. Esta tela avisa quando ele for conectado.</p>
         </>
       )}

@@ -67,7 +67,7 @@ export default function FamilyJoinPage() {
 
   if (preview) {
     return (
-      <PageContainer>
+      <PageContainer data-keep>
         <div className="se-page-intro">
           <PageTitle>Ajudar {preview.personName}?</PageTitle>
           <p className="se-lead">

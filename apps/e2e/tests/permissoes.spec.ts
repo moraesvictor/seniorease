@@ -64,6 +64,7 @@ async function prepare({ ana, lucia }: { ana: Session; lucia: Person }) {
 test("o celular da pessoa só lê e confirma, mesmo chamando o servidor direto", async ({ world }) => {
   const { ana, lucia } = await world.family();
   const { ids, stepId, device, dose, snapshot } = await prepare({ ana, lucia });
+  expect((await device.dose("confirm", lucia, dose)).status).toBe(200);
   const before = await snapshot();
   await expectAll(
     device,
@@ -74,6 +75,7 @@ test("o celular da pessoa só lê e confirma, mesmo chamando o servidor direto",
       ["GET", `${lucia.path}/tasks`],
       ["GET", `${lucia.path}/history`],
       ["POST", `${lucia.path}/doses/claim`, { medicationId: dose.medicationId, scheduledFor: dose.scheduledFor }],
+      ["POST", `${lucia.path}/doses/undo`, { medicationId: dose.medicationId, scheduledFor: dose.scheduledFor }],
       ["POST", "/care/people", { name: "Outra", relationship: "Mãe", consentConfirmed: true }],
       ["POST", "/care/invites/preview", { code: "ABCDEFGH" }],
       ["POST", "/care/invites/accept", { code: "ABCDEFGH" }],
@@ -101,7 +103,7 @@ test("o celular da pessoa só lê e confirma, mesmo chamando o servidor direto",
 test("quem é apoio lê, confirma e avisa, mas não muda os cadastros", async ({ world }) => {
   const { ana, lucia } = await world.family();
   const bia = await (await world.account("Bia")).join(ana, lucia);
-  const { ids, dose, snapshot } = await prepare({ ana, lucia });
+  const { ids, device, dose, snapshot } = await prepare({ ana, lucia });
   const before = await snapshot();
   await expectAll(bia, changes(lucia, ids), 403);
   expect((await bia.dose("snooze", lucia, dose)).status).toBe(403);
@@ -111,6 +113,12 @@ test("quem é apoio lê, confirma e avisa, mas não muda os cadastros", async ({
   await ana.dose("confirm", lucia, dose);
   expect((await bia.dose("undo", lucia, dose)).status).toBe(403);
   await ana.dose("undo", lucia, dose);
+  await device.dose("confirm", lucia, dose);
+  expect(await bia.dose("undo", lucia, dose)).toMatchObject({
+    status: 403,
+    body: { message: "Só quem é responsável pode desfazer." },
+  });
+  expect((await ana.dose("undo", lucia, dose)).status).toBe(200);
   expect((await bia.dose("claim", lucia, dose)).status).toBe(200);
   expect((await bia.dose("confirm", lucia, dose)).status).toBe(200);
   expect((await bia.dose("undo", lucia, dose)).status).toBe(200);
@@ -177,9 +185,12 @@ test("celular removido não lê nem confirma mais", async ({ world }) => {
 test("a tela de quem é apoio não oferece o que ela não pode fazer", async ({ world }) => {
   const { ana, lucia } = await world.family();
   const bia = await (await world.account("Bia")).join(ana, lucia);
-  await prepare({ ana, lucia });
+  const { device, dose } = await prepare({ ana, lucia });
+  await device.dose("confirm", lucia, dose);
   const page = await world.open(bia);
   await settled(page);
+  await expect(page.getByText("Só quem é responsável pode desfazer a confirmação de outra pessoa.")).toBeVisible();
+  await expect(button(page, /^Desfazer/)).toHaveCount(0);
   await expect(link(page, /^Celular de/)).toHaveCount(0);
   await link(page, "Cadastro e opções").click();
   await expect(page).toHaveURL("/family/person");

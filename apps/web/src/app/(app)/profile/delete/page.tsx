@@ -23,7 +23,7 @@ function PeopleFirst({ people, onRetry }: { people: PersonInNeed[]; onRetry: () 
 
   return (
     <>
-      <section className="se-section" aria-labelledby="people-heading">
+      <section className="se-section" aria-labelledby="people-heading" data-keep>
         <h2 id="people-heading" ref={heading} tabIndex={-1} className="pe-focus">
           Sua conta ainda não foi excluída
         </h2>

@@ -8,11 +8,13 @@ import { CheckCircleIcon, PlusIcon, TrashIcon } from "@/components/ui/icons";
 import { Input } from "@/components/ui/Input";
 import { PageContainer } from "@/components/ui/PageContainer";
 import { Waiting } from "@/components/waiting";
+import { createOrReplace } from "@/lib/attempt";
 import { careClient } from "@/modules/care/care-client";
 import { useCaredPerson } from "@/modules/care/family/family-context";
 import { formatDateTime } from "@/modules/care/family/format";
 import { ConfirmAction, ErrorNote, focusMainHeading, LoadError, PageTitle } from "@/modules/care/family/ui";
 import { useLoaded } from "@/modules/care/family/use-loaded";
+import { MomentField } from "@/modules/schedule/moment-field";
 import { useTaskForm } from "@/modules/tasks/use-task-form";
 import type { CreateTaskFields } from "@/modules/tasks/use-tasks";
 
@@ -49,13 +51,12 @@ function NewActivity({ onCreate }: { onCreate: (fields: CreateTaskFields) => Pro
             </div>
           </div>
         </fieldset>
-        <Input
-          label="Data e hora (opcional)"
-          type="datetime-local"
-          value={form.reminderAt}
-          onChange={(event) => form.setReminderAt(event.target.value)}
+        <MomentField
+          legend="Data e hora (opcional)"
+          hint="A data aparece junto da atividade. O celular ainda não avisa."
+          value={form.reminder}
+          onChange={form.changeReminder}
         />
-        <p className="se-muted">A data aparece junto da atividade. O celular ainda não avisa.</p>
         {form.formError && <ErrorNote>{form.formError}</ErrorNote>}
         <Button type="submit" disabled={form.isCreating}>
           {form.isCreating ? "Criando..." : "Criar atividade"}
@@ -108,15 +109,21 @@ export default function FamilyActivitiesPage() {
   const [actionError, setActionError] = useState<string | null>(null);
   const cancelRemoval = useCallback(() => setToRemove(null), []);
 
-  async function create({ title, stepInstructions, reminderAt }: CreateTaskFields) {
+  async function create({ title, stepInstructions, reminderAt, attemptId }: CreateTaskFields) {
     setActionError(null);
     try {
-      const task = await careClient.createTask(person.personId, {
-        title,
-        stepInstructions,
-        ...(reminderAt ? { reminderAt: reminderAt.toISOString() } : {}),
+      const send = () =>
+        careClient.createTask(person.personId, {
+          title,
+          stepInstructions,
+          ...(reminderAt ? { reminderAt: reminderAt.toISOString() } : {}),
+          attemptId,
+        });
+      const task = await createOrReplace(send, async (savedId) => {
+        await careClient.removeTask(person.personId, savedId);
+        return send();
       });
-      setTasks((current) => [task, ...(current ?? [])]);
+      setTasks((current) => [task, ...(current ?? []).filter(({ id }) => id !== task.id)]);
       notify("Atividade criada.");
     } catch (cause) {
       explain(cause);

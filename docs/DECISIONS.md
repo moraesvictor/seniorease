@@ -130,3 +130,61 @@ Cada ADR corresponde a uma decisão discutida e fechada em conjunto durante o pl
 - Adicionar o toggle de `reducedMotion` sem nenhuma animação real para controlar — rejeitado por criar uma configuração decorativa, sem efeito observável, o que não cumpre de fato "animações... controláveis".
 
 **Consequências:** o Painel de Personalização agora tem paridade completa de funcionalidade entre Web e Mobile (as 6 opções do item 1 do briefing nas duas plataformas); a seção de lembretes do Perfil Mobile volta a ser alcançável assim que o usuário liga o modo avançado. `FeedbackBanner` (Mobile) e chamadas em `TasksScreen`/`ProfileScreen` precisaram passar a receber `reducedMotion` como prop.
+
+---
+
+## ADR 0010: O site pode ser instalado como aplicativo (PWA)
+
+**Contexto:** a família e a pessoa idosa abrem o SeniorEase pelo navegador do celular. O aplicativo Expo ficou só com as funções do hackathon e precisa de instalação manual a cada versão.
+
+**Decisão:** o próprio site é instalável. `app/manifest.ts` descreve o aplicativo e os ícones em `public/icons` saem do desenho de `app/icon.svg`. Nos ícones `maskable` e no `apple-icon.png` o fundo vai até a borda e o sol fica no círculo central de 80%, porque o sistema corta os cantos.
+
+O ícone abre `/open`, que só decide o destino: celular da pessoa idosa vai para `/today`, conta conectada vai para `/family` e os demais veem a primeira tela. Quem abre `/` pelo navegador continua com o comportamento de antes.
+
+**Alternativas consideradas:**
+- Abrir `/` e descobrir por `display-mode` se veio do ícone: a pergunta da primeira tela piscaria antes do destino, e "Voltar ao início" dentro do aplicativo deixaria de funcionar para quem tem conta.
+- Continuar com o aplicativo Expo: seriam duas versões das telas para manter, e ele não se atualiza sozinho.
+
+**Consequências:** em tela cheia não existe botão voltar no iPhone, então toda tela precisa de uma saída própria (há um teste para isso). A página usa a tela toda (`viewport-fit=cover`) e soma as áreas seguras nas margens. No iPhone, o aplicativo instalado não enxerga o que foi guardado pelo Safari: instale primeiro e conecte depois.
+
+---
+
+## ADR 0011: O aplicativo instalado se atualiza sozinho e tem tela para falta de internet
+
+**Contexto:** um aplicativo instalado fica aberto por dias. Sem cuidado, a pessoa usa uma versão velha ou perde o que estava escrevendo quando a página recarrega.
+
+**Decisão sobre versões:** cada `next build` sorteia um identificador em `next.config.js` (`NEXT_PUBLIC_APP_VERSION`). Ele vai embutido no código do navegador e no do servidor, que responde em `/version`. Como sai do próprio build, funciona igual na imagem Docker, sem variável extra. Se a imagem do site vier inteira do cache do Docker, o conteúdo é o mesmo e o identificador também, então ninguém recarrega à toa. O Dockerfile junta servidor, `public` e `static` na mesma etapa e copia tudo de uma vez, para o cache nunca misturar arquivos de dois builds.
+
+O site compara os dois valores na volta do segundo plano, na troca de tela e de hora em hora com a tela aberta. Se mudou, recarrega sozinho, desde que a pessoa não tenha tocado na tela desde aquele momento e não exista:
+- formulário com conteúdo diferente do que tinha ao abrir, contando os botões de opção. Só tocar na tela não conta;
+- gravação em andamento, botão trabalhando ou janela de confirmação;
+- conteúdo marcado com `data-keep`, como o código de conexão. Tela nova com algo que não pode sumir deve usar esse atributo.
+
+Antes de recarregar sozinho, o site confere se a API responde a `/care/me`. Se não responder, mantém a tela e tenta de novo a cada minuto.
+
+Fora disso aparece um aviso com o botão "Atualizar", que também não descarta trabalho em andamento. No Hoje do idoso ele fica no fim da página, para nunca cobrir "Já tomei", e some enquanto "Tudo certo!" está na tela. Uma recarga automática só se repete depois de 30 minutos, então servidores com versões misturadas não causam laço. Arquivo antigo que sumiu (`ChunkLoadError`, ou página que não terminou de abrir em 10 segundos) segue a mesma regra, com contagem própria.
+
+**Decisão sobre internet:** `public/sw.js` guarda só `offline.html`, `offline.js` e a fonte. Ele responde apenas quando a abertura de uma página falha. Não tem limite de tempo, porque o servidor gratuito pode levar 1 minuto para acordar. Chamadas à API e ao Google não passam por ele, e nenhuma página com dados é guardada.
+
+A tela sem internet volta sozinha para o endereço em que a pessoa estava. O evento `online` não basta: ele pode chegar antes de a rede funcionar, ou não chegar. Por isso a tela pergunta a `/version` e só recarrega se houver resposta. As tentativas começam em 1 segundo, dobram até 1 minuto e param com a tela escondida. Elas não mudam nada na tela, para o leitor de tela não repetir o aviso.
+
+**Como desligar o service worker:** publique `public/sw.js` com o conteúdo abaixo e tire o `register` de `modules/updates/app-updates.tsx`. O navegador confere esse arquivo a cada abertura, sem cache.
+
+```js
+self.addEventListener("install", () => self.skipWaiting());
+self.addEventListener("activate", (event) =>
+  event.waitUntil(
+    caches
+      .keys()
+      .then((names) => Promise.all(names.map((name) => caches.delete(name))))
+      .then(() => self.registration.unregister()),
+  ),
+);
+```
+
+**Alternativas consideradas:**
+- Biblioteca de PWA (Serwist, next-pwa): guarda páginas e respostas por padrão, o que não serve para dados de saúde.
+- Service worker decidir a versão: prenderia a atualização ao ciclo dele, mais difícil de prever e de desfazer.
+- Usar o SHA do commit: exigiria passar um argumento no build da imagem e falharia calado se alguém esquecesse.
+
+**Consequências:** a tela sem internet só existe depois da primeira visita com internet. Suas cores e tamanhos são uma cópia pequena dos tokens de `globals.css` e precisam acompanhar mudanças de marca.

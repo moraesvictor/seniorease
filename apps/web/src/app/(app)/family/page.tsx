@@ -104,31 +104,37 @@ function DoseList({ items, inAttention, ...props }: Omit<DoseItemProps, "item" |
   canUndoAll: boolean;
 }) {
   const highlighted = new Set(inAttention.map(({ dose }) => doseKey(dose)));
+  const canUndo = ({ dose }: DayDose) => props.canUndoAll || dose.confirmedBy?.userId === props.myUserId;
   return (
-    <Card>
-      <ul className="fam-doses">
-        {items.map((item) => {
-          const { dose } = item;
-          const key = doseKey(dose);
-          const shared = { item, myUserId: props.myUserId, onAct: props.onAct, isPending: props.pendingKey === key };
-          const canConfirm = !highlighted.has(key) && (dose.status === "now" || dose.status === "unconfirmed");
-          return (
-            <li key={key} className="fam-dose">
-              <strong className="fam-dose-time">{formatTime(dose.time)}</strong>
-              <div className="fam-dose-text">
-                <p className="fam-dose-name">{dose.name}</p>
-                <p className="se-muted">{dose.instructions}</p>
-                <DoseStatus {...shared} />
-                {!highlighted.has(key) && <SnoozeNote {...shared} />}
-                {!highlighted.has(key) && <ClaimNote {...shared} />}
-              </div>
-              {canConfirm && <DoseButton {...shared} action="confirm" label="Já tomou" />}
-              {dose.confirmedBy && (props.canUndoAll || dose.confirmedBy.userId === props.myUserId) && <DoseButton {...shared} action="undo" label="Desfazer" />}
-            </li>
-          );
-        })}
-      </ul>
-    </Card>
+    <>
+      <Card>
+        <ul className="fam-doses">
+          {items.map((item) => {
+            const { dose } = item;
+            const key = doseKey(dose);
+            const shared = { item, myUserId: props.myUserId, onAct: props.onAct, isPending: props.pendingKey === key };
+            const canConfirm = !highlighted.has(key) && (dose.status === "now" || dose.status === "unconfirmed");
+            return (
+              <li key={key} className="fam-dose">
+                <strong className="fam-dose-time">{formatTime(dose.time)}</strong>
+                <div className="fam-dose-text">
+                  <p className="fam-dose-name">{dose.name}</p>
+                  <p className="se-muted">{dose.instructions}</p>
+                  <DoseStatus {...shared} />
+                  {!highlighted.has(key) && <SnoozeNote {...shared} />}
+                  {!highlighted.has(key) && <ClaimNote {...shared} />}
+                </div>
+                {canConfirm && <DoseButton {...shared} action="confirm" label="Já tomou" />}
+                {dose.confirmedBy && canUndo(item) && <DoseButton {...shared} action="undo" label="Desfazer" />}
+              </li>
+            );
+          })}
+        </ul>
+      </Card>
+      {items.some((item) => item.dose.confirmedBy && !canUndo(item)) && (
+        <p className="se-muted">Só quem é responsável pode desfazer a confirmação de outra pessoa.</p>
+      )}
+    </>
   );
 }
 

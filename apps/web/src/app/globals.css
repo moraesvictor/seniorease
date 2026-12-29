@@ -39,6 +39,11 @@
   --space-4: calc(var(--space-1) * 4);
   --space-6: calc(var(--space-1) * 6);
   --gutter: min(var(--space-3), 5vw);
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --screen-height: calc(100vh - var(--safe-top) - var(--safe-bottom));
 
   --radius: 12px;
   --radius-large: 20px;
@@ -116,6 +121,10 @@ body {
   transition:
     background var(--transition-duration) ease-out,
     color var(--transition-duration) ease-out;
+}
+
+body {
+  padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
 }
 
 h1,
@@ -376,7 +385,7 @@ button:focus-visible,
   font-weight: 400;
 }
 
-.se-input[type="datetime-local"] {
+.se-input[type="date"] {
   font-size: min(1em, 6vw);
 }
 
@@ -515,7 +524,7 @@ button:focus-visible,
 .se-shell {
   display: flex;
   flex-direction: column;
-  min-height: 100vh;
+  min-height: var(--screen-height);
 }
 
 .se-topbar {
@@ -551,7 +560,7 @@ button:focus-visible,
 .se-auth {
   display: flex;
   flex-direction: column;
-  min-height: 100vh;
+  min-height: var(--screen-height);
 }
 
 .se-auth-brand {
@@ -570,6 +579,27 @@ button:focus-visible,
 
 .se-auth-scene {
   display: none;
+}
+
+.se-opening {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  min-height: var(--screen-height);
+  padding: var(--gutter);
+  text-align: center;
+}
+
+.se-opening .se-brand {
+  flex-direction: column;
+  font-size: min(1.8rem, 12vw);
+}
+
+.se-opening .se-brand-mark {
+  width: 4em;
+  height: 4em;
 }
 
 .se-auth .se-page {
@@ -716,7 +746,8 @@ button:focus-visible,
   inset: 0;
   z-index: 100;
   display: flex;
-  padding: var(--gutter);
+  padding: calc(var(--gutter) + var(--safe-top)) calc(var(--gutter) + var(--safe-right))
+    calc(var(--gutter) + var(--safe-bottom)) calc(var(--gutter) + var(--safe-left));
   overflow-y: auto;
   background: var(--color-overlay);
 }
@@ -757,9 +788,9 @@ button:focus-visible,
 
 .feedback-banner {
   position: fixed;
-  right: var(--gutter);
-  bottom: var(--gutter);
-  left: var(--gutter);
+  right: calc(var(--gutter) + var(--safe-right));
+  bottom: calc(var(--gutter) + var(--safe-bottom));
+  left: calc(var(--gutter) + var(--safe-left));
   z-index: 50;
   display: flex;
   align-items: center;
@@ -774,6 +805,32 @@ button:focus-visible,
   color: var(--color-success-text);
   font-weight: 600;
   animation: se-fade-in var(--transition-duration) ease-out;
+}
+
+.se-update {
+  position: sticky;
+  bottom: var(--safe-bottom);
+  z-index: 40;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1) var(--space-2);
+  padding: var(--space-1) var(--gutter);
+  border-top: 2px solid var(--color-border-strong);
+  background: var(--color-surface);
+}
+
+.se-update-end {
+  position: static;
+}
+
+:root:has(.pe-done[data-keep]) .se-update {
+  display: none;
+}
+
+:root:has(.se-update:not(.se-update-end)) {
+  scroll-padding-bottom: 40vh;
 }
 
 .feedback-banner-reinforced {

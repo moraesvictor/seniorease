@@ -12,6 +12,7 @@ import { PageContainer } from "@/components/ui/PageContainer";
 import { Waiting } from "@/components/waiting";
 import { useCare } from "@/modules/care/care-provider";
 import { caretakerSentence } from "@/modules/care/care-text";
+import { MomentField } from "@/modules/schedule/moment-field";
 import { useTaskForm } from "@/modules/tasks/use-task-form";
 import { useTasks } from "@/modules/tasks/use-tasks";
 
@@ -26,6 +27,7 @@ export default function TasksPage() {
     reload,
     actionError,
     completingTaskId,
+    isLocked,
     activeTasks,
     completedTasks,
     feedback,
@@ -117,12 +119,7 @@ export default function TasksPage() {
             </fieldset>
 
             <div data-advanced-only="true">
-              <Input
-                label="Lembrete (opcional)"
-                type="datetime-local"
-                value={form.reminderAt}
-                onChange={(event) => form.setReminderAt(event.target.value)}
-              />
+              <MomentField legend="Lembrete (opcional)" value={form.reminder} onChange={form.changeReminder} />
             </div>
 
             {form.formError && (
@@ -163,7 +160,7 @@ export default function TasksPage() {
                 {step && <p className="se-next-step">Próximo passo: {step.instruction}</p>}
                 {task.reminderAt && <p>Lembrete: {formatDate(task.reminderAt)}</p>}
                 <div className="se-actions">
-                  <Button disabled={completingTaskId !== null} onClick={() => completeStep(task)}>
+                  <Button disabled={completingTaskId !== null} aria-disabled={isLocked} onClick={() => completeStep(task)}>
                     Concluir esta etapa
                   </Button>
                   {canChange && (

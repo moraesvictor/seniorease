@@ -170,6 +170,11 @@ function renderPage(page: ReactNode, pathname = "/family") {
 const click = (name: string | RegExp) => fireEvent.click(screen.getByRole("button", { name }));
 const type = (label: string | RegExp, value: string) =>
   fireEvent.change(screen.getByLabelText(label), { target: { value } });
+const chosenPlace = () => screen.getByRole("group", { name: "Horário escolhido" });
+const choosePlace = (text: string, name: RegExp) => {
+  type("Em que cidade, estado ou país?", text);
+  click(name);
+};
 const confirmDialog = (name: string) =>
   fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name }));
 
@@ -188,6 +193,7 @@ afterEach(() => {
   cleanup();
   vi.useRealTimers();
   window.localStorage.clear();
+  window.history.replaceState(null, "", window.location.pathname);
 });
 
 describe("Hoje da família", () => {
@@ -231,6 +237,16 @@ describe("Hoje da família", () => {
     renderPage(<FamilyPage />);
     expect(await screen.findByText("Confirmado por Paulo, 8h20")).toBeInTheDocument();
     expect(screen.getAllByRole("button", { name: /^Desfazer/ })).toHaveLength(1);
+    expect(screen.getAllByText("Só quem é responsável pode desfazer a confirmação de outra pessoa.")).toHaveLength(1);
+  });
+
+  it("quem é responsável desfaz a confirmação de outra pessoa, de hoje e de ontem", async () => {
+    client.day.mockImplementation(async (_personId, date) =>
+      day(date ?? "2026-12-22", [dose({ status: "confirmed", confirmedBy: byPaulo })]),
+    );
+    renderPage(<FamilyPage />);
+    expect(await screen.findAllByRole("button", { name: /^Desfazer/ })).toHaveLength(2);
+    expect(screen.queryByText(/Só quem é responsável pode desfazer/)).not.toBeInTheDocument();
   });
 
   it("assumir a dose mostra quem vai ver e continua não confirmado", async () => {
@@ -434,6 +450,7 @@ describe("Dias anteriores", () => {
     click("Dia anterior");
     expect(screen.getByRole("heading", { name: "Domingo, 20 de dezembro" })).toBeInTheDocument();
     expect(await screen.findByText("Não confirmado")).toBeInTheDocument();
+    expect(screen.getByText("Só dá para confirmar ou desfazer os remédios de hoje e de ontem.")).toBeInTheDocument();
     expect(screen.queryByText(/não tomou/i)).not.toBeInTheDocument();
     click("Dia seguinte");
     click("Dia seguinte");
@@ -461,15 +478,21 @@ describe("Fuso da pessoa", () => {
   it("muda o horário do lugar e volta para os remédios", async () => {
     client.changeTimeZone.mockResolvedValue({ ...overview, caringFor: [{ ...lucia, timeZone: "America/Manaus" }] });
     renderPage(<TimeZonePage />, "/family/time-zone");
-    const field = await screen.findByLabelText("Horário do lugar onde Lúcia mora");
-    expect(within(field).getAllByRole("group").map((group) => group.getAttribute("label"))).toEqual([
-      "Brasil",
-      "Outros lugares",
-    ]);
+    const question = await screen.findByRole("group", { name: "Lúcia está no mesmo horário que você?" });
+    expect(within(question).getByRole("button", { pressed: true })).toHaveTextContent("Sim, no mesmo");
+    expect(screen.getByText("Hoje está assim: Horário de Brasília. É o mesmo horário que você.")).toBeInTheDocument();
     click("Mudar horário");
     expect(screen.getByRole("alert")).toHaveTextContent("Escolha um horário diferente");
-    type("Horário do lugar onde Lúcia mora", "America/Manaus");
-    expect(screen.getByText(/^Horário de Manaus\. Hora de lá agora:/)).toBeInTheDocument();
+    click("Não, em outro lugar");
+    expect(screen.getByLabelText("Em que cidade, estado ou país?")).toHaveFocus();
+    click("Mudar horário");
+    expect(screen.getByRole("alert")).toHaveTextContent("Procure e escolha o lugar");
+    type("Em que cidade, estado ou país?", "Nárnia");
+    expect(screen.getByText(/Não achamos esse lugar/)).toBeInTheDocument();
+    choosePlace("manaus", /^Manaus/);
+    expect(chosenPlace()).toHaveTextContent(/^ManausHorário de ManausLá agora \d+h/);
+    expect(chosenPlace()).toHaveFocus();
+    expect(client.changeTimeZone).not.toHaveBeenCalled();
     click("Mudar horário");
     await waitFor(() => expect(navigation.push).toHaveBeenCalledWith("/family/medications"));
     expect(client.changeTimeZone).toHaveBeenCalledWith("lucia", "America/Manaus");
@@ -479,7 +502,20 @@ describe("Fuso da pessoa", () => {
     window.localStorage.setItem("seniorease:family-person", "jorge");
     renderPage(<TimeZonePage />, "/family/time-zone");
     expect(await screen.findByText("Só quem é responsável pode mudar o horário.")).toBeInTheDocument();
-    expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Não, em outro lugar" })).not.toBeInTheDocument();
+  });
+
+  it("horário salvo fora da lista aparece, não é chamado de igual e pode ser mantido", async () => {
+    client.overview.mockResolvedValue({ ...overview, caringFor: [{ ...lucia, timeZone: "Pacific/Fiji" }] });
+    renderPage(<TimeZonePage />, "/family/time-zone");
+    expect(await screen.findByText("Hoje está assim: Horário de Fiji.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Não, em outro lugar", pressed: true })).toBeInTheDocument();
+    expect(chosenPlace()).toHaveTextContent("Horário de Fiji");
+    click("Procurar outro lugar");
+    click("Deixar como estava");
+    expect(chosenPlace()).toHaveTextContent("Horário de Fiji");
+    click("Mudar horário");
+    expect(screen.getByRole("alert")).toHaveTextContent("Escolha um horário diferente");
   });
 });
 
@@ -496,9 +532,16 @@ describe("Remédios da família", () => {
 
     type("Nome", " Colesterol ");
     type(instructions, "1 comprimido, com água");
-    type("Horário 1", "20:30");
-    click("Adicionar horário");
-    type("Horário 2", "08:00");
+    click("Conferir e salvar");
+    expect(screen.getByRole("alert")).toHaveTextContent("Escolha pelo menos um horário.");
+    expect(within(screen.getByRole("group", { name: "Horários" })).queryByRole("button", { pressed: true })).toBeNull();
+    click("8h");
+    click("Outro horário");
+    type("Hora", "20");
+    type("Minutos", "30");
+    click("Conferir e salvar");
+    expect(screen.getByRole("alert")).toHaveTextContent("Você escreveu 20h30, mas ainda não adicionou.");
+    click("Adicionar 20h30");
     click("Escolher dias");
     click("Conferir e salvar");
     expect(screen.getByRole("alert")).toHaveTextContent("Escolha pelo menos um dia da semana.");
@@ -513,7 +556,8 @@ describe("Remédios da família", () => {
     expect(client.createMedication).not.toHaveBeenCalled();
 
     click("Voltar e corrigir");
-    expect(screen.getByLabelText("Horário 2")).toHaveValue("08:00");
+    expect(screen.getByRole("button", { name: "8h", pressed: true })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "20h30", pressed: true })).toBeInTheDocument();
     click("Conferir e salvar");
     click("Salvar remédio");
     expect(await screen.findByRole("heading", { name: "Colesterol" })).toBeInTheDocument();
@@ -522,7 +566,32 @@ describe("Remédios da família", () => {
       instructions: "1 comprimido, com água",
       times: ["08:00", "20:30"],
       weekdays: [1, 3],
+      attemptId: expect.any(String),
     });
+  });
+
+  it("repete a mesma tentativa e, se o formulário mudou, atualiza o que já foi salvo", async () => {
+    client.createMedication
+      .mockRejectedValueOnce(new TypeError("fetch"))
+      .mockRejectedValueOnce(new ApiError(409, "x", { savedId: "salvo" }));
+    client.updateMedication.mockImplementation(async (personId, id, input) => ({ ...input, id, personId }));
+    renderPage(<MedicationsPage />, "/family/medications");
+    fireEvent.click(await screen.findByRole("button", { name: "Adicionar remédio" }));
+    type("Nome", "Colesterol");
+    type(instructions, "1 comprimido");
+    click("8h");
+    click("Conferir e salvar");
+    click("Salvar remédio");
+    await screen.findByRole("alert");
+    click("Voltar e corrigir");
+    type(instructions, "2 comprimidos");
+    click("Conferir e salvar");
+    click("Salvar remédio");
+    expect(await screen.findByRole("heading", { name: "Colesterol" })).toBeInTheDocument();
+    expect(screen.getByText("2 comprimidos")).toBeInTheDocument();
+    const [first, second] = client.createMedication.mock.calls.map(([, input]) => input.attemptId);
+    expect(second).toBe(first);
+    expect(client.updateMedication).toHaveBeenCalledWith("lucia", "salvo", expect.objectContaining({ instructions: "2 comprimidos" }));
   });
 
   it("muda um remédio existente", async () => {
@@ -539,6 +608,34 @@ describe("Remédios da família", () => {
       "lucia",
       "pressao",
       expect.objectContaining({ times: ["08:00", "20:00"] }),
+    );
+  });
+
+  it("ao mudar, mostra exatamente os horários do remédio e deixa tirar", async () => {
+    client.medications.mockResolvedValue([{ ...pressao, times: ["23:59", "12:00", "00:00", "07:15"] }]);
+    client.updateMedication.mockImplementation(async (personId, id, input) => ({ ...input, id, personId }));
+    renderPage(<MedicationsPage />, "/family/medications");
+    fireEvent.click(await screen.findByRole("button", { name: "Mudar Remédio da pressão" }));
+    const field = within(screen.getByRole("group", { name: "Horários" }));
+    const chosen = () => field.getAllByRole("button", { pressed: true }).map((option) => option.textContent);
+    expect(chosen()).toEqual(["0h", "7h15", "12h", "23h59"]);
+    expect(field.getAllByRole("listitem").map((item) => item.textContent)).toEqual([
+      "0h (meia-noite)",
+      "7h15 da manhã",
+      "12h (meio-dia)",
+      "23h59 (11h59 da noite)",
+    ]);
+    const morning = within(field.getByRole("group", { name: "Manhã" }));
+    expect(morning.getAllByRole("button").map((option) => option.textContent)).toEqual(["6h", "7h", "7h15", "8h"]);
+    click("7h15");
+    expect(chosen()).toEqual(["0h", "12h", "23h59"]);
+    click("Conferir e salvar");
+    click("Salvar remédio");
+    await screen.findByRole("heading", { name: "Remédios de Lúcia" });
+    expect(client.updateMedication).toHaveBeenCalledWith(
+      "lucia",
+      "pressao",
+      expect.objectContaining({ times: ["00:00", "12:00", "23:59"] }),
     );
   });
 
@@ -563,7 +660,7 @@ describe("Remédios da família", () => {
 describe("Atividades da família", () => {
   it("cria e exclui uma atividade", async () => {
     client.createTask.mockImplementation(async (ownerId, input) => ({
-      id: "t1",
+      id: input.title,
       ownerId,
       title: input.title,
       steps: input.stepInstructions.map((instruction, order) => ({
@@ -586,8 +683,42 @@ describe("Atividades da família", () => {
     expect(client.createTask).toHaveBeenCalledWith("lucia", {
       title: "Regar as plantas",
       stepInstructions: ["Encher o regador"],
+      attemptId: expect.any(String),
     });
 
+    type("Título", "Consulta");
+    type("Passo 1", "Levar os exames");
+    click("Outro dia");
+    click("Criar atividade");
+    expect(screen.getByRole("alert")).toHaveTextContent("Escolha o dia");
+    type("Dia", "2027-03-11");
+    click("Criar atividade");
+    expect(screen.getByRole("alert")).toHaveTextContent("Escolha a hora");
+    click("14h");
+    click("16h");
+    expect(screen.queryByRole("button", { name: "14h", pressed: true })).not.toBeInTheDocument();
+    click("Outro horário");
+    type("Hora", "9");
+    type("Minutos", "20");
+    click("Criar atividade");
+    expect(screen.getByRole("alert")).toHaveTextContent("Você escreveu 9h20");
+    expect(client.createTask).toHaveBeenCalledTimes(1);
+    click("Adicionar 9h20");
+    expect(screen.getByText(/11 de março.*, às 9h20 da manhã\.$/)).toBeInTheDocument();
+    click("Criar atividade");
+    await screen.findByRole("heading", { name: "Consulta" });
+    expect(client.createTask).toHaveBeenLastCalledWith("lucia", {
+      title: "Consulta",
+      stepInstructions: ["Levar os exames"],
+      reminderAt: new Date("2027-03-11T09:20").toISOString(),
+      attemptId: expect.any(String),
+    });
+    const [first, second] = client.createTask.mock.calls.map(([, input]) => input.attemptId);
+    expect(second).not.toBe(first);
+    expect(screen.getByRole("button", { name: "Sem data", pressed: true })).toBeInTheDocument();
+
+    click("Excluir Consulta");
+    confirmDialog("Excluir");
     click("Excluir Regar as plantas");
     confirmDialog("Excluir");
     expect(await screen.findByText("Nenhuma atividade cadastrada.")).toBeInTheDocument();
@@ -786,16 +917,17 @@ describe("Cadastro da pessoa e do celular", () => {
     expect(client.createPerson).not.toHaveBeenCalled();
 
     fireEvent.click(screen.getByRole("checkbox"));
-    type("Horário do lugar onde a pessoa mora", "America/Manaus");
+    click("Não, em outro lugar");
+    choosePlace("Amazonas", /^Amazonas, maior parte/);
     click("Cadastrar e conectar o celular");
     await act(() => vi.advanceTimersByTimeAsync(0));
-    expect(client.createPerson).toHaveBeenCalledWith({ name: "Lúcia", relationship: "filha", consentConfirmed: true, timeZone: "America/Manaus" });
+    expect(client.createPerson).toHaveBeenCalledWith({ name: "Lúcia", relationship: "filha", consentConfirmed: true, timeZone: "America/Manaus", attemptId: expect.any(String) });
     expect(screen.getByText("K7MP")).toBeInTheDocument();
     expect(screen.getByRole("img", { name: "QR code que leva ao código K7MP4XQ9" })).toBeInTheDocument();
     expect(screen.getByText(/Vale por 15 minutos/)).toBeInTheDocument();
     expect(screen.getByText('Toque em "Idoso".')).toBeInTheDocument();
     expect(screen.getByText(window.location.host)).toBeInTheDocument();
-    expect(screen.getByText(/aplicativo antigo do SeniorEase para Android não tem essa tela/)).toBeInTheDocument();
+    expect(screen.getByText(/O aplicativo antigo não recebe as telas novas/)).toBeInTheDocument();
     expect(screen.getByText(/toque em "Conectar agora" para criar outro código/)).toBeInTheDocument();
 
     client.devices.mockResolvedValue([phone]);
@@ -804,6 +936,53 @@ describe("Cadastro da pessoa e do celular", () => {
     expect(screen.getByRole("heading", { name: "Celular conectado" })).toHaveFocus();
     expect(screen.queryByText("K7MP")).not.toBeInTheDocument();
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
+  });
+
+  it("mostra só os passos do celular escolhido, sem trocar o código nem parar de conferir", async () => {
+    vi.useFakeTimers();
+    client.createPairingCode.mockResolvedValue(code);
+    renderPage(<DevicePage />, "/family/device");
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    click("Criar código");
+    await act(() => vi.advanceTimersByTimeAsync(0));
+
+    const choice = within(screen.getByRole("group", { name: "O celular de Lúcia é:" }));
+    expect(choice.getByRole("button", { name: "Android" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.queryByText(`${window.location.host}/install`)).not.toBeInTheDocument();
+
+    await act(() => vi.advanceTimersByTimeAsync(6_000));
+    fireEvent.click(choice.getByRole("button", { name: "iPhone" }));
+    expect(choice.getByRole("button", { name: "iPhone" })).toHaveAttribute("aria-pressed", "true");
+    expect(choice.getByRole("button", { name: "Android" })).toHaveAttribute("aria-pressed", "false");
+    expect(screen.getByText(`${window.location.host}/install`)).toBeInTheDocument();
+    expect(screen.queryByRole("img", { name: /leva ao código/ })).not.toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "QR code que abre a tela de instalar" })).toBeInTheDocument();
+    expect(screen.getByText(/serve só para instalar e não conecta/)).toBeInTheDocument();
+    expect(screen.queryByText(/aplicativo antigo/)).not.toBeInTheDocument();
+    expect(screen.getByText("K7MP")).toBeInTheDocument();
+    expect(client.createPairingCode).toHaveBeenCalledTimes(1);
+
+    client.devices.mockResolvedValue([phone]);
+    await act(() => vi.advanceTimersByTimeAsync(4_000));
+    expect(screen.getByRole("heading", { name: "Celular conectado" })).toBeInTheDocument();
+  });
+
+  it.each([
+    ["#pronto=lucia", "Conectar o celular de Lúcia"],
+    ["#conectado=lucia", "Celular conectado"],
+  ])("depois de recarregar com %s continua mostrando o cadastro pronto", async (hash, heading) => {
+    window.history.replaceState(null, "", hash);
+    renderPage(<NewPersonPage />, "/family/new-person");
+    expect(await screen.findByRole("heading", { name: "Cadastro de Lúcia pronto" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: heading })).toBeInTheDocument();
+    expect(screen.queryByLabelText("Nome da pessoa")).not.toBeInTheDocument();
+    expect(client.createPairingCode).not.toHaveBeenCalled();
+  });
+
+  it("ignora no endereço uma pessoa que não é da família", async () => {
+    window.history.replaceState(null, "", "#conectado=outra");
+    renderPage(<NewPersonPage />, "/family/new-person");
+    expect(await screen.findByLabelText("Nome da pessoa")).toBeInTheDocument();
   });
 
   it("não cadastra de novo quando só o código falha", async () => {
@@ -933,7 +1112,8 @@ describe("Rascunho do cadastro", () => {
     const view = await open();
     type("Nome da pessoa", "Lúcia");
     type(/Você é o quê dela/, "filha");
-    type("Horário do lugar onde a pessoa mora", "America/Manaus");
+    click("Não, em outro lugar");
+    choosePlace("Amazonas", /^Amazonas, maior parte/);
     fireEvent.click(screen.getByRole("checkbox"));
     return view;
   };
@@ -945,6 +1125,7 @@ describe("Rascunho do cadastro", () => {
       name: "Lúcia",
       relationship: "filha",
       timeZone: "America/Manaus",
+      attemptId: expect.any(String),
       savedAt: expect.any(Number),
     });
     view.unmount();
@@ -953,14 +1134,41 @@ describe("Rascunho do cadastro", () => {
     expect(screen.getByRole("heading", { name: "Guardamos o que você já escreveu" })).toBeInTheDocument();
     expect(screen.getByLabelText("Nome da pessoa")).toHaveValue("Lúcia");
     expect(screen.getByLabelText(/Você é o quê dela/)).toHaveValue("filha");
-    expect(screen.getByLabelText("Horário do lugar onde a pessoa mora")).toHaveValue("America/Manaus");
+    expect(screen.getByRole("button", { name: "Não, em outro lugar", pressed: true })).toBeInTheDocument();
+    expect(chosenPlace()).toHaveTextContent("Horário de Manaus");
     expect(screen.getByRole("checkbox")).not.toBeChecked();
 
     click("Começar de novo");
     expect(screen.getByLabelText("Nome da pessoa")).toHaveValue("");
+    expect(screen.getByRole("button", { name: "Sim, no mesmo", pressed: true })).toBeInTheDocument();
+    expect(chosenPlace()).toHaveTextContent("Horário de Brasília");
     expect(screen.queryByRole("button", { name: "Começar de novo" })).not.toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 1 })).toHaveFocus();
     expect(window.localStorage.getItem(DRAFT_KEY)).toBeNull();
+  });
+
+  it("recarregado, repete a mesma tentativa e avisa quando a pessoa já foi salva com outros dados", async () => {
+    client.createPerson.mockRejectedValueOnce(new TypeError("fetch"));
+    const view = await write();
+    click("Cadastrar e conectar o celular");
+    await screen.findByRole("alert");
+    view.unmount();
+
+    client.createPerson.mockRejectedValueOnce(new ApiError(409, "x", { savedPerson: lucia }));
+    await open();
+    type("Nome da pessoa", "Lúcia Souza");
+    fireEvent.click(screen.getByRole("checkbox"));
+    click("Cadastrar e conectar o celular");
+    expect(await screen.findByRole("heading", { name: "Lúcia já está no cadastro" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Abrir o cadastro de Lúcia" })).toBeInTheDocument();
+    click("É outra pessoa");
+    client.createPerson.mockResolvedValueOnce(lucia);
+    client.createPairingCode.mockResolvedValue(code);
+    click("Cadastrar e conectar o celular");
+    expect(await screen.findByText("K7MP")).toBeInTheDocument();
+    const [first, second, third] = client.createPerson.mock.calls.map(([input]) => input.attemptId);
+    expect(second).toBe(first);
+    expect(third).not.toBe(first);
   });
 
   it("Cancelar e concluir apagam o rascunho", async () => {

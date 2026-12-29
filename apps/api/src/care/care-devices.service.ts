@@ -4,6 +4,7 @@ import type { Prisma } from "@prisma/client";
 import type { CreatedCode, PairDeviceResult, PairedDevice, PairingPreview } from "@seniorease/domain";
 import type { JwtPayload } from "../auth/jwt.strategy";
 import { PrismaService } from "../prisma/prisma.service";
+import { recordId } from "./attempt";
 import { CareAccessService } from "./care-access.service";
 import { CareAttemptsService } from "./care-attempts.service";
 import { CareCodesService } from "./care-codes.service";
@@ -11,6 +12,7 @@ import { CareEventsService } from "./care-events.service";
 import { deviceLabel } from "./device-label";
 
 const VALIDITY_MS = 15 * 60_000;
+const REPEAT_MS = 10 * 60_000;
 const CLIENT_LIMIT = 20;
 const UNUSUAL_ATTEMPTS = 2000;
 
@@ -44,21 +46,37 @@ export class CareDevicesService {
     return { personName: person.name };
   }
 
-  async pair(code: string, client: string, userAgent: string | undefined): Promise<PairDeviceResult> {
+  async pair(
+    { code, attemptId }: { code: string; attemptId?: string },
+    client: string,
+    userAgent: string | undefined,
+  ): Promise<PairDeviceResult> {
     await this.countAttempt(client);
-    const { personId } = await this.access.snapshot((tx) => this.usable(tx, code));
+    const id = recordId(attemptId, "device", code);
+    const { personId } = await this.access.snapshot(
+      async (tx) => (await this.unansweredDevice(tx, id)) ?? this.usable(tx, code),
+    );
     return this.access.locked(personId, async (tx) => {
+      const repeated = await this.unansweredDevice(tx, id);
+      if (repeated) return this.connected(id, personId, repeated.person.name);
       const { codeHash, createdById, person } = await this.usable(tx, code);
       await tx.carePairingCode.delete({ where: { codeHash } });
       const label = deviceLabel(userAgent);
-      const { id } = await tx.careDevice.create({ data: { personId, label } });
+      await tx.careDevice.create({ data: { id, personId, label, pairedAt: new Date() } });
       await this.events.record(tx, { personId, actorId: createdById }, "device_paired", label);
-      const payload: JwtPayload = { sub: personId, deviceId: id, access: "device" };
-      return {
-        accessToken: this.jwt.sign(payload, { expiresIn: "365d" }),
-        personId,
-        personName: person.name,
-      };
+      return this.connected(id, personId, person.name);
+    });
+  }
+
+  private connected(deviceId: string, personId: string, personName: string): PairDeviceResult {
+    const payload: JwtPayload = { sub: personId, deviceId, access: "device" };
+    return { accessToken: this.jwt.sign(payload, { expiresIn: "365d" }), personId, personName };
+  }
+
+  private unansweredDevice(client: Prisma.TransactionClient, id: string) {
+    return client.careDevice.findFirst({
+      where: { id, revokedAt: null, lastSeenAt: null, pairedAt: { gt: new Date(Date.now() - REPEAT_MS) } },
+      include: { person: { select: { name: true } } },
     });
   }
 

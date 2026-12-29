@@ -8,6 +8,8 @@ export function contentPolicy(nonce: string, apiUrl: string, isDevelopment: bool
     "img-src": ["'self'", "data:"],
     "font-src": ["'self'"],
     "connect-src": ["'self'", new URL(apiUrl).origin, GOOGLE, ...(isDevelopment ? ["ws:"] : [])],
+    "manifest-src": ["'self'"],
+    "worker-src": ["'self'"],
     "frame-src": [GOOGLE],
     "object-src": ["'none'"],
     "base-uri": ["'none'"],

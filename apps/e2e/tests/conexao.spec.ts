@@ -1,4 +1,4 @@
-import { alert, button, region } from "./support/screens";
+import { alert, button, chooseTimes, chosenTimes, region } from "./support/screens";
 import { expect, test } from "./support/test";
 import { MINUTE, settled } from "./support/world";
 
@@ -97,7 +97,7 @@ test("sem resposta por 20 segundos, a tela confere o dia, avisa e devolve o bot�
   await expect(page.getByRole("heading", { name: "Tudo certo!" })).toBeVisible();
 });
 
-test("desfazer e pedir mais tempo sem resposta também devolvem a tela", async ({ world }) => {
+test("pedir mais tempo no celular e desfazer na família sem resposta também devolvem a tela", async ({ world }) => {
   const { ana, lucia } = await world.family();
   await lucia.medication();
   const page = await world.open(await lucia.phone());
@@ -107,12 +107,17 @@ test("desfazer e pedir mais tempo sem resposta também devolvem a tela", async (
   await world.travel(21_000);
   await expect(alert(page)).toContainText("Confira a internet");
   await button(page, "Já tomei").click();
-  await page.route("**/doses/undo", async (route) => {
+  await expect(page.getByRole("heading", { name: "Tudo certo!" })).toBeVisible();
+  const family = await world.open(ana);
+  await family.route("**/doses/undo", async (route) => {
     await route.fetch();
   });
-  await button(page, "Desfazer").click();
+  await button(family, "Desfazer: Losartana, 10h").click();
   await expect.poll(async () => (await ana.day(lucia)).doses[0]?.status).toBe("now");
   await world.travel(21_000);
+  await expect(button(family, "Já tomou: Losartana, 10h")).toBeEnabled();
+  await expect(alert(family)).toHaveCount(0);
+  await world.travel(MINUTE);
   await expect(button(page, "Já tomei")).toBeEnabled();
   await expect(alert(page)).toHaveCount(0);
 });
@@ -165,12 +170,12 @@ test("erro ao salvar um remédio mantém o que foi digitado", async ({ world }) 
   await button(page, "Adicionar remédio").click();
   await page.getByLabel("Nome", { exact: true }).fill("Losartana");
   await page.getByLabel(/^Quanto tomar/).fill("1 comprimido");
-  await page.getByLabel("Horário 1", { exact: true }).fill("10:00");
+  await chooseTimes(page, ["10:00"]);
   await button(page, "Conferir e salvar").click();
   await page.context().setOffline(true);
   await button(page, "Salvar remédio").click();
   await expect(alert(page)).toContainText("Verifique a internet");
   await button(page, "Voltar e corrigir").click();
   await expect(page.getByLabel("Nome", { exact: true })).toHaveValue("Losartana");
-  await expect(page.getByLabel("Horário 1", { exact: true })).toHaveValue("10:00");
+  await expect(chosenTimes(page)).toHaveText(["10h"]);
 });

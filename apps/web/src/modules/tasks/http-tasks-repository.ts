@@ -28,8 +28,8 @@ export class HttpTasksRepository implements TasksRepository {
     return raw.map(parseTask);
   }
 
-  async create(input: CreateTaskInput) {
-    const raw = await apiFetch<WireTask>("/tasks", { method: "POST", token: this.token, body: JSON.stringify(input) });
+  async create({ id: attemptId, ...input }: CreateTaskInput) {
+    const raw = await apiFetch<WireTask>("/tasks", { method: "POST", token: this.token, body: JSON.stringify({ ...input, attemptId }) });
     return parseTask(raw);
   }
 

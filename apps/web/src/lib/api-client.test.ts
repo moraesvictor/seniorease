@@ -36,7 +36,7 @@ describe("apiFetch", () => {
 
   it.each([
     ["prévia do código", () => careClient.previewPairing("ABCD2345"), 75_000],
-    ["conexão do celular", () => careClient.pairDevice("ABCD2345"), 75_000],
+    ["conexão do celular", () => careClient.pairDevice("ABCD2345", "tentativa"), 75_000],
     ["prévia do convite", () => careClient.previewInvite("ABCD2345"), 75_000],
     ["aceite do convite", () => careClient.acceptInvite("ABCD2345"), 75_000],
     ["dia da pessoa", () => careClient.day("lucia"), 75_000],

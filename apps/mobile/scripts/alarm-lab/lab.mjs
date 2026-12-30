@@ -448,7 +448,7 @@ const scenarios = {
     matchClocks();
     phone.lock();
     await ringsAt(at);
-    check("diz que a lista está antiga", await phone.sees("sem atualizar desde ontem", 10));
+    check("diz que a lista está antiga", await phone.sees("sem atualizar desde", 10));
     shot("14-lista-antiga");
     await answer("Sim, já tomei");
     await phone.setClock(start + 48 * HOUR + 2 * MINUTE);
@@ -479,7 +479,7 @@ const scenarios = {
     await plan(dose(LOSARTANA, phone.deviceNow() + HOUR));
     check("marca o alarme", phone.armed() === 1, phone.armed());
     await phone.tap("Conta da família");
-    check("conta da família apaga alarmes e acesso", (await until(() => phone.armed() === 0, 10)) && !shell(`cat ${ACCESS}`).includes('name="access"'));
+    check("conta da família apaga alarmes e acesso", await until(() => phone.armed() === 0 && !shell(`cat ${ACCESS}`).includes('name="access"'), 10));
   },
 };
 

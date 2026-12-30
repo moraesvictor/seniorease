@@ -32,10 +32,12 @@ class MedicationAlarmModule : Module(), AlarmCenter.Listener {
 
   override fun onDelivered() = sendEvent(DELIVERED)
 
+  override fun onMedicinesRequested() = sendEvent(MEDICINES)
+
   override fun definition() = ModuleDefinition {
     Name("MedicationAlarm")
 
-    Events(CHANGED, DELIVERED, ONLINE)
+    Events(CHANGED, DELIVERED, ONLINE, MEDICINES)
 
     OnCreate {
       AlarmCenter.listen(this@MedicationAlarmModule)
@@ -67,6 +69,10 @@ class MedicationAlarmModule : Module(), AlarmCenter.Listener {
 
     Function("confirm") { medicationId: String, scheduledFor: Double ->
       AlarmCenter.confirm(context, DoseKey(medicationId, scheduledFor.toLong()))
+    }
+
+    Function("takeMedicinesRequest") {
+      AlarmCenter.takeMedicinesRequest()
     }
 
     Function("test") { delay: Double ->
@@ -126,5 +132,6 @@ class MedicationAlarmModule : Module(), AlarmCenter.Listener {
     const val CHANGED = "onChanged"
     const val DELIVERED = "onDelivered"
     const val ONLINE = "onOnline"
+    const val MEDICINES = "onMedicinesRequested"
   }
 }

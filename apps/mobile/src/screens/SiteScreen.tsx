@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { AppState, BackHandler, findNodeHandle, Linking, PixelRatio, StyleSheet, View } from "react-native";
 import { WebView, type WebViewMessageEvent } from "react-native-webview";
 import MedicationAlarm from "../../modules/medication-alarm";
-import { eventScript, READY_SCRIPT, readMessage, startScript, type AppEvent, type SiteMessage } from "../bridge";
+import { eventScript, READY_SCRIPT, readMessage, startScript, TODAY_SCRIPT, type AppEvent, type SiteMessage } from "../bridge";
 import { API_URL, VERSION, WEB_URL } from "../config";
 import { destinationOf, originOf } from "../navigation";
 import { colors } from "../theme";
@@ -70,6 +70,21 @@ export function SiteScreen() {
     const delivered = MedicationAlarm.addListener("onDelivered", () => tellSite({ type: "doses-changed" }));
     return () => delivered.remove();
   }, [tellSite]);
+
+  useEffect(() => {
+    function openMedicines() {
+      if (!MedicationAlarm.takeMedicinesRequest()) return;
+      setShowsSettings(false);
+      if (isReady.current) webView.current?.injectJavaScript(TODAY_SCRIPT);
+    }
+    openMedicines();
+    const requested = MedicationAlarm.addListener("onMedicinesRequested", openMedicines);
+    const active = AppState.addEventListener("change", (state) => state === "active" && openMedicines());
+    return () => {
+      requested.remove();
+      active.remove();
+    };
+  }, []);
 
   useEffect(() => {
     if (phase !== "open") return;

@@ -1,6 +1,7 @@
 package br.com.seniorease.alarm
 
 import android.app.Activity
+import android.app.KeyguardManager
 import android.content.Context
 import android.content.Intent
 import android.content.res.ColorStateList
@@ -37,6 +38,12 @@ class AlarmActivity : Activity(), AlarmCenter.Listener {
   private lateinit var warning: TextView
   private var taken = emptyMap<String, Long>()
   private var ignoreTouchesUntil = 0L
+  private var opensMedicines = false
+  private var reply: Pair<String, View>? = null
+  private val nextQuestion = Runnable {
+    reply = null
+    if (shown.keys.all { it in answered }) finish() else render()
+  }
 
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
@@ -53,19 +60,7 @@ class AlarmActivity : Activity(), AlarmCenter.Listener {
       (layoutParams as LinearLayout.LayoutParams).bottomMargin = dp(16)
     }
     list = column()
-    footer = column().apply {
-      setPadding(0, dp(28), 0, dp(20))
-      addView(
-        button("Lembrar daqui a pouco", 24f, Color.TRANSPARENT, Color.WHITE, Color.WHITE) {
-          AlarmCenter.snooze(this@AlarmActivity, shown.keys - answered.keys)
-          finish()
-        }
-      )
-      addView(text("Toca de novo em 10 minutos", 19f, Color.WHITE).apply {
-        gravity = Gravity.CENTER
-        setPadding(0, dp(10), 0, 0)
-      })
-    }
+    footer = column().apply { setPadding(0, dp(28), 0, dp(20)) }
     setContentView(column().apply {
       setBackgroundColor(TEAL)
       setPadding(dp(20), 0, dp(20), 0)
@@ -82,12 +77,20 @@ class AlarmActivity : Activity(), AlarmCenter.Listener {
       setOnApplyWindowInsetsListener { view, insets -> pad(view, insets) }
     })
     if (Build.VERSION.SDK_INT >= 28) heading.accessibilityPaneTitle = getString(R.string.alarm_title)
+    opensMedicines = savedInstanceState == null && intent.action == MEDICINES
   }
 
   override fun onStart() {
     super.onStart()
     AlarmCenter.listen(this)
     refresh()
+  }
+
+  override fun onResume() {
+    super.onResume()
+    if (!opensMedicines) return
+    opensMedicines = false
+    openMedicines()
   }
 
   override fun onStop() {
@@ -97,6 +100,7 @@ class AlarmActivity : Activity(), AlarmCenter.Listener {
 
   override fun onNewIntent(intent: Intent) {
     super.onNewIntent(intent)
+    opensMedicines = intent.action == MEDICINES
     refresh()
   }
 
@@ -131,35 +135,105 @@ class AlarmActivity : Activity(), AlarmCenter.Listener {
     current.forEach { (key, dose) -> if (key !in answered) shown[key] = dose }
     if (AlarmCenter.ringing) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
     else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-    if (shown.isEmpty()) return finish()
+    if (shown.isEmpty() && reply == null) return finish()
     if (before != shown.toMap() to answered.toMap() || list.childCount == 0) render()
   }
 
   private fun render() {
     ignoreTouchesUntil = SystemClock.uptimeMillis() + SETTLE_MS
-    val isDone = shown.keys.all { it in answered }
-    heading.text = if (isDone) "Tudo certo!" else getString(R.string.alarm_title)
-    footer.visibility = if (isDone) View.GONE else View.VISIBLE
+    val answer = reply
+    val isDone = answer == null && shown.keys.all { it in answered }
+    val open = shown.values.filter { it.key !in answered }
+    val asked = open.firstOrNull().takeIf { Plan.asksAgain(open) }
+    heading.text = when {
+      answer != null -> answer.first
+      isDone -> "Tudo certo!"
+      asked != null -> "Você já tomou este remédio?"
+      else -> getString(R.string.alarm_title)
+    }
+    footer.visibility = if (isDone || answer != null) View.GONE else View.VISIBLE
+    footer.removeAllViews()
+    if (asked != null) addAnswers(asked) else addMedicines()
     list.removeAllViews()
-    shown.values.forEach { dose -> list.addView(answered[dose.key]?.let { done(dose, it) } ?: card(dose)) }
+    when {
+      answer != null -> list.addView(answer.second)
+      asked != null -> list.addView(card(asked, true))
+      else -> shown.values.forEach { dose -> list.addView(answered[dose.key]?.let { done(dose, it) } ?: card(dose, false)) }
+    }
     if (isDone) handler.postDelayed({ finish() }, DONE_MS)
   }
 
-  private fun card(dose: Dose) = panel(CREAM).apply {
-    if (!dose.isTest) addView(text("Das ${dose.time}", 22f, MUTED))
+  private fun showReply(title: String, view: View) {
+    reply = title to view
+    handler.removeCallbacks(nextQuestion)
+    handler.postDelayed(nextQuestion, DONE_MS)
+    render()
+  }
+
+  private fun addMedicines() {
+    footer.addView(button("Meus remédios", 32f, YELLOW, INK, YELLOW, ::openMedicines).apply { minimumHeight = dp(96) })
+    footer.addView(caption("O alarme para e o aplicativo abre"))
+  }
+
+  private fun addAnswers(dose: Dose) {
+    footer.addView(button("Sim, já tomei", 32f, YELLOW, INK, YELLOW) { confirm(dose) }.apply {
+      minimumHeight = dp(96)
+      contentDescription = "Sim, já tomei ${dose.name}, das ${dose.time}"
+      (layoutParams as LinearLayout.LayoutParams).bottomMargin = dp(20)
+    })
+    footer.addView(button("Ainda não", 28f, Color.TRANSPARENT, Color.WHITE, Color.WHITE) { postpone(dose) })
+  }
+
+  private fun postpone(dose: Dose) {
+    shown -= dose.key
+    AlarmCenter.snooze(this, setOf(dose.key))
+    showReply("Combinado!", later(dose))
+    list.announceForAccessibility("$LATER ${dose.name}")
+  }
+
+  private fun caption(value: String) = text(value, 19f, Color.WHITE).apply {
+    gravity = Gravity.CENTER
+    setPadding(0, dp(10), 0, 0)
+  }
+
+  private fun openMedicines() {
+    val open = shown.values.filter { it.key !in answered }
+    if (open.isNotEmpty() && open.all { it.isTest }) return open.forEach(::confirm)
+    AlarmCenter.silence(this)
+    val keyguard = getSystemService(KeyguardManager::class.java)
+    if (!keyguard.isKeyguardLocked) return openApp()
+    keyguard.requestDismissKeyguard(this, object : KeyguardManager.KeyguardDismissCallback() {
+      override fun onDismissSucceeded() = openApp()
+    })
+  }
+
+  private fun openApp() {
+    AlarmCenter.requestMedicines()
+    packageManager.getLaunchIntentForPackage(packageName)?.let(::startActivity)
+    finish()
+  }
+
+  private fun card(dose: Dose, isQuestion: Boolean) = panel(CREAM).apply {
+    if (!dose.isTest) addView(text("Remédio das ${dose.time}", 22f, MUTED))
     addView(text(dose.name, 34f, INK, true).also(::keepWordsWhole))
     if (dose.instructions.isNotBlank()) {
       addView(text(dose.instructions, 24f, INK).apply { setPadding(0, dp(6), 0, 0) })
     }
+    if (isQuestion) return@apply
     taken[dose.key.medicationId]?.let {
-      addView(text("Você já marcou este remédio às ${Clock.time(it)}. Na dúvida, fale com sua família antes de tomar.", 21f, RED, true).apply {
-        setPadding(0, dp(12), 0, 0)
+      addView(text("Você tomou este remédio às ${Clock.time(it)}. Fale com sua família antes de tomar outro.", 22f, INK).apply {
+        background = shape(WARM, WARM)
+        setPadding(dp(16), dp(14), dp(16), dp(14))
+        (layoutParams as LinearLayout.LayoutParams).topMargin = dp(16)
       })
     }
-    addView(button("Já tomei", 32f, YELLOW, INK, YELLOW) { confirm(dose) }.apply {
-      minimumHeight = dp(96)
-      contentDescription = if (dose.isTest) "Já tomei, terminar o teste" else "Já tomei ${dose.name}, das ${dose.time}"
-      (layoutParams as LinearLayout.LayoutParams).topMargin = dp(20)
+  }
+
+  private fun later(dose: Dose) = panel(CREAM).apply {
+    addView(text(dose.name, 28f, INK, true).apply { gravity = Gravity.CENTER })
+    addView(text(LATER, 24f, INK).apply {
+      gravity = Gravity.CENTER
+      setPadding(0, dp(10), 0, 0)
     })
   }
 
@@ -176,7 +250,7 @@ class AlarmActivity : Activity(), AlarmCenter.Listener {
   private fun confirm(dose: Dose) {
     answered[dose.key] = if (dose.isTest) "O alarme funciona" else "Anotado"
     AlarmCenter.confirm(this, dose.key)
-    render()
+    if (shown.keys.all { it in answered }) render() else showReply("Tudo certo!", done(dose, "Anotado"))
     list.announceForAccessibility("${answered[dose.key]}. ${dose.name}")
   }
 
@@ -249,15 +323,19 @@ class AlarmActivity : Activity(), AlarmCenter.Listener {
   companion object {
     private const val SETTLE_MS = 1_000L
     private const val DONE_MS = 5_000L
+    private const val LATER = "O alarme toca de novo em 10 minutos."
     private val TEAL = Color.parseColor("#135A5B")
     private val YELLOW = Color.parseColor("#F4BD55")
     private val CREAM = Color.parseColor("#FFFEFB")
     private val INK = Color.parseColor("#2A2420")
     private val WARM = Color.parseColor("#F9E7C4")
-    private val RED = Color.parseColor("#A3232B")
     private val MUTED = Color.parseColor("#5A5048")
     private val GREEN = Color.parseColor("#1C5A2C")
     private val GREEN_SOFT = Color.parseColor("#E4F2E4")
+
+    private const val MEDICINES = "br.com.seniorease.alarm.MEDICINES"
+
+    fun medicinesIntent(context: Context): Intent = intent(context).setAction(MEDICINES)
 
     fun intent(context: Context): Intent =
       Intent(context, AlarmActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)

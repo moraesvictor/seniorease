@@ -25,6 +25,7 @@ jest.mock("../../modules/medication-alarm", () => ({
     disconnect: jest.fn(),
     sync: jest.fn(),
     confirm: jest.fn(),
+    takeMedicinesRequest: jest.fn(),
     test: jest.fn(),
     openSettings: jest.fn(),
     prepareWebView: jest.fn(() => Promise.resolve(true)),
@@ -45,6 +46,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   alarm.getState.mockReturnValue(state);
   alarm.getReadiness.mockReturnValue({ problems: [], manufacturer: "google" });
+  alarm.takeMedicinesRequest.mockReturnValue(false);
   alarm.addListener.mockImplementation((name, listener) => {
     listeners[name] = listener;
     return { remove: jest.fn() };
@@ -104,6 +106,16 @@ it.each([null, "account"])("erases the alarms when the session becomes %s", (acc
 it("ignores a session sent by another origin", () => {
   say({ type: "session", access: "device", token: "t", personId: "p" }, "https://evil.com");
   expect(alarm.connect).not.toHaveBeenCalled();
+});
+
+it("opens the day when the alarm asks for the medicines", () => {
+  say({ type: "page-ready" });
+  say({ type: "open-alarm-settings" });
+  expect(screen.getByText("Ajustes do alarme")).toBeOnTheScreen();
+  alarm.takeMedicinesRequest.mockReturnValueOnce(true);
+  act(() => listeners.onMedicinesRequested!());
+  expect(screen.queryByText("Ajustes do alarme")).toBeNull();
+  expect(mockInject).toHaveBeenLastCalledWith(expect.stringContaining('location.assign("/today")'));
 });
 
 it("passes changes in both directions", () => {

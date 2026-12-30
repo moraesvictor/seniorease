@@ -7,6 +7,7 @@ import org.json.JSONObject
 
 const val RING_MS = 60_000L
 const val PAUSE_MS = 120_000L
+const val REPEAT_MS = RING_MS + PAUSE_MS
 const val MAX_ROUNDS = 10
 const val SNOOZE_MS = 10 * 60_000L
 const val SAME_SNOOZE_MS = 3 * 60_000L
@@ -37,6 +38,7 @@ data class Dose(
   val isTest get() = key.medicationId == TEST_MEDICATION
   val base get() = snoozedUntil ?: key.scheduledFor
   val waiting get() = !confirmed && !closed && rounds > 0
+  val repeated get() = !isTest && (rounds > 1 || snoozedUntil != null)
   val ringAt
     get() = when {
       confirmed || closed -> null
@@ -72,7 +74,7 @@ object Plan {
     return doses.map { dose ->
       if (dose !in due && !dose.waiting) return@map dose
       val rounds = minOf(dose.rounds + 1, MAX_ROUNDS)
-      dose.copy(rounds = rounds, retryAt = if (rounds < MAX_ROUNDS) now + RING_MS + PAUSE_MS else null)
+      dose.copy(rounds = rounds, retryAt = if (rounds < MAX_ROUNDS) now + REPEAT_MS else null)
     }
   }
 
@@ -112,8 +114,14 @@ object Plan {
   )
 
   fun snooze(doses: List<Dose>, keys: Set<DoseKey>, now: Long) = doses.map { dose ->
-    if (dose.key in keys && dose.waiting) dose.copy(snoozedUntil = now + SNOOZE_MS, rounds = 0, retryAt = null) else dose
+    if (dose.key in keys && dose.waiting) dose.copy(snoozedUntil = now + SNOOZE_MS, rounds = 0, retryAt = null)
+    else postpone(dose, now)
   }
+
+  fun asksAgain(doses: List<Dose>) = doses.isNotEmpty() && doses.all { it.repeated }
+
+  fun question(doses: List<Dose>) =
+    if (doses.size > 1) "Você já tomou seus remédios?" else "Você já tomou seu remédio?"
 
   fun silence(doses: List<Dose>, now: Long) = doses.map { postpone(it, now) }
 
@@ -152,7 +160,7 @@ object Plan {
     state.taken.filterValues { now - it in 0..RECENTLY_TAKEN_MS }
 
   private fun postpone(dose: Dose, now: Long) =
-    if (dose.waiting) dose.copy(rounds = minOf(dose.rounds, MAX_ROUNDS - 1), retryAt = now + PAUSE_MS) else dose
+    if (dose.waiting) dose.copy(rounds = minOf(dose.rounds, MAX_ROUNDS - 1), retryAt = now + REPEAT_MS) else dose
 
   private fun mergeDose(known: Dose?, dose: Dose, now: Long, first: Boolean): Dose {
     if (dose.confirmed) return dose

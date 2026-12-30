@@ -48,6 +48,11 @@ export const startScript = (version: string) =>
 export const eventScript = (detail: AppEvent) =>
   `window.dispatchEvent(new CustomEvent("seniorease:app", { detail: ${JSON.stringify(detail)} })); true;`;
 
+export const TODAY_SCRIPT = `
+  if (location.pathname === "/today") scrollTo(0, 0);
+  else location.assign("/today");
+  true;`;
+
 export const READY_SCRIPT = `
   if (document.querySelector('script[src*="/_next/"]')) {
     window.ReactNativeWebView.postMessage(JSON.stringify({ type: "page-ready" }));

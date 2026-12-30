@@ -34,11 +34,11 @@ object Notices {
   fun waiting(context: Context, state: AlarmState) {
     val doses = state.waiting
     if (doses.isEmpty()) return cancelWaiting(context)
-    val builder = notice(context, "Falta responder", names(doses), QUIET_CHANNEL)
-      .setContentIntent(openAlarm(context))
+    val builder = notice(context, Plan.question(doses), names(doses), QUIET_CHANNEL)
+      .setContentIntent(openMedicines(context))
       .setOngoing(true)
       .setOnlyAlertOnce(true)
-    addActions(context, builder, doses)
+    addAnswers(context, builder, doses)
     post(context, WAITING, builder.build())
   }
 
@@ -96,11 +96,13 @@ object Notices {
       .setContentIntent(screen)
       .setFullScreenIntent(screen, true)
     if (Build.VERSION.SDK_INT >= 31) builder.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
-    addActions(context, builder, doses)
+    if (Plan.asksAgain(doses)) addAnswers(context, builder, doses)
+    else builder.addAction(action("Meus remédios", openMedicines(context)))
     return builder.build()
   }
 
   private fun title(doses: List<Dose>): String {
+    if (Plan.asksAgain(doses)) return Plan.question(doses)
     val time = doses.map { it.time }.distinct().singleOrNull()
     return if (time == null || doses.any { it.isTest }) "Hora do remédio" else "Hora do remédio, $time"
   }
@@ -110,15 +112,15 @@ object Notices {
     return doses.joinToString("\n") { if (isSameTime) it.name else "${it.time} ${it.name}" }
   }
 
-  private fun addActions(context: Context, builder: Notification.Builder, doses: List<Dose>) {
+  private fun addAnswers(context: Context, builder: Notification.Builder, doses: List<Dose>) {
     val dose = doses.singleOrNull()
     if (dose == null) {
-      builder.addAction(action("Ver os remédios", openAlarm(context)))
+      builder.addAction(action("Meus remédios", openMedicines(context)))
     } else {
-      builder.addAction(action("Já tomei", broadcast(context, AlarmReceiver.confirmation(context, dose.key))))
+      builder.addAction(action("Sim, já tomei", broadcast(context, AlarmReceiver.confirmation(context, dose.key))))
     }
     val snooze = Intent(context, AlarmReceiver::class.java).setAction(AlarmReceiver.SNOOZE)
-    builder.addAction(action("Lembrar daqui a pouco", broadcast(context, snooze)))
+    builder.addAction(action("Ainda não", broadcast(context, snooze)))
   }
 
   private fun notice(
@@ -173,6 +175,9 @@ object Notices {
   private fun action(label: String, intent: PendingIntent) = Notification.Action.Builder(null, label, intent).build()
 
   private fun openAlarm(context: Context) = PendingIntent.getActivity(context, 1, AlarmActivity.intent(context), FLAGS)
+
+  private fun openMedicines(context: Context) =
+    PendingIntent.getActivity(context, 3, AlarmActivity.medicinesIntent(context), FLAGS)
 
   private fun broadcast(context: Context, intent: Intent) = PendingIntent.getBroadcast(context, 2, intent, FLAGS)
 

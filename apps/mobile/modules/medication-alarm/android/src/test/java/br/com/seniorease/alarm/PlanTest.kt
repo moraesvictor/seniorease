@@ -68,7 +68,25 @@ class PlanTest {
     val twice = Plan.confirm(once, DoseKey("a", NOW), NOW + 9_000)
     assertEquals(listOf(NOW + 5_000), twice.queue.map { it.takenAt })
     assertEquals(listOf("b"), twice.waiting.map { it.key.medicationId })
-    assertEquals(NOW + 5_000 + PAUSE_MS, twice.waiting.single().retryAt)
+    assertEquals(NOW + 5_000 + REPEAT_MS, twice.waiting.single().retryAt)
+  }
+
+  @Test
+  fun `opening the medicines without answering rings again in three minutes with the question`() {
+    val first = Plan.fire(listOf(dose("a")), NOW)!!
+    assertFalse(Plan.asksAgain(first))
+    val opened = Plan.silence(first, NOW + 10_000)
+    assertEquals(listOf(NOW + 10_000 + 3 * MINUTE), Plan.alarmTimes(opened, NOW + 10_000))
+    assertTrue(Plan.asksAgain(Plan.fire(opened, NOW + 10_000 + 3 * MINUTE)!!))
+  }
+
+  @Test
+  fun `asks after a snooze, but not when a new medicine joins or in the test`() {
+    val snoozed = Plan.snooze(Plan.fire(listOf(dose("a")), NOW)!!, setOf(DoseKey("a", NOW)), NOW)
+    val again = Plan.fire(snoozed, NOW + SNOOZE_MS)!!
+    assertTrue(Plan.asksAgain(again))
+    assertFalse(Plan.asksAgain(again + Plan.fire(listOf(dose("b")), NOW)!!))
+    assertFalse(Plan.asksAgain(listOf(dose(TEST_MEDICATION).copy(rounds = MAX_ROUNDS))))
   }
 
   @Test
@@ -173,6 +191,15 @@ class PlanTest {
     val warned = state.copy(staleWarnedAt = NOW + STALE_MS)
     assertEquals(NOW + STALE_MS + STALE_REPEAT_MS, Plan.nextStaleWarning(warned, NOW + STALE_MS))
     assertNull(Plan.nextStaleWarning(AlarmState(), NOW))
+  }
+
+  @Test
+  fun `postponing one medicine keeps asking about the other`() {
+    val ringing = Plan.fire(listOf(dose("a"), dose("b")), NOW)!!
+    val (a, b) = Plan.snooze(ringing, setOf(DoseKey("a", NOW)), NOW + 60_000)
+    assertEquals(NOW + 60_000 + SNOOZE_MS, a.ringAt)
+    assertEquals(NOW + 60_000 + REPEAT_MS, b.ringAt)
+    assertTrue(b.waiting)
   }
 
   @Test
